@@ -23,6 +23,7 @@ standard), the same unit as the roadmap's release-progress block.
 | 06 | [AI / MCP Integration](06-ai-mcp-integration.md) | Tool surface, MCP conformance, agent safety, context cost | 6/10 | MCP-01…22 | R-01…R-15 | 72 h |
 | 07 | [Developer Experience & Docs](07-dx-docs.md) | Time-to-first-success, CLI UX, docs IA | 5/10 | DX-01…23 | R-01…R-17 | 58 h |
 | 08 | [Product & OSS strategy](08-product-oss-strategy.md) | Positioning, next release, licensing/IP, sustainability | 4.5/10 | PM-01…18 | R-01…R-19 | ~42 h + owner |
+| 09 | [Owner decisions](09-owner-decisions.md) | D1–D11 resolved 2026-10-30 | — | — | — | — |
 
 **Mean score: 6.0/10.** The raw role totals sum to about 530 h. After overlapping recommendations
 are merged, the consolidated plan is **about 425 h**: 227 h engineering-completable (📋) and 198 h
@@ -104,9 +105,12 @@ The proposal combines both:
   - design-partner pilots: 1;
   - time-to-first-push on a cold PDI: ≤ 10 min.
 
-## Owner decisions needed
+## Owner decisions
 
-| # | Decision | Unblocks |
+All eleven were resolved on 2026-10-30; the analysis, the decision and the remaining owner step for
+each are in [09-owner-decisions.md](09-owner-decisions.md).
+
+| # | Question | Plan items |
 |---|---|---|
 | D1 | Approval UX for destructive and exec MCP tools (elicitation, confirm token, or both) | ER-01 |
 | D2 | Change documented MCP defaults: auto-pull, default toolset, `init` auto-configure | ER-06, ER-23, ER-24 |
