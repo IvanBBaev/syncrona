@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { getToolAnnotations } from "./toolAnnotations";
+
 export type ToolLifecycleMetadata = {
   version: string;
   deprecated: boolean;
@@ -66,8 +68,10 @@ function buildToolMetadata(toolName: string): ToolLifecycleMetadata {
 function withToolLifecycleMetadata(tools: Array<Record<string, unknown>>): Array<Record<string, unknown>> {
   return tools.map((tool) => {
     const name = typeof tool.name === "string" ? tool.name : "";
+    const annotations = getToolAnnotations(name);
     return {
       ...tool,
+      ...(annotations ? { annotations } : {}),
       metadata: buildToolMetadata(name),
     };
   });

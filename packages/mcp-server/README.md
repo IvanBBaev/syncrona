@@ -270,6 +270,8 @@ This repository also includes a ready-to-use config at [../../../.vscode/mcp.jso
 
 All MCP tool handlers are wrapped with a top-level error boundary so failures return structured tool errors instead of crashing the server.
 
+Every tool declares MCP `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). Clients use them to decide when to ask before a call: tools that write, delete or execute are marked `destructiveHint: true`, and only tools that change nothing are marked `readOnlyHint: true`. The hints are advisory for the client; the server-side gates below still apply.
+
 **The safety policy is a guardrail, not a security boundary.** The workspace
 command filter is a deny-list (`rm`, `sudo`, shell interpreters with `-c`,
 shell metacharacters in arguments) and can be bypassed by interpreters or
