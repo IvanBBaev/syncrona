@@ -317,7 +317,11 @@ export class ConfigStore {
     this.state = {};
   }
 
-  async loadConfigs(): Promise<void> {
+  // `quiet` (ER-12) suppresses the informational notices about the config
+  // (missing sync.config.js, flat layout) for invocations that only print help
+  // or the version, where no project is being worked on.
+  async loadConfigs(options: { quiet?: boolean } = {}): Promise<void> {
+    const quiet = options.quiet === true;
     let noConfigPath = false;
     const currentPath = process.cwd();
     const discoveredConfigPath = await this.loadConfigPath();
@@ -335,10 +339,10 @@ export class ConfigStore {
 
     await this.loadRootDir(noConfigPath);
 
-    const cfg = await this.loadConfig(noConfigPath);
+    const cfg = await this.loadConfig(noConfigPath, quiet);
     if (cfg) {
       this.state.config = cfg;
-      if (cfg.flat === true) {
+      if (cfg.flat === true && !quiet) {
         // DX17: the flat layout is applied on pull/push (single file per field
         // named <table>/<record>~<field>.<ext>) but is still experimental — note
         // it so the on-disk shape change is never silent.
@@ -472,9 +476,9 @@ export class ConfigStore {
     }
   }
 
-  private async loadConfig(skipConfigPath = false): Promise<Sync.Config> {
+  private async loadConfig(skipConfigPath = false, quiet = false): Promise<Sync.Config> {
     if (skipConfigPath) {
-      logger.warn("No sync.config.js found; using the default configuration.");
+      if (!quiet) logger.warn("No sync.config.js found; using the default configuration.");
       return DEFAULT_CONFIG;
     }
     const configPath = this.getConfigPath();
@@ -687,7 +691,8 @@ export function createConfigStore(): ConfigStore {
 
 const defaultConfigStore = createConfigStore();
 
-export const loadConfigs = async () => defaultConfigStore.loadConfigs();
+export const loadConfigs = async (options?: { quiet?: boolean }) =>
+  defaultConfigStore.loadConfigs(options);
 
 export function resetConfigState() {
   defaultConfigStore.reset();

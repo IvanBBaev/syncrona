@@ -226,7 +226,7 @@ module.exports = {
     './src/authCommands.ts': { lines: 97, branches: 95 }, // measured 100.00 / 100.00
     // The instance-host normalizer both of the above go through (#20).
     './src/instanceHost.ts': { lines: 96, branches: 94 }, // measured 100.00 / 100.00
-    './src/config.ts': { lines: 96, branches: 91 }, // measured 99.59 / 96.70
+    './src/config.ts': { lines: 96, branches: 91 }, // measured 99.60 / 96.27
     './src/envFile.ts': { lines: 97, branches: 95 }, // measured 100.00 / 100.00
     // Scope resolution — a scope code reaches both a URL and a local path.
     './src/scopeManagement.ts': { lines: 96, branches: 94 }, // measured 100.00 / 100.00

@@ -639,7 +639,7 @@ decided (ER-17).
 | ER-09 | Release guards: tag/version/branch checks before publish | OPS R-01 | 📋 + owner step | 2 |
 | ER-10 | Status truth across SECURITY / ROADMAP / PRODUCT_STATE / root `package.json`, plus a drift gate | PM R-04, OPS R-18, QA R15 | 📋 | 5 |
 | ER-11 | IP/provenance dossier, private evidence bundle of pre-squash refs, trademark check | PM R-01…R-03, R-11 | 📋 + owner step | 4 + owner |
-| ER-12 | Side-effect-free `--help` (no credential-store access) | DX R-01 | 📋 | 3 |
+| ER-12 | Side-effect-free `--help` (no credential-store access) | DX R-01 | ✅ | 3 |
 | ER-13 | `init` for every auth method, with no secrets written to `.env` | DX R-03 | 📋 | 4 |
 | ER-14 | Incremental mutation testing in CI; pin the 20% mass-delete boundary | QA R01, R02 | 📋 | 5 |
 | ER-15 | CLI end-to-end tests for destructive paths (push `--prune`, repair `--apply --prune`, mass-delete limits) | QA R03 | 📋 | 6 |

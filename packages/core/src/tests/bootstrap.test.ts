@@ -306,3 +306,55 @@ describe("bootstrap init — protocol-channel stdout routing", () => {
     expect(mockRouteAllToStderr).not.toHaveBeenCalled();
   });
 });
+
+// ER-12: `--help`, `--version`, a bare invocation and `completion` must not reach
+// the credential store or the update check, and must not print project notices.
+describe("bootstrap — side-effect-free invocations", () => {
+  const realArgv = process.argv;
+  let isSideEffectFreeInvocation: typeof import("../bootstrap.js").isSideEffectFreeInvocation;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    ({ init, isSideEffectFreeInvocation } = await import("../bootstrap.js"));
+    mockLoadConfigs.mockResolvedValue(undefined as any);
+    mockGetEnvPath.mockReturnValue("/tmp/does-not-exist.env");
+  });
+
+  afterEach(() => {
+    process.argv = realArgv;
+  });
+
+  it.each([
+    [[]],
+    [["--help"]],
+    [["--version"]],
+    [["push", "--help"]],
+    [["--log-level", "debug", "--help"]],
+    [["completion", "zsh"]],
+    [["--log-level", "debug", "completion"]],
+  ])("treats %j as side-effect free", (argv) => {
+    expect(isSideEffectFreeInvocation(argv)).toBe(true);
+  });
+
+  it.each([
+    [["push"]],
+    [["status", "--json"]],
+    [["query", "incident", "-q", "active=true"]],
+    [["--log-level", "completion"]],
+    [["jira", "--", "--help"]],
+  ])("treats %j as a real command", (argv) => {
+    expect(isSideEffectFreeInvocation(argv)).toBe(false);
+  });
+
+  it("loads the config quietly for `--help`", async () => {
+    process.argv = ["node", "syncrona", "--help"];
+    await init();
+    expect(mockLoadConfigs).toHaveBeenCalledWith({ quiet: true });
+  });
+
+  it("keeps the config notices for a real command", async () => {
+    process.argv = ["node", "syncrona", "status"];
+    await init();
+    expect(mockLoadConfigs).toHaveBeenCalledWith({ quiet: false });
+  });
+});

@@ -97,15 +97,54 @@ function stdoutIsProtocolChannel(argv: string[]): boolean {
   return false;
 }
 
+// ER-12: invocations that only print help, the version or the completion script
+// must not touch the OS credential store (a locked keychain can block for minutes),
+// the network (update check) or print project notices. yargs answers `--help` and
+// `--version` wherever they appear before `--`, and an empty argv prints help
+// through demandCommand.
+export function isSideEffectFreeInvocation(argv: string[]): boolean {
+  if (argv.length === 0) {
+    return true;
+  }
+  for (let i = 0; i < argv.length; i++) {
+    const tok = argv[i];
+    if (tok === "--") {
+      return false;
+    }
+    if (tok === "--help" || tok === "--version") {
+      return true;
+    }
+  }
+  return firstCommand(argv) === "completion";
+}
+
+function firstCommand(argv: string[]): string | undefined {
+  for (let i = 0; i < argv.length; i++) {
+    const tok = argv[i];
+    if (tok === "--") {
+      return undefined;
+    }
+    if (!tok.startsWith("-")) {
+      return tok;
+    }
+    if (consumesNextToken(tok, argv[i + 1])) {
+      i++;
+    }
+  }
+  return undefined;
+}
+
 export async function init() {
+  const argv = process.argv.slice(2);
+  const sideEffectFree = isSideEffectFreeInvocation(argv);
   // Engage stderr routing up front for protocol-channel commands so no
   // bootstrap-phase notice can corrupt stdout (see stdoutIsProtocolChannel).
-  if (stdoutIsProtocolChannel(process.argv.slice(2))) {
+  if (stdoutIsProtocolChannel(argv)) {
     logger.routeAllToStderr();
   }
 
   try {
-    await ConfigManager.loadConfigs();
+    await ConfigManager.loadConfigs({ quiet: sideEffectFree });
   } catch (e) {
     // A discovered-but-broken sync.config.js is a hard error: continuing
     // would silently run with default includes/excludes.
@@ -124,7 +163,7 @@ export async function init() {
   });
 
   // Load credentials from global store into memory (no-op if .env already has them)
-  if (!process.env.JEST_WORKER_ID) {
+  if (!sideEffectFree && !process.env.JEST_WORKER_ID) {
     try {
       await preloadStoredCredentials();
     } catch (_) {
@@ -137,7 +176,9 @@ export async function init() {
   }
 
   // Best-effort "new version available" notice (once/day, opt-out, never blocks).
-  await runUpdateNotifier();
+  if (!sideEffectFree) {
+    await runUpdateNotifier();
+  }
 
   (await import("./commander.js")).initCommands();
 }
