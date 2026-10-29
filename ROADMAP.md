@@ -12,6 +12,11 @@ the internal tracking docs ([`TODO`](TODO), [`DONE`](DONE),
 [`docs/BUSINESS_ANALYSIS.md`](docs/BUSINESS_ANALYSIS.md)) and is the
 human-facing summary of them.
 
+> **Expert review 2026-10-29.** An eight-role senior review of 1.2.0 produced a
+> consolidated, prioritized plan (`ER-01`…`ER-50`, about 425 h). See
+> [Expert review 2026-10-29 — consolidated plan](#expert-review-2026-10-29--consolidated-plan)
+> and the full reports in [`reviews/2026-10-29/`](reviews/2026-10-29/README.md).
+
 <!-- release-progress:begin -->
 ## Release progress (Opus 5.5 hours)
 
@@ -580,6 +585,115 @@ Owner decisions (2026-10-17):
 - ✅ **Plugin contract compatibility.** Legacy compatibility is optional: the
   project defines its own plugin/config contract (IND-6 is unblocked), and a
   legacy compatibility layer is added only on demand.
+
+---
+
+## Expert review 2026-10-29 — consolidated plan
+
+A multi-role senior review of 1.2.0 (`main` at `cce52b6`). It was static and read-only, with
+`path:line` evidence for every finding. Eight roles each reviewed the project independently, all
+starting from the same [current-state baseline](reviews/2026-10-29/00-current-state.md). Their
+recommendations are merged and deduplicated below. The synthesis, cross-cutting themes and owner
+decisions are in [`reviews/2026-10-29/README.md`](reviews/2026-10-29/README.md).
+
+| Role | Report | Score | Raw effort |
+|---|---|---|---|
+| Software Architect | [01](reviews/2026-10-29/01-software-architect.md) | 6.5/10 | 139 h |
+| ServiceNow Platform Architect | [02](reviews/2026-10-29/02-servicenow-platform-architect.md) | 6/10 | 85 h |
+| Security / AppSec | [03](reviews/2026-10-29/03-security.md) | 6.5/10 | 37.5 h |
+| QA / Test Architect | [04](reviews/2026-10-29/04-qa-test-architect.md) | 7/10 | 53.5 h |
+| DevOps / Release & Supply chain | [05](reviews/2026-10-29/05-devops-release.md) | 6.5/10 | 43.5 h |
+| AI / MCP Integration | [06](reviews/2026-10-29/06-ai-mcp-integration.md) | 6/10 | 72 h |
+| Developer Experience & Docs | [07](reviews/2026-10-29/07-dx-docs.md) | 5/10 | 58 h |
+| Product & OSS strategy | [08](reviews/2026-10-29/08-product-oss-strategy.md) | 4.5/10 | ~42 h + owner |
+
+The mean score is **6.0/10**. After overlaps are merged the plan totals **about 425 h**:
+227 h is engineering-completable (📋) and 198 h is blocked on an owner decision, an account
+setting or instance access (🔒). The Sources column cites recommendation IDs inside each role
+report. Role prefixes: ARCH = 01, SNA = 02, SEC = 03, QA = 04, OPS = 05, MCP = 06, DX = 07, PM = 08.
+
+ER-10 also covers the stale parts of this document: the release-progress target above still names
+v1.1.0, and the "Where SyncroNow AI is today (v1.0.0)" prose dates from 2026-08-25. The
+release-progress block is maintained by its own tooling and is re-targeted once the next release is
+decided (ER-17).
+
+### P0 — safety, truth and trust (89 h)
+
+| ID | Item | Sources | Status | Est h |
+|---|---|---|---|---|
+| ER-01 | Out-of-band human approval for destructive and exec MCP tools (elicitation / confirm token), replacing the model-set `confirmDestructive` | SEC R-01, MCP R-05 | 🔒 | 8 |
+| ER-02 | Gate interpreters in `run_workspace_command`, enforce path containment and a secret-file deny list | SEC R-02, R-03 | 📋 | 7 |
+| ER-03 | Close the `sync_refresh` gate bypass | MCP R-04 | 📋 | 1 |
+| ER-04 | MCP tool annotations (read-only / destructive / idempotent / open-world) for all tools | MCP R-01 | 📋 | 2 |
+| ER-05 | Tool-output protection: field denylist, secret redaction, central untrusted-content fencing | MCP R-02, SEC R-04 | 📋 | 7 |
+| ER-06 | Safe-by-default MCP surface: auto-pull off, scope allowlist, production refusal, background-script tools opt-in, a safe `core` toolset | SNA R06, R05, R07; MCP R-12; PM R-08 | 🔒 | 10 |
+| ER-07 | Optimistic concurrency on push (detect edits made on the instance after the pull) and re-verify scope before write | SNA R01, R04 | 📋 | 10 |
+| ER-08 | Update-set guard (refuse Default and foreign-app sets) and fix the update-set preference race | SNA R03, R02 | 📋 | 9 |
+| ER-09 | Release guards: tag/version/branch checks before publish | OPS R-01 | 🔒 partly | 2 |
+| ER-10 | Status truth across SECURITY / ROADMAP / PRODUCT_STATE / root `package.json`, plus a drift gate | PM R-04, OPS R-18, QA R15 | 📋 | 5 |
+| ER-11 | IP/provenance dossier, private evidence bundle of pre-squash refs, trademark check | PM R-01…R-03, R-11 | 🔒 | 4 + owner |
+| ER-12 | Side-effect-free `--help` (no credential-store access) | DX R-01 | 📋 | 3 |
+| ER-13 | `init` for every auth method, with no secrets written to `.env` | DX R-03 | 📋 | 4 |
+| ER-14 | Incremental mutation testing in CI; pin the 20% mass-delete boundary | QA R01, R02 | 📋 | 5 |
+| ER-15 | CLI end-to-end tests for destructive paths (push `--prune`, repair `--apply --prune`, mass-delete limits) | QA R03 | 📋 | 6 |
+| ER-16 | MCP retry honours `Retry-After`; pin the CLI version that the MCP server launches | ARCH REC-01, REC-02; SEC R-11 | 📋 | 6 |
+
+### P1 — next release enablers (169 h)
+
+| ID | Item | Sources | Status | Est h |
+|---|---|---|---|---|
+| ER-17 | Define v1.3.0 "Brownfield & safe-by-default" and the scope tiers | PM R-06, R-07 | 🔒 | 4 |
+| ER-18 | One positioning message; README first screen | PM R-05, DX R-02 | 🔒 | 5 |
+| ER-19 | Split release jobs, npm OIDC trusted publishing, release runbook, rulesets | OPS R-02…R-04, R-14; SEC R-05 | 🔒 | 7.5 |
+| ER-20 | Node 24 support (undici-based fetch for mTLS/proxy) and matching CI legs | OPS R-05 | 📋 | 4 |
+| ER-21 | Dependabot: land the group PRs, add a cooldown and auto-merge for minor/patch | OPS R-06 | 📋 | 2 |
+| ER-22 | Single-source, strict (Zod) MCP tool definitions with `outputSchema` | ARCH REC-05; MCP R-03, R-08 | 📋 | 16 |
+| ER-23 | Consolidate the 63 tools to about 25 plus toolsets; rewrite tool descriptions | MCP R-06, R-07 | 📋 | 14 |
+| ER-24 | Consent before `init` edits MCP client configs; MCP quickstart around npm | DX R-04, R-05; MCP R-13 | 🔒 | 7 |
+| ER-25 | Credential hardening: refuse the machine-key fallback when a strong key is active, a rewrap command, https-only MCP base URL, redacted 0600 diagnostic log | SEC R-06, R-08, R-10 | 📋 | 6.5 |
+| ER-26 | MCP stdio end-to-end tests and shared test infrastructure | QA R06, R08, R09 | 📋 | 6.5 |
+| ER-27 | Record/replay contract layer, nightly live job, release-family matrix | QA R04, R13; SNA R08 | 🔒 | 20 |
+| ER-28 | Live re-verification of the rewritten write paths and the mocked-only areas; Xanadu/Zurich runs | QA R05; SNA R10; PM R-17 | 🔒 | 10 |
+| ER-29 | Split oversized modules (manifest builder, push pipeline); keyset paging; ARCHITECTURE.md | ARCH REC-04, REC-07, REC-13 | 📋 | 17 |
+| ER-30 | `@syncrona/workspace` package and a shared CI/CD domain module | ARCH REC-03, REC-15 | 🔒 | 20 |
+| ER-31 | Error UX: a shared "missing credentials" error naming `syncrona login`; error-first usage output | DX R-06, R-08 | 📋 | 5 |
+| ER-32 | Changelog repair (compare links, legacy tail) | OPS R-08 | 📋 | 2.5 |
+| ER-33 | Curate the GitHub Pages artifact (publish only site content) | DX R-07, OPS R-17 | 🔒 | 3 |
+| ER-34 | Claude Code plugin with skills for the core workflows | MCP R-10 | 📋 | 8 |
+| ER-35 | Demand validation (5 interviews, 1 brownfield pilot) and an adoption funnel | PM R-09, R-10 | 🔒 | 2 + owner |
+| ER-36 | Community and npm hygiene: CODEOWNERS, PR template, starter issues, package metadata, changeset status check | PM R-13, OPS R-13 | 📋 | 3 |
+| ER-37 | CAB pack: instance write footprint, endpoint list, role matrix, refreshed compatibility and readiness docs | SNA R09, PM R-16 | 📋 | 6 |
+
+### P2 — structure and scale (114.5 h)
+
+| ID | Item | Sources | Status | Est h |
+|---|---|---|---|---|
+| ER-38 | `CoreContext` dependency injection | ARCH REC-08 | 📋 | 16 |
+| ER-39 | Unify the two HTTP stacks; shared `SnErrorClass` | ARCH REC-06, REC-09 | 🔒 | 28 |
+| ER-40 | Windows as a required CI job, plus a WSL guide | QA R11, OPS R-11, DX R-10 | 🔒 | 12 |
+| ER-41 | Supply chain: SBOM, weekly CodeQL, actionlint, gitleaks | OPS R-09, R-12, R-15; SEC R-14 | 📋 | 6 |
+| ER-42 | Throughput: adaptive concurrency on 429/503, bounded mirror table concurrency, sizing docs | SNA R13, ARCH REC-12 | 📋 | 14 |
+| ER-43 | Docs depth: unified JSON contract, tutorial and recipes, per-command reference, grouped help, kebab-case flags, stdin secrets for `login` | DX R-09, R-11…R-15 | 📋 | 23 |
+| ER-44 | MCP resources/prompts and an agent eval suite | MCP R-11, R-09 | 🔒 partly | 12 |
+| ER-45 | Planning hygiene and plan cuts (Homebrew tap, Windows installer, SSO auth-code, SDK-F4) | PM R-15, R-19 | 🔒 | 3.5 |
+
+### P3 — later (52.5 h)
+
+| ID | Item | Sources | Status | Est h |
+|---|---|---|---|---|
+| ER-46 | Licence strategy review | PM R-12 | 🔒 | owner |
+| ER-47 | Consolidate the 8 plugin packages; ESM and a single test runner | ARCH REC-11, REC-14 | 🔒 | 28 |
+| ER-48 | Streamable HTTP transport with MCP OAuth | MCP R-15 | 🔒 | 12 |
+| ER-49 | Brownfield demo (existing scoped app into Git) | PM R-18 | 📋 | 3 |
+| ER-50 | Hygiene: behaviour-named tests, Stryker alignment, Windows reserved names in `pathSafety`, portable record file names | QA R16, R17; SEC R-13; SNA R15 | 📋 | 8.5 |
+
+### Proposed next release
+
+**v1.3.0 "Brownfield & safe-by-default"** would contain all P0 items, plus ER-17…ER-21, ER-24,
+ER-25, ER-28, ER-31…ER-33, ER-35 and ER-37. That is about 153.5 h, of which about 62.5 h is
+owner-blocked. The exit criteria, KPIs and the owner-decision list (D1…D11) are in the
+[synthesis](reviews/2026-10-29/README.md#recommended-next-release--v130-brownfield--safe-by-default).
+The scope is an owner decision (ER-17).
 
 ---
 
