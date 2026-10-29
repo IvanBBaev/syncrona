@@ -583,7 +583,8 @@ const BASE_MCP_TOOLS: Array<Record<string, unknown>> = [
   },
   {
     name: "sync_refresh",
-    description: "Refresh local SyncroNow AI manifest from the target instance.",
+    description:
+      "Refresh local SyncroNow AI manifest from the target instance. Downloads new files and can overwrite local ones; requires confirmDestructive=true.",
     inputSchema: {
       type: "object",
       properties: {
@@ -597,7 +598,13 @@ const BASE_MCP_TOOLS: Array<Record<string, unknown>> = [
           minimum: 1000,
           maximum: 900000,
         },
+        confirmDestructive: {
+          type: "boolean",
+          description: "Must be true to execute refresh.",
+          default: false,
+        },
       },
+      required: ["confirmDestructive"],
     },
     outputSchema: {
       type: "object",

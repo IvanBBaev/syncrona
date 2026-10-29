@@ -77,9 +77,25 @@ test('sync_refresh: happy path with default logLevel', async () => {
       return makeCmdResult({ exitCode: 0 });
     },
   });
-  const res = await handleWorkspaceTool('sync_refresh', {}, ctx);
+  const res = await handleWorkspaceTool('sync_refresh', { confirmDestructive: true }, ctx);
   assert.equal(res.isError, false);
   assert.deepEqual(captured, { subcommand: 'refresh', args: ['--logLevel=info'] });
+});
+
+test('sync_refresh: refuses without confirmDestructive and never runs the CLI', async () => {
+  for (const args of [{}, { confirmDestructive: false }, { confirmDestructive: 'true' }]) {
+    let ran = false;
+    const ctx = makeContext({
+      runSyncroCliCommand: async () => {
+        ran = true;
+        return makeCmdResult();
+      },
+    });
+    const res = await handleWorkspaceTool('sync_refresh', args, ctx);
+    assert.equal(res.isError, true);
+    assert.match(res.content[0].text, /confirmDestructive=true/);
+    assert.equal(ran, false);
+  }
 });
 
 test('sync_refresh: non-string logLevel falls back to info', async () => {
@@ -90,7 +106,7 @@ test('sync_refresh: non-string logLevel falls back to info', async () => {
       return makeCmdResult();
     },
   });
-  await handleWorkspaceTool('sync_refresh', { logLevel: 42 }, ctx);
+  await handleWorkspaceTool('sync_refresh', { logLevel: 42, confirmDestructive: true }, ctx);
   assert.deepEqual(captured, ['--logLevel=info']);
 });
 

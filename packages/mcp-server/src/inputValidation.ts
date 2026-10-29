@@ -114,6 +114,7 @@ const toolArgSchemas: Record<string, z.ZodType<Record<string, unknown>>> = {
     .looseObject({
       logLevel: logLevelSchema.optional(),
       timeoutMs: timeoutSchema.optional(),
+      confirmDestructive: z.boolean(),
     }),
   sync_build: z
     .looseObject({

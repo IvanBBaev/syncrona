@@ -203,6 +203,20 @@ export async function handleWorkspaceTool(
     }
 
     case "sync_refresh": {
+      // ER-03: refresh downloads into the workspace and can overwrite local files, so it
+      // confirms exactly like `syncrona refresh` reached through run_workspace_command
+      // (DESTRUCTIVE_CLI_SUBCOMMANDS) — the dedicated tool must not be the unconfirmed path.
+      if (args.confirmDestructive !== true) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "Refresh can overwrite local files. Re-run with confirmDestructive=true.",
+            },
+          ],
+        };
+      }
       const logLevel = cliLogLevel(args.logLevel);
       const result = await context.runSyncroCliCommand("refresh", [`--logLevel=${logLevel}`], timeoutMs);
       return commandJsonResponse(result);

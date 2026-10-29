@@ -336,6 +336,28 @@ test('shouldEnforcePreflight: a local mutating tool is exempt from the blanket m
   });
 });
 
+// ER-03: a dedicated tool and the CLI subcommand it wraps must sit on the same side
+// of the gate — otherwise the tool is an unconfirmed route to what
+// run_workspace_command confirms. Each pair is literal (see the table tests' header).
+test('dedicated CLI-wrapping tools are gated like their run_workspace_command twin', () => {
+  const pairs = [
+    ['sync_push', 'push'],
+    ['sync_refresh', 'refresh'],
+  ];
+  for (const [toolName, subcommand] of pairs) {
+    assert.equal(isDestructiveWorkspaceCommand('syncrona', [subcommand]), true, `syncrona ${subcommand} confirms`);
+    assert.equal(isMutatingTool(toolName), true, `${toolName} must be gated like syncrona ${subcommand}`);
+  }
+});
+
+test('shouldEnforcePreflight: sync_refresh writes only the workspace, so the blanket flags skip it', () => {
+  withEnv(SYNCRONA_ENV_KEY, undefined, () => {
+    const topLevel = parseGuardrailConfig({ enforcePreflightForMutations: true });
+    assert.equal(isLocalMutatingTool('sync_refresh'), true);
+    assert.equal(shouldEnforcePreflight(topLevel, 'sync_refresh'), false);
+  });
+});
+
 test('shouldEnforcePreflight: an explicit per-tool requirePreflight still gates a local mutating tool', () => {
   withEnv(SYNCRONA_ENV_KEY, undefined, () => {
     const config = parseGuardrailConfig({
@@ -500,6 +522,7 @@ test('isMutatingTool: every tool the policy declares mutating is classified as m
     'sync_run_atf_tests',
     'sync_cicd_run',
     'sync_fluent_build',
+    'sync_refresh',
   ];
   for (const toolName of declaredMutatingTools) {
     assert.equal(

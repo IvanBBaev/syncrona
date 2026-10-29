@@ -434,9 +434,16 @@ test('sync_push: ordinary target, diff and updateSet values still pass', () => {
 
 test('sync_status/sync_refresh/sync_build: logLevel is restricted to the enum', () => {
   for (const tool of ['sync_status', 'sync_refresh', 'sync_build']) {
-    assert.equal(validateToolArguments(tool, { logLevel: '--prune' }).valid, false, tool);
-    assert.equal(validateToolArguments(tool, { logLevel: 'debug' }).valid, true, tool);
+    const base = tool === 'sync_refresh' ? { confirmDestructive: true } : {};
+    assert.equal(validateToolArguments(tool, { ...base, logLevel: '--prune' }).valid, false, tool);
+    assert.equal(validateToolArguments(tool, { ...base, logLevel: 'debug' }).valid, true, tool);
   }
+});
+
+test('sync_refresh: confirmDestructive is a required boolean', () => {
+  assert.equal(validateToolArguments('sync_refresh', {}).valid, false);
+  assert.equal(validateToolArguments('sync_refresh', { confirmDestructive: 'yes' }).valid, false);
+  assert.equal(validateToolArguments('sync_refresh', { confirmDestructive: true }).valid, true);
 });
 
 test('sn_execute_background_script: happy path', () => {

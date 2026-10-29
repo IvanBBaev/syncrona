@@ -283,14 +283,16 @@ Check whether SyncroNow AI scoped-app endpoints are available in the target Serv
 
 ### sync_refresh
 
-Refresh local SyncroNow AI manifest from the target instance.
+Refresh local SyncroNow AI manifest from the target instance. Downloads new files and can overwrite local ones; requires confirmDestructive=true.
 
 - Version: `1.0.0`
+- Safety: mutating - requires `confirmDestructive: true`
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `logLevel` | `string (one of: "error", "warn", "info", "debug", "silly")` | no | `"info"` |  |
 | `timeoutMs` | `number (min 1000, max 900000)` | no |  |  |
+| `confirmDestructive` | `boolean` | yes | `false` | Must be true to execute refresh. |
 
 Output (`structuredContent` on success results):
 

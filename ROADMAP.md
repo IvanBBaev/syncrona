@@ -623,7 +623,7 @@ decided (ER-17).
 |---|---|---|---|---|
 | ER-01 | Out-of-band human approval for destructive and exec MCP tools (elicitation / confirm token), replacing the model-set `confirmDestructive` | SEC R-01, MCP R-05 | 🔒 | 8 |
 | ER-02 | Gate interpreters in `run_workspace_command`, enforce path containment and a secret-file deny list | SEC R-02, R-03 | 📋 | 7 |
-| ER-03 | Close the `sync_refresh` gate bypass | MCP R-04 | 📋 | 1 |
+| ER-03 | Close the `sync_refresh` gate bypass | MCP R-04 | ✅ | 1 |
 | ER-04 | MCP tool annotations (read-only / destructive / idempotent / open-world) for all tools | MCP R-01 | 📋 | 2 |
 | ER-05 | Tool-output protection: field denylist, secret redaction, central untrusted-content fencing | MCP R-02, SEC R-04 | 📋 | 7 |
 | ER-06 | Safe-by-default MCP surface: auto-pull off, scope allowlist, production refusal, background-script tools opt-in, a safe `core` toolset | SNA R06, R05, R07; MCP R-12; PM R-08 | 🔒 | 10 |

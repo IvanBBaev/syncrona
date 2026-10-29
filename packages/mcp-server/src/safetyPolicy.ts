@@ -112,6 +112,10 @@ const MUTATING_TOOLS = new Set([
   // policy and mutating-audit gates as any other write. It is also a
   // LOCAL_MUTATING_TOOLS entry: the blanket instance preflight skips it.
   "sync_fluent_build",
+  // ER-03: the tool twin of `syncrona refresh`, which DESTRUCTIVE_CLI_SUBCOMMANDS
+  // already confirms — it downloads into the workspace and can overwrite local
+  // files. Its writes stay local, so it is a LOCAL_MUTATING_TOOLS entry too.
+  "sync_refresh",
 ]);
 
 // Mutating tools that never reach the instance: they keep the policy check and
@@ -124,6 +128,8 @@ const MUTATING_TOOLS = new Set([
 const LOCAL_MUTATING_TOOLS = new Set([
   // Builds the project's dist/ in-process; no instance call.
   "sync_fluent_build",
+  // Reads the instance but writes only workspace files.
+  "sync_refresh",
 ]);
 
 /** True for a mutating tool whose writes stay local, so the instance preflight is not blanket-enforced on it. */
