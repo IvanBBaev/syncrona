@@ -26,39 +26,52 @@ human-facing summary of them.
 
 | | |
 |---|---|
-| Release target | `v1.1.0` — now-sdk parity (current version `1.1.0`, published 2026-10-13) |
-| Progress | **98.3 %** — 113.5 h of 115.5 h earned |
-| Remaining | **2 h** Opus 5.5 (0 h workable now, 2 h blocked) |
-| Blocked by | owner: delete the live-run records on the shared vendor instance (an automated delete was refused) |
-| Calibration | Plan sizes S/M/L ≈ 3/5/12 h: WP-0…WP-8 landed 2026-10-03…10-05 across 3–4 parallel sessions, acceptance rounds 1–8 took 2026-10-05…10-09; one review/fix round ≈ 1–1.5 h (2026-10-13 rounds) |
-| Updated | 2026-10-16 at `8e460d2` |
+| Release target | `v1.3.0` — "Brownfield & safe-by-default" (current version `1.2.0`, published 2026-10-20) |
+| Progress | **56.3 %** — 87 h of 154.5 h earned |
+| Remaining | **67.5 h** Opus 5.5 (54.5 h workable now, 13 h blocked) |
+| Blocked by | owner: personal PDIs on two release families (ER-28), 5 interviews and 1 pilot (ER-35), the go to tag and publish (REL) |
+| Calibration | ER estimates from the 2026-10-29 expert review; ER-01…ER-08 and ER-12…ER-16 landed 2026-10-29…10-30 roughly on estimate (one item per session, 1–10 h each) |
+| Updated | 2026-10-30 at `5b9a8b1` |
 
 | ID | Item | Source | Status | Est h |
 |---|---|---|---|---|
-| WP-0 | Spike and decisions (SDK auth, `sys_app` creation, fluent tier shape) | ROADMAP "v1.1.0 — now-sdk parity" | `done` | 5 |
-| R1 | `push --create` / `--no-create` with create policy and deny list | ROADMAP v1.1.0 table, R1 | `done` | 12 |
-| R2 | `push --prune` (scope-checked, confirmation, exit 130) | ROADMAP v1.1.0 table, R2 | `done` | 5 |
-| R3 | `init --new` (`sys_app` create and binding) | ROADMAP v1.1.0 table, R3 | `done` | 5 |
-| R4 | Data model as local records, incl. composite documents (SDK-F2) | ROADMAP v1.1.0 table, R4; TODO SDK-F2 | `done` | 14 |
-| R5 | Type definitions via the SDK and `--native` (SDK-F3) | ROADMAP v1.1.0 table, R5; TODO SDK-F3 | `done` | 5 |
-| R6 | `cicd <action>` incl. `--progress-id` resume (SDK-F7) | ROADMAP v1.1.0 table, R6; TODO SDK-F7 | `done` | 6 |
-| R7 | `fluent <action>` tier incl. `explain` / `move-to-app` (SDK-F5) and mutual TLS | ROADMAP v1.1.0 table, R7; TODO SDK-F5 | `done` | 15 |
-| R8 | `query <table>` with the `now-sdk query` envelope | ROADMAP v1.1.0 table, R8 | `done` | 3 |
-| WP-8 | MCP `sync_cicd_run` and `sync_fluent_build` (SDK-F6), contract 1.1.0 | ROADMAP v1.1.0 table, WP-8; TODO WP-8, SDK-F6 | `done` | 7 |
-| ACC | Acceptance review rounds 1–8 on the parity branch and their fixes | WORKLOG 2026-10-05…10-09 | `done` | 16 |
-| DOCS | Migration guide, comparison, data-model docs, CHANGELOG entries | ROADMAP v1.1.0 intro; plan WP-9 | `done` | 4 |
-| LR-FIX | Fixes for live-run findings: refresh keeps sidecar-only records, the missing-`pushATFfile` message and the `sys_atf_step` create fix (`f934eb8`) are on main | TODO SDK-F1; WORKLOG 2026-10-10 | `done` | 4 |
-| SDK-F1 | Live verification of the write paths: create, prune, `init --new`, data-model sidecars, `cicd run-suite`/`run-test`, `fluent install`, `query` verified 2026-10-13, `sync_fluent_build` 2026-10-14 (local build); app-repo `cicd` actions, `move-to-app`, composite layout and mTLS stay mocked by owner decision | TODO SDK-F1 | `done` | 8 |
-| CLEAN | Cleanup of live-run records on the shared instance (C1–C6, suite links, app preference) | WORKLOG 2026-10-10 | `blocked-owner` | 2 |
-| CAVEAT | Drop the "live verification pending" caveats in README, COMPARISON, ROADMAP and MIGRATING_FROM_NOW_SDK once SDK-F1 passes | TODO SDK-F1 | `done` | 1.5 |
-| REL-PREP | Release prep: `1.1.0` CHANGELOG heading, site badge, changeset version run, release gate | plan WP-9; WORKLOG 2026-10-09 release patch v2 | `done` | 2 |
-| REL | Tag `v1.1.0` and publish through the Release workflow | ROADMAP "What 1.0.0 shipped" | `done` | 1 |
+| ER-01 | Out-of-band human approval for destructive and exec MCP tools | ROADMAP ER table, P0 | `done` | 8 |
+| ER-02 | Interpreter gating, path containment and secret-file deny list in `run_workspace_command` | ROADMAP ER table, P0 | `done` | 7 |
+| ER-03 | Close the `sync_refresh` gate bypass | ROADMAP ER table, P0 | `done` | 1 |
+| ER-04 | MCP tool annotations for all tools | ROADMAP ER table, P0 | `done` | 2 |
+| ER-05 | Tool-output protection: denylist, redaction, untrusted-content fencing | ROADMAP ER table, P0 | `done` | 7 |
+| ER-06 | Safe-by-default MCP surface (auto-pull off, scope allowlist, production refusal, `core` toolset) | ROADMAP ER table, P0 | `done` | 10 |
+| ER-07 | Optimistic concurrency and scope re-verification on push | ROADMAP ER table, P0 | `done` | 10 |
+| ER-08 | Update-set guard and the preference-race fix | ROADMAP ER table, P0 | `done` | 9 |
+| ER-09 | Release guards: tag/version/branch checks before publish | ROADMAP ER table, P0 | `open` | 2 |
+| ER-10 | Status truth across the status docs plus a drift gate | ROADMAP ER table, P0 | `done` | 5 |
+| ER-11 | IP/provenance dossier and trademark check (engineering part; owner files the evidence bundle) | ROADMAP ER table, P0 | `open` | 4 |
+| ER-12 | Side-effect-free `--help` | ROADMAP ER table, P0 | `done` | 3 |
+| ER-13 | `init` for every auth method, no secrets in `.env` | ROADMAP ER table, P0 | `done` | 4 |
+| ER-14 | Incremental mutation testing in CI; pinned mass-delete boundary | ROADMAP ER table, P0 | `done` | 5 |
+| ER-15 | CLI end-to-end tests for destructive paths | ROADMAP ER table, P0 | `done` | 6 |
+| ER-16 | MCP retry honours `Retry-After`; pinned CLI version for the MCP server | ROADMAP ER table, P0 | `done` | 6 |
+| ER-17 | Define v1.3.0 and the scope tiers (Core / Supported / Experimental) | ROADMAP ER table, P1 | `done` | 4 |
+| ER-18 | One positioning message; README first screen | ROADMAP ER table, P1 | `open` | 5 |
+| ER-19 | Split release jobs, npm OIDC trusted publishing, runbook, rulesets (owner applies the npm/GitHub settings) | ROADMAP ER table, P1 | `open` | 7.5 |
+| ER-20 | Node 24 support and CI legs | ROADMAP ER table, P1 | `open` | 4 |
+| ER-21 | Dependabot groups, cooldown, auto-merge | ROADMAP ER table, P1 | `open` | 2 |
+| ER-24 | Consent before `init` edits MCP client configs; MCP quickstart | ROADMAP ER table, P1 | `open` | 7 |
+| ER-25 | Credential hardening | ROADMAP ER table, P1 | `open` | 6.5 |
+| ER-28 | Live re-verification on personal PDIs across two release families | ROADMAP ER table, P1; D6 | `blocked-owner` | 10 |
+| ER-31 | Error UX: shared missing-credentials error; error-first usage | ROADMAP ER table, P1 | `open` | 5 |
+| ER-32 | Changelog repair | ROADMAP ER table, P1 | `open` | 2.5 |
+| ER-33 | Curate the GitHub Pages artifact | ROADMAP ER table, P1; D8 | `open` | 3 |
+| ER-35 | Demand validation: 5 interviews and 1 pilot (the kit is engineering work; the interviews are the owner's) | ROADMAP ER table, P1; D11 | `blocked-owner` | 2 |
+| ER-37 | CAB pack: write footprint, endpoints, role matrix, readiness docs | ROADMAP ER table, P1 | `open` | 6 |
+| REL | Tag `v1.3.0` and publish through the guarded release workflow | ROADMAP "v1.3.0" section | `blocked-owner` | 1 |
 
 ### History
 - 2026-10-13 `5b7fe49` — 87.4 %, 14.5 h left (first run; target `v1.1.0`; SDK-F4 API-key in the Fluent tier left out of the target per plan Q8 — 1.1.0 refuses session-only actions)
 - 2026-10-13 `484f74f` — 98.3 %, 2 h left (+10.9 pp; SDK-F1, CAVEAT, REL-PREP, REL done — `v1.1.0` published to npm after two coverage-annotation fixes for ubuntu V8 readings; only the instance cleanup remains, owner-blocked)
 - 2026-10-14 `58e3438` — 98.3 %, 2 h left (±0 pp; `484f74f` no longer on main after a peer history rewrite. Work since then is post-release and outside the `v1.1.0` target: MCP/core review rounds 17–23, the Fluent build diagnostics fix, the non-required Windows CI job and coverage-annotation re-recordings, now nine pending changesets. The roadmap names no next release yet, so the target stays `v1.1.0`. CLEAN is still owner-blocked)
 - 2026-10-16 `8e460d2` — 98.3 %, 2 h left (±0 pp; 51 commits since `58e3438`, all post-release and outside the `v1.1.0` target: the SDK-native parity plan (flow/action/playbook/legacy-workflow documents WP2, native Fluent compiler key conflicts WP4, native `fluent build`) and core review round 27, now 34 pending changesets (18 minor). That plan lives in local-only `docs/ai/` and the roadmap names no next release yet, so the target stays `v1.1.0`. CLEAN is still owner-blocked)
+- 2026-10-30 `5b9a8b1` — 56.3 %, 67.5 h left (target re-set by owner decision D4 and ER-17: `v1.1.0` → `v1.3.0` "Brownfield & safe-by-default", so the percentage restarts on the new scope. `v1.1.0` shipped and `v1.2.0` followed on 2026-10-20; the `v1.1.0` rows are dropped with the old target, CLEAN among them, because D6 moves live evidence to a personal PDI and leaves the shared vendor instance. New rows: the 29 ER items of the synthesis scope with their review estimates (153.5 h) plus REL (1 h). ER-01…ER-08, ER-10, ER-12…ER-17 done)
 <!-- release-progress:end -->
 
 - **Current version:** `1.2.0` — tagged `v1.2.0` on 2026-10-20 and published on npm
@@ -625,9 +638,8 @@ demand). "📋 + owner step" marks an item whose engineering part is open while 
 needs the owner's account or relationship (npm/GitHub settings, PDIs and CI secrets, counsel,
 interviews); the decision record lists each step.
 
-ER-10 brought the status prose of this document up to 1.2.0. The release-progress block still
-targets v1.1.0: it is maintained by its own tooling and is re-targeted once the next release is
-decided (ER-17).
+ER-10 brought the status prose of this document up to 1.2.0. ER-17 defined the next release
+(v1.3.0, below) and re-targeted the release-progress block to it.
 
 ### P0 — safety, truth and trust (89 h)
 
@@ -654,7 +666,7 @@ decided (ER-17).
 
 | ID | Item | Sources | Status | Est h |
 |---|---|---|---|---|
-| ER-17 | Define v1.3.0 "Brownfield & safe-by-default" and the scope tiers | PM R-06, R-07 | 📋 | 4 |
+| ER-17 | Define v1.3.0 "Brownfield & safe-by-default" and the scope tiers | PM R-06, R-07 | ✅ | 4 |
 | ER-18 | One positioning message; README first screen | PM R-05, DX R-02 | 📋 | 5 |
 | ER-19 | Split release jobs, npm OIDC trusted publishing, release runbook, rulesets | OPS R-02…R-04, R-14; SEC R-05 | 📋 + owner step | 7.5 |
 | ER-20 | Node 24 support (undici-based fetch for mTLS/proxy) and matching CI legs | OPS R-05 | 📋 | 4 |
@@ -700,13 +712,48 @@ decided (ER-17).
 | ER-50 | Hygiene: behaviour-named tests, Stryker alignment, Windows reserved names in `pathSafety`, portable record file names | QA R16, R17; SEC R-13; SNA R15 | 📋 | 8.5 |
 | ER-51 | `login` keeps secrets out of `.env` too: write only `SN_INSTANCE`, and resolve mTLS cert/key paths from the stored profile (today `resolveTlsMaterial` reads them only from env) | DX R-03 (found in ER-13) | 📋 | 3 |
 
-### Proposed next release
+### Next release — v1.3.0 "Brownfield & safe-by-default"
 
-**v1.3.0 "Brownfield & safe-by-default"** would contain all P0 items, plus ER-17…ER-21, ER-24,
-ER-25, ER-28, ER-31…ER-33, ER-35 and ER-37. That is about 153.5 h, of which about 62.5 h is
-owner-blocked. The exit criteria, KPIs and the owner-decision list (D1…D11) are in the
-[synthesis](reviews/2026-10-29/README.md#recommended-next-release--v130-brownfield--safe-by-default).
-The scope is an owner decision (ER-17).
+Decided 2026-10-30 (owner decisions D2, D4, D6, D7, D10; ER-17).
+
+**Positioning.** Fluent is for the apps you'll write next. SyncroNow AI is for the ones you
+already have: existing scoped apps into Git as plain files — no rewrite, nothing installed on the
+instance — and the same CLI drives your now-sdk/Fluent projects when you get there.
+
+**Scope** (about 153.5 h; the release-progress block above tracks it):
+
+- all P0 items, ER-01…ER-16;
+- ER-17…ER-21, ER-24, ER-25, ER-28, ER-31…ER-33, ER-35 and ER-37.
+
+**Out of scope for v1.3.0:** new commands, new MCP tools, work on the native Fluent engine, the
+Homebrew tap, a native Windows installer, the SSO auth-code grant and SDK-F4 (D10).
+
+**Scope tiers** ([VERSIONING.md](docs/VERSIONING.md#scope-tiers)):
+
+- **Core** is the brownfield loop and what it needs.
+- **Supported** covers `build`, `deploy`, `docs`, `plugins`, `cicd`, `fluent` on the SDK and the
+  `jira` commands.
+- **Experimental** covers `mirror`, the native Fluent engine and native Windows. It is
+  feature-frozen for v1.3 and v1.4, and every run prints a one-line notice.
+
+**Exit criteria:**
+
+- no MCP destructive or exec tool runs without out-of-band approval;
+- the `core` MCP toolset is available and documented. It stays opt-in until 2.0 (D2), so the
+  default exposure does not change in 1.x;
+- `push` detects concurrent edits and refuses Default or foreign update sets;
+- the status docs pass a drift gate;
+- the release runs through guarded OIDC publishing;
+- Node 24 is green in CI;
+- the core write loop is live-verified on at least two release families, on personal PDIs (D6).
+
+**KPIs** (internal; checkpoint 2026-12-15):
+
+- npm downloads per month: 300;
+- brownfield activations reported: 5;
+- validation interviews: 5;
+- design-partner pilots: 1;
+- time-to-first-push on a cold PDI: ≤ 10 min.
 
 ---
 

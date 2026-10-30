@@ -524,7 +524,9 @@ export function createFluentEngine(options: SN.FluentEngineOptions, deps: Fluent
         if (!(error instanceof FluentSdkMissingError)) throw error;
         if (!fellBack) {
           fellBack = true;
-          logger.info(`@servicenow/sdk is not installed; fluent ${action} runs on syncrona's native engine.`);
+          logger.info(
+            `@servicenow/sdk is not installed; fluent ${action} runs on syncrona's native engine (Experimental tier, see docs/VERSIONING.md#scope-tiers).`
+          );
         }
         return onNative();
       }

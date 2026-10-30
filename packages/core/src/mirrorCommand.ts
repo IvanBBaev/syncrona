@@ -58,6 +58,7 @@ import type {
   WriterFs,
 } from "@syncrona/mirror";
 import { logger } from "./Logger.js";
+import { experimentalNotice } from "./commandTiers.js";
 import { setLogLevel, logErrorHint, resolveInstanceProfile } from "./commandHelpers.js";
 import {
   resolveCredentials,
@@ -678,6 +679,7 @@ export async function mirrorCommand(
     // error hint among them, go to stderr so `syncrona mirror ... --json | jq` parses.
     logger.routeAllToStderr();
   }
+  logger.warn(experimentalNotice("syncrona mirror"));
   const deps: MirrorCommandDeps = { ...defaultDeps(), ...overrides };
   const profile = resolveInstanceProfile(args);
   const action = String(args.action ?? "").trim() as MirrorAction;

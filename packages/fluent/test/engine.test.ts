@@ -429,7 +429,7 @@ describe("engine choice", () => {
     expect(await e.installStatus()).toEqual({ finished: false, id: "" });
     expect(fake.to("sn_appclient_upload_processor.do")).toHaveLength(1);
     expect(log.info.mock.calls.filter(([m]) => m.includes("not installed"))).toEqual([
-      ["@servicenow/sdk is not installed; fluent pack runs on syncrona's native engine."],
+      ["@servicenow/sdk is not installed; fluent pack runs on syncrona's native engine (Experimental tier, see docs/VERSIONING.md#scope-tiers)."],
     ]);
   });
 
@@ -439,7 +439,7 @@ describe("engine choice", () => {
     expect(fs.readdirSync(path.join(projectDir, "dist", "app", "scope"))).toEqual([
       "sys_app_db22ea00d7ff49d9b5d64061202ea510.xml",
     ]);
-    expect(log.info).toHaveBeenCalledWith("@servicenow/sdk is not installed; fluent build runs on syncrona's native engine.");
+    expect(log.info).toHaveBeenCalledWith("@servicenow/sdk is not installed; fluent build runs on syncrona's native engine (Experimental tier, see docs/VERSIONING.md#scope-tiers).");
   });
 
   it("keeps the SDK under auto when it loads, and surfaces a broken SDK instead of falling back", async () => {

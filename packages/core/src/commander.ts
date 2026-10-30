@@ -11,6 +11,7 @@ import {
   type CliCommandModule,
 } from "./cliCommands.js";
 import { resolveCurrentVersion } from "./updateNotifier.js";
+import { tieredDescribe } from "./commandTiers.js";
 
 // yargs invokes handlers without awaiting them; this wrapper turns an async
 // command failure into a logged error + non-zero exit instead of an
@@ -188,7 +189,7 @@ export async function initCommands(argv?: string[]) {
   for (const mod of CLI_COMMANDS) {
     cli = cli.command(
       mod.command,
-      mod.describe,
+      tieredDescribe(commandName(mod), mod.describe),
       buildCommandBuilder(mod),
       runHandler(mod.handler)
     );

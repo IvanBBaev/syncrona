@@ -386,3 +386,30 @@ describe("CLI registry dry-run declarations", () => {
     }
   });
 });
+
+describe("CLI registry scope tiers", () => {
+  const names = async (): Promise<string[]> => {
+    ({ CLI_COMMANDS } = await import("../cliCommands.js"));
+    return CLI_COMMANDS.map((mod) => {
+      const spec = Array.isArray(mod.command) ? mod.command[0] : mod.command;
+      return spec.trim().split(/\s+/)[0];
+    });
+  };
+
+  it("assigns every registered command a tier, and no tier to an unregistered name", async () => {
+    const { COMMAND_TIERS, commandTier } = await import("../commandTiers.js");
+    const registered = await names();
+    for (const name of registered) expect({ name, tier: commandTier(name) }).toEqual({ name, tier: expect.any(String) });
+    expect(Object.keys(COMMAND_TIERS).sort()).toEqual([...registered].sort());
+    expect(commandTier("toString")).toBeUndefined();
+  });
+
+  it("prefixes only experimental commands' help and names the tiers doc in the notice", async () => {
+    const { tieredDescribe, experimentalNotice } = await import("../commandTiers.js");
+    expect(tieredDescribe("mirror", "Mirror")).toBe("[experimental] Mirror");
+    expect(tieredDescribe("push", "Push")).toBe("Push");
+    expect(experimentalNotice("syncrona mirror")).toBe(
+      "syncrona mirror is Experimental: outside the stability promise and feature-frozen (see docs/VERSIONING.md#scope-tiers)."
+    );
+  });
+});

@@ -73,6 +73,7 @@ import { promises as fsp } from "node:fs";
 import path from "node:path";
 import { SESSION_COOKIE_ENV, SESSION_TOKEN_ENV, SYS_ID_RE } from "@syncrona/sn-transport";
 import { logger } from "./Logger.js";
+import { experimentalNotice } from "./commandTiers.js";
 import { setLogLevel, logErrorHint, resolveInstanceProfile } from "./commandHelpers.js";
 import {
   resolveCredentials,
@@ -1066,6 +1067,8 @@ async function execute(
         }
       : {}),
   });
+  // The auto fallback is announced by the adapter; a forced native engine here.
+  if (plan.engine === "native") logger.warn(experimentalNotice("The native Fluent engine"));
 
   if (action === "install") {
     // Load the SDK now, so a missing or broken SDK fails before the user consents.

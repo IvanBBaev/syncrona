@@ -40,6 +40,9 @@ type Engine = NonNullable<Deps>["loadEngine"] extends () => Promise<infer E>
   ? E
   : never;
 
+const EXPERIMENTAL_NOTICE =
+  "syncrona mirror is Experimental: outside the stability promise and feature-frozen (see docs/VERSIONING.md#scope-tiers).";
+
 const CONFIG: MirrorConfig = {
   formatVersion: 1,
   scopes: "all",
@@ -546,7 +549,7 @@ describe("mirror status (§5.10)", () => {
     });
 
     expect(await run(h, "status")).toBe(2);
-    expect(warnings).toEqual(["incident: count-drift"]);
+    expect(warnings).toEqual([EXPERIMENTAL_NOTICE, "incident: count-drift"]);
     expect(errors.join("\n")).toContain("2 checked table(s)");
   });
 
@@ -605,6 +608,7 @@ describe("mirror verify (§5.10 — reports, never mutates)", () => {
 
     expect(await run(h, "verify")).toBe(2);
     expect(warnings).toEqual([
+      EXPERIMENTAL_NOTICE,
       "sys_script content-hash-mismatch: expected deadbeef, read cafebabe",
     ]);
   });

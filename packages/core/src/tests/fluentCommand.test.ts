@@ -1293,6 +1293,9 @@ describe("fluentCommand: --engine", () => {
     expect(rec.engineOptions[0].engine).toBe("native");
     expect(rec.prompts).toEqual(["Install x_acme_app to https://dev1.service-now.com/?"]);
     expect(rec.calls).toEqual([{ method: "install", options: {} }]);
+    expect(warnings).toContain(
+      "The native Fluent engine is Experimental: outside the stability promise and feature-frozen (see docs/VERSIONING.md#scope-tiers)."
+    );
   });
 
   it("reports the native engine in status", async () => {

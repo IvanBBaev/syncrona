@@ -92,6 +92,26 @@ by the same lockstep-versioned code, so no cross-version compatibility matrix
 is needed. Unknown config keys warn and are ignored (never a hard failure),
 which keeps older configs working across upgrades.
 
+## Scope tiers
+
+Since v1.3.0 every surface belongs to one of three tiers. The registry in
+`packages/core/src/commandTiers.ts` assigns each CLI command its tier, and a
+registry test fails the build when a command has none.
+
+| Tier | Members | Promise |
+|---|---|---|
+| **Core** | `init`, `refresh`, `download`, `push`, `dev`, `status`, `repair`, `query`, `check-env`, `doctor`, `config`, `completion`, `mcp`, `login`, `logout`, `instances`, `use`; the MCP server's `core` toolset | The brownfield loop. Full semver promise; a defect here blocks a release; breaking changes only in a major after a deprecation window. Live-verified on every release. |
+| **Supported** | `build`, `deploy`, `docs`, `plugins`, `cicd`, `fluent` on the ServiceNow SDK engine, `jira`, `jira-login`, `jira-logout`; the remaining MCP tools | The same semver promise. Defects are fixed by priority behind Core. |
+| **Experimental** | `mirror`, the native Fluent engine (`fluent --engine native`, and the automatic fallback when `@servicenow/sdk` is missing), native Windows (outside WSL2) | Shipped and tested, but outside the stability promise: behaviour and output may change in a minor release. Each run prints a one-line notice, and `--help` marks the command `[experimental]`. |
+
+**Experimental is feature-frozen** for v1.3 and v1.4: those releases fix
+defects in it but add no features. After that it is either promoted to
+Supported (on evidence of use) or deprecated through the normal policy below.
+
+On Windows the supported setup is WSL2 (Ubuntu). Native Windows is best
+effort: `syncrona check-env` reports it as Experimental, and a native Windows
+installer is not planned.
+
 ## Node.js support window
 
 | Component | Requirement |

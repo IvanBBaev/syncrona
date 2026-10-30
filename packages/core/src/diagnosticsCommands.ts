@@ -626,7 +626,7 @@ export function checkEnvCommand(
       name: "platform",
       ok: false,
       details:
-        "Native Windows is not supported yet — run SyncroNow AI inside WSL (Ubuntu). See the README \"Windows users\" section.",
+        "Native Windows is Experimental (best effort) — the supported Windows setup is WSL2 (Ubuntu). See the README \"Windows users\" section.",
     });
   } else if (process.platform === "linux") {
     const wsl = detectWsl();

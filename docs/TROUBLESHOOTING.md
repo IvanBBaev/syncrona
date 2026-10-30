@@ -111,7 +111,7 @@ and [operator runbook](../packages/mcp-server/docs/operator-runbook.md).
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| Anything on native Windows | Native Windows is not supported yet. | Run inside WSL (Ubuntu) — `syncrona check-env` confirms the setup; see the README "Windows users" section. |
+| Anything on native Windows | Native Windows is Experimental (best effort). | Run inside WSL (Ubuntu) — `syncrona check-env` confirms the setup; see the README "Windows users" section. |
 | Version-related install/build errors | Runtime below the support window. | Node.js >= 22 and npm >= 10 are required (see [VERSIONING.md](VERSIONING.md)); `nvm use` picks up the repo's `.nvmrc`. |
 
 Still stuck? Check [SUPPORT.md](../SUPPORT.md) for where to ask, and include

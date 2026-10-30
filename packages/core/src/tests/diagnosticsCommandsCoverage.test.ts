@@ -885,7 +885,7 @@ describe("checkEnvCommand", () => {
       const result = checkEnvCommand({ logLevel: "info" } as never);
       const platform = result.checks.find((c) => c.name === "platform");
       expect(platform?.ok).toBe(false);
-      expect(platform?.details).toContain("Native Windows is not supported");
+      expect(platform?.details).toContain("Native Windows is Experimental");
       expect(result.ok).toBe(false);
       expect(process.exitCode).toBe(1);
     } finally {
