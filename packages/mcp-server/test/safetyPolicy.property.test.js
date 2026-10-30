@@ -92,7 +92,6 @@ const readOnlyVerb = fc.constantFrom(
   'grep',
   'blame',
   'ls-files',
-  'ls-remote',
   'rev-parse',
   'describe',
   'shortlog',

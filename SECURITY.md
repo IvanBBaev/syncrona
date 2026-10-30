@@ -163,6 +163,29 @@ analysed*, never a command to obey.
   successful injection cannot exceed the role's grants; keep mutating tools
   behind `confirmDestructive` (they already require it and are audited); and
   review the `.syncrona-mcp/` audit log to see exactly what the assistant did.
+
+### `run_workspace_command` and host access
+
+`run_workspace_command` runs a host process, so it is split into three classes:
+
+- **Read-only inside the workspace** — read-only `git` verbs, `cat`, `ls`, `echo`,
+  `pwd` — run without confirmation, but only while every path operand resolves
+  (symlinks followed) inside the workspace and names no secret file: `.env` and
+  `.env.*` (templates such as `.env.example` excepted), `.npmrc`, `.netrc`,
+  `.git-credentials`, private keys and keystores, and anything under `.ssh`,
+  `.aws`, `.azure`, `.gnupg`, `.kube`, `.docker` or `.syncrona`. A `git show
+  <rev>:<path>` operand is judged by its path. `git ls-remote` is not read-only
+  here: it contacts whatever remote it is given.
+- **syncrona CLI** — a bare `syncrona`, or `npx` / `npm exec` / `pnpm dlx` /
+  `yarn dlx` / `bunx` resolving the `syncrona` package — follows the CLI's own
+  rules: commands that change the instance or the workspace need
+  `confirmDestructive=true`.
+- **Everything else is code execution or host file access** — interpreters
+  (`node`, `python3`, …), other package runners, `npx -p <pkg>`, `npm run`,
+  path-qualified binaries, `syncrona fluent run`, and any path outside the
+  workspace or naming a secret. These are refused unless the operator enables
+  `allowFullNodeAccess` in the MCP server guardrail configuration, and then still
+  need `confirmDestructive=true`. The model cannot turn the opt-in on itself.
   The fencing is advisory — the ultimate mitigation is the confirmation/audit
   gate on side-effecting tools and a least-privilege instance user.
 

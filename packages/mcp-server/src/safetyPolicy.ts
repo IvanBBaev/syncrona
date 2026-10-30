@@ -488,7 +488,8 @@ const GIT_READONLY_SUBCOMMANDS = new Set([
   "grep",
   "ls-files",
   "ls-tree",
-  "ls-remote",
+  // `ls-remote` is held out (ER-02, SEC-03): it contacts the remote it is given, and
+  // that URL is agent-controlled, so it is an unconfirmed outbound channel.
   "cat-file",
   "rev-parse",
   "rev-list",
@@ -733,6 +734,93 @@ export function requiresConfirmation(command: string, args: string[]): boolean {
     return gitRequiresConfirmation(args);
   }
   return false;
+}
+
+// ER-02 (SEC-02): flags a package runner may carry before the CLI package token
+// without changing WHICH package runs. `-p/--package` is absent on purpose:
+// `npx --package=evil syncrona push` runs the `syncrona` bin of another package.
+const TRUSTED_RUNNER_FLAGS = new Set([
+  "--",
+  "-y",
+  "--yes",
+  "--no",
+  "--no-install",
+  "--offline",
+  "--prefer-offline",
+  "-q",
+  "--quiet",
+]);
+// `run` is held out of the package-manager forms: `npm run syncrona` runs a
+// package.json script that merely shares the name, which is arbitrary code.
+const TRUSTED_PACKAGE_MANAGER_EXEC_SUBCOMMANDS = new Set(["exec", "dlx"]);
+
+/**
+ * ER-02 (SEC-02): whether an invocation provably runs the real CLI — a bare
+ * `syncrona`, or a package runner whose first operand is the CLI package with only
+ * inert runner flags before it — and not a CLI action that executes project code
+ * (`fluent run`). Such an invocation is gated by confirmation alone; everything
+ * else that confirms is code execution and also needs the operator opt-in.
+ */
+function isTrustedCliInvocation(command: string, args: string[]): boolean {
+  const raw = command.trim();
+  if (raw.includes("/") || raw.includes("\\")) {
+    return false;
+  }
+  const base = normalizeBinaryName(raw);
+  const tokens = args.map((token) => token.trim()).filter((token) => token.length > 0);
+
+  let cliArgs: string[];
+  if (CLI_PACKAGE_NAMES.has(base)) {
+    cliArgs = tokens;
+  } else {
+    let rest: string[];
+    if (PACKAGE_RUNNERS.has(base)) {
+      rest = tokens;
+    } else if (
+      PACKAGE_MANAGERS.has(base) &&
+      TRUSTED_PACKAGE_MANAGER_EXEC_SUBCOMMANDS.has((tokens[0] ?? "").toLowerCase())
+    ) {
+      rest = tokens.slice(1);
+    } else {
+      return false;
+    }
+    let i = 0;
+    while (i < rest.length && TRUSTED_RUNNER_FLAGS.has((rest[i] as string).toLowerCase())) {
+      i += 1;
+    }
+    const packageToken = rest[i];
+    if (packageToken === undefined || !isCliPackageToken(packageToken)) {
+      return false;
+    }
+    cliArgs = rest.slice(i + 1);
+  }
+
+  for (let i = 0; i < cliArgs.length; i += 1) {
+    if (
+      (cliArgs[i] as string).toLowerCase() === "fluent" &&
+      cliArgs[i + 1]?.toLowerCase() === "run"
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * ER-02 (SEC-02): whether a run_workspace_command invocation is host code
+ * execution and therefore needs the operator opt-in (`allowFullNodeAccess`) on top
+ * of confirmDestructive. confirmDestructive is an argument the model fills in
+ * itself, so it cannot be the only gate in front of `node -e`, `python3 -c`,
+ * `npx <any package>`, `bash script.sh` or a git alias — the opt-in that guards
+ * run_node_code would otherwise be one sibling tool away. Read-only allowlisted
+ * invocations and confirmed CLI commands (see isTrustedCliInvocation) are not
+ * code execution; every other invocation that confirms is.
+ */
+export function requiresExecOptIn(command: string, args: string[]): boolean {
+  if (!requiresConfirmation(command, args)) {
+    return false;
+  }
+  return !isTrustedCliInvocation(command, args);
 }
 
 /** Reads the run_workspace_command argument shape the dispatcher passes through. */

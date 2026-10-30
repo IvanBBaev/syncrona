@@ -90,6 +90,7 @@ test('REV-116: run_workspace_command spawns with a credential-scrubbed base env'
   try {
     let captured = null;
     const ctx = makeContext({
+      allowFullNodeAccess: true,
       runCommand: async (command, cmdArgs, timeoutMs, cwd, extraEnv, envBase) => {
         captured = { command, cmdArgs, timeoutMs, cwd, extraEnv, envBase };
         return makeCmdResult();

@@ -486,7 +486,9 @@ for (const [command, args] of REAL_DESTRUCTIVE_INVOCATIONS) {
     });
     const res = await handleWorkspaceTool('run_workspace_command', { command, args }, ctx);
     assert.equal(res.isError, true, 'destructive invocation must be gated');
-    assert.match(res.content[0].text, /may modify instance state/);
+    // A path-qualified binary or `--package` can run some other `syncrona` bin, so
+    // ER-02 refuses those at the exec opt-in before the confirmation gate.
+    assert.match(res.content[0].text, /may modify instance state|allowFullNodeAccess/);
     assert.equal(called, false, 'destructive invocation must not execute ungated');
   });
 }
@@ -516,7 +518,7 @@ for (const [command, args] of DEFAULT_DENY_INVOCATIONS) {
     });
     const res = await handleWorkspaceTool('run_workspace_command', { command, args }, ctx);
     assert.equal(res.isError, true, 'non-allowlisted command must be gated');
-    assert.match(res.content[0].text, /may modify instance state/);
+    assert.match(res.content[0].text, /may modify instance state|allowFullNodeAccess/);
     assert.equal(called, false, 'gated command must not execute without confirmDestructive');
   });
 }
@@ -550,6 +552,7 @@ for (const [command, args] of NON_DESTRUCTIVE_INVOCATIONS) {
 test('run_workspace_command: safe command with real process execution succeeds', async () => {
   const { spawnSync } = require('node:child_process');
   const ctx = makeContext({
+    allowFullNodeAccess: true,
     runCommand: async (command, cmdArgs, timeoutMs) => {
       const res = spawnSync(command, cmdArgs, { timeout: timeoutMs, encoding: 'utf8' });
       return {
@@ -560,8 +563,9 @@ test('run_workspace_command: safe command with real process execution succeeds',
       };
     },
   });
-  // `node` is not on the read-only allowlist, so SEC-2 requires confirmDestructive;
-  // with it, the invocation reaches the real runCommand and executes.
+  // `node` is not on the read-only allowlist, so SEC-2 requires confirmDestructive
+  // and ER-02 the allowFullNodeAccess opt-in; with both, the invocation reaches the
+  // real runCommand and executes.
   const res = await handleWorkspaceTool(
     'run_workspace_command',
     {
@@ -577,9 +581,10 @@ test('run_workspace_command: safe command with real process execution succeeds',
 
 test('run_workspace_command: non-zero exit from runCommand is surfaced as error', async () => {
   const ctx = makeContext({
+    allowFullNodeAccess: true,
     runCommand: async () => makeCmdResult({ exitCode: 1, stderr: 'failure' }),
   });
-  // `false` is not allowlisted; confirmDestructive lets it through the SEC-2 gate
+  // `false` is not allowlisted; the opt-in and confirmDestructive let it through
   // so the non-zero exit from runCommand is what surfaces (not the gate message).
   const res = await handleWorkspaceTool(
     'run_workspace_command',

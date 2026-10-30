@@ -776,14 +776,14 @@ Compare local scoped files against the records on the instance. Fetches records 
 
 ### run_workspace_command
 
-Run a local command in the SyncroNow AI workspace for automation tasks.
+Run a local command in the SyncroNow AI workspace for automation tasks. Read-only git verbs, cat, ls, echo, pwd and syncrona CLI commands run as is (path operands must stay inside the workspace and must not name a secret file). Any other command (interpreters, package runners, git writes) is host code execution: it needs the operator opt-in allowFullNodeAccess and confirmDestructive=true.
 
 - Version: `1.2.0`
 - Safety: mutating - gated by `confirmDestructive`; supports `dryRun`
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `command` | `string` | yes |  | Executable name (for example: node, npm, npx) |
+| `command` | `string` | yes |  | Executable name (for example: git, syncrona, npx) |
 | `args` | `array<string>` | no | `[]` |  |
 | `timeoutMs` | `number (min 1000, max 900000)` | no |  |  |
 | `confirmDestructive` | `boolean` | no | `false` | Set true if running potentially destructive commands such as deploy/download. |

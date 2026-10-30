@@ -117,7 +117,7 @@ const GIT_SAFE_MAIN_OPTIONS = [
 
 const GIT_READONLY_SUBCOMMANDS = [
   'status', 'log', 'show', 'diff', 'shortlog', 'describe', 'blame', 'annotate',
-  'grep', 'ls-files', 'ls-tree', 'ls-remote', 'cat-file', 'rev-parse', 'rev-list',
+  'grep', 'ls-files', 'ls-tree', 'cat-file', 'rev-parse', 'rev-list',
   'name-rev', 'for-each-ref', 'show-ref', 'merge-base', 'cherry', 'whatchanged',
   'count-objects', 'verify-commit', 'verify-tag', 'var', 'version', 'help',
 ];
@@ -216,7 +216,7 @@ test('policy fixtures have their expected sizes', () => {
     ['DRY_RUN_AWARE_TOOLS', DRY_RUN_AWARE_TOOLS, 20],
     ['READONLY_ALLOWLIST', READONLY_ALLOWLIST, 6],
     ['GIT_SAFE_MAIN_OPTIONS', GIT_SAFE_MAIN_OPTIONS, 13],
-    ['GIT_READONLY_SUBCOMMANDS', GIT_READONLY_SUBCOMMANDS, 27],
+    ['GIT_READONLY_SUBCOMMANDS', GIT_READONLY_SUBCOMMANDS, 26], // ER-02 dropped ls-remote
     ['GIT_SAFE_SUBCOMMAND_OPTIONS', GIT_SAFE_SUBCOMMAND_OPTIONS, 302],
     ['GIT_SAFE_SHORT_FLAGS', GIT_SAFE_SHORT_FLAGS, 41],
     ['GIT_HELP_DANGEROUS_OPTIONS', GIT_HELP_DANGEROUS_OPTIONS, 6],

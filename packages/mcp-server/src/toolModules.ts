@@ -128,6 +128,7 @@ export const TOOL_HANDLER_MODULES: ToolHandlerModule[] = [
         dryRun: ctx.dryRun,
         startedAt: ctx.startedAt,
         allowFullNodeAccess: getEffectiveAllowFullNodeAccess(ctx.guardrailConfig),
+        workspaceDir: PROJECT_DIR,
         runSyncroCliCommand,
         runCommand,
         isUnsafeWorkspaceCommand,

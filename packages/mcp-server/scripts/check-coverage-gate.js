@@ -245,7 +245,7 @@ const PER_FILE_BRANCH_FLOOR = 45;
 const MODULE_FLOORS = [
   // Guardrail evaluation and the mutating-tool policy: the fail-closed paths here
   // are the difference between a blocked and an executed write.
-  { pattern: 'dist/safetyPolicy.js', line: 97, branch: 96 }, // measured 99.78 / 98.82
+  { pattern: 'dist/safetyPolicy.js', line: 97, branch: 96 }, // measured 99.80 / 98.94
   { pattern: 'dist/policyConfig.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
   { pattern: 'dist/createTablePolicy.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
   { pattern: 'dist/endpointPolicy.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
@@ -299,7 +299,7 @@ const MODULE_FLOORS = [
   // instead of just the source directory), which is the whole of 90.22 -> 90.27.
   // SDK-F6: the `fluent` registry module adds covered lines and one covered branch
   // around the same uncovered lines, which is the whole of 90.27 -> 90.76.
-  { pattern: 'dist/toolModules.js', line: 87, branch: 91 }, // measured 90.76 / 95.83
+  { pattern: 'dist/toolModules.js', line: 87, branch: 91 }, // measured 90.79 / 95.83
   // Transport and scope handling: a scope code reaches both a ServiceNow URL and a
   // local filesystem path.
   // Both readings moved UP together (98.50 -> 99.05 line, 91.64 -> 93.49 branch):

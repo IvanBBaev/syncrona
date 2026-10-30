@@ -73,7 +73,7 @@ const NO_CONFIRM = [
   ['git', ['diff', '--stat', 'HEAD~1', '--', 'src/']],
   ['git', ['show', 'HEAD', '--name-only']],
   ['git', ['grep', '-n', '-e', 'needle', '--', 'src/']],
-  ['git', ['ls-remote', '--heads', '.']],
+  // `git ls-remote` left this list in ER-02: it contacts an agent-chosen remote URL.
   ['git', ['rev-parse', '--abbrev-ref', 'HEAD']],
   ['git', ['blame', '-L', '10,20', 'file.txt']],
   // `['git', ['-C', '/repo', 'status', '--short']]` was here until REV-194 made the

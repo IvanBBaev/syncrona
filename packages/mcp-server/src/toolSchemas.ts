@@ -719,13 +719,13 @@ const BASE_MCP_TOOLS: Array<Record<string, unknown>> = [
   {
     name: "run_workspace_command",
     description:
-      "Run a local command in the SyncroNow AI workspace for automation tasks.",
+      "Run a local command in the SyncroNow AI workspace for automation tasks. Read-only git verbs, cat, ls, echo, pwd and syncrona CLI commands run as is (path operands must stay inside the workspace and must not name a secret file). Any other command (interpreters, package runners, git writes) is host code execution: it needs the operator opt-in allowFullNodeAccess and confirmDestructive=true.",
     inputSchema: {
       type: "object",
       properties: {
         command: {
           type: "string",
-          description: "Executable name (for example: node, npm, npx)",
+          description: "Executable name (for example: git, syncrona, npx)",
         },
         args: {
           type: "array",

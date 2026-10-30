@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { CmdResult } from "../processRunner";
 import { commandResultToText, toJsonText } from "../runtimeUtils";
-import { requiresConfirmation } from "../safetyPolicy";
-
+import { requiresConfirmation, requiresExecOptIn } from "../safetyPolicy";
+import { findWorkspacePathViolation } from "../workspacePathPolicy";
 
 import type { ToolResponse } from "../toolResponse";
 
@@ -38,6 +38,8 @@ type WorkspaceToolContext = {
   dryRun: boolean;
   startedAt: number;
   allowFullNodeAccess?: boolean;
+  /** Directory run_workspace_command runs in; path operands must stay inside it. */
+  workspaceDir?: string;
   runSyncroCliCommand: (
     subcommand: string,
     args: string[],
@@ -323,12 +325,45 @@ export async function handleWorkspaceTool(
         };
       }
 
+      // ER-02 (SEC-02, SEC-03): code execution and host access need the operator
+      // opt-in, not just the model's own confirmDestructive. That covers every
+      // invocation off the read-only allowlist other than a confirmed CLI command
+      // (interpreters, package runners, git writes and aliases) and a read-only
+      // command whose path operand leaves the workspace or names a secret file.
+      // Checked before confirmation and dryRun, like run_node_code, so neither a
+      // confirmation nor a dry run gets past a disabled opt-in.
+      const pathViolation = findWorkspacePathViolation(
+        command,
+        cmdArgs,
+        context.workspaceDir ?? process.cwd()
+      );
+      const execClass = pathViolation !== null || requiresExecOptIn(command, cmdArgs);
+      if (execClass && !context.allowFullNodeAccess) {
+        const reason = pathViolation
+          ? `path ${pathViolation}`
+          : `"${command}" is not a read-only command or a syncrona CLI command`;
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text:
+                `Blocked: ${reason}. This is host code execution or host file access, ` +
+                "which run_workspace_command allows only when the operator enables " +
+                "allowFullNodeAccess in the MCP server guardrail configuration. " +
+                "Read-only commands inside the workspace (git log/diff/status, cat, ls) " +
+                "and syncrona CLI commands do not need it.",
+            },
+          ],
+        };
+      }
+
       // REV-83 (SEC-2): default-deny allowlist. requiresConfirmation returns true
       // for anything not on the read-only allowlist (every interpreter/wrapper —
       // node, python3, perl, ruby, php, env, find, xargs, … — plus mutating git
       // subcommands and destructive syncrona subcommands). The old
       // isDestructiveWorkspaceCommand denylist silently allowed all of those.
-      if (requiresConfirmation(command, cmdArgs) && !confirmDestructive) {
+      if ((execClass || requiresConfirmation(command, cmdArgs)) && !confirmDestructive) {
         return {
           isError: true,
           content: [

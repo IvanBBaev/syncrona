@@ -113,7 +113,7 @@ test('REV-83: run_workspace_command blocks "node -e" without confirmDestructive'
     ctx
   );
   assert.equal(res.isError, true, 'interpreter must be gated (old denylist let it run)');
-  assert.match(res.content[0].text, /may modify instance state/);
+  assert.match(res.content[0].text, /allowFullNodeAccess/);
   assert.equal(ran, false, 'the command must not execute ungated');
 });
 
@@ -136,7 +136,9 @@ test('REV-83: run_workspace_command blocks "python3 -c" without confirmDestructi
 
 test('REV-83: run_workspace_command runs an interpreter once confirmDestructive=true', async () => {
   let ran = false;
+  // ER-02: an interpreter also needs the operator opt-in.
   const ctx = makeContext({
+    allowFullNodeAccess: true,
     runCommand: async () => {
       ran = true;
       return makeCmdResult({ stdout: 'ran' });
