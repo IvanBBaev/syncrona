@@ -14,7 +14,7 @@ import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
 import { commitAll, git, initRepo } from "./helpers/gitFixture.js";
-import { FakeTableApi, hasOpenssl, startFakeTableApi } from "./helpers/fakeTableApi.js";
+import { FakeTableApi, FakeUpdateSet, hasOpenssl, startFakeTableApi } from "./helpers/fakeTableApi.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.resolve(__dirname, "../../dist/index.js");
@@ -96,13 +96,17 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
   };
 
   /** Start the fake with every record of a `count`-record project in scope. */
-  const instance = async (count: number, overrides: Record<number, string> = {}) => {
+  const instance = async (
+    count: number,
+    overrides: Record<number, string> = {},
+    updateSet?: FakeUpdateSet
+  ) => {
     const records = Array.from({ length: count }, (_, k) => ({
       table: TABLE,
       sysId: sysIdOf(k + 1),
       scopeId: overrides[k + 1] ?? SCOPE_ID,
     }));
-    api = await startFakeTableApi({ scope: SCOPE, scopeId: SCOPE_ID, records });
+    api = await startFakeTableApi({ scope: SCOPE, scopeId: SCOPE_ID, records, updateSet });
     return api;
   };
 
@@ -308,6 +312,44 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
       expect(res.code).not.toBe(0);
       expect(res.output).toContain("belongs to scope");
       expect(fake.writes()).toEqual([`PATCH ${TABLE}/${sysIdOf(1)}`]);
+    }, 90000);
+  });
+
+  describe("push update-set check", () => {
+    const target = path.join("src", TABLE);
+
+    it("refuses to capture into the Default update set and writes nothing", async () => {
+      const dir = project(1);
+      const fake = await instance(1, {}, { isDefault: true });
+
+      const res = await runCli(["push", target, "--ci"], dir);
+
+      expect(res.code).not.toBe(0);
+      expect(res.output).toContain("Push refused");
+      expect(res.output).toContain("--allow-default-update-set");
+      expect(fake.writes()).toEqual([]);
+    }, 90000);
+
+    it("--allow-default-update-set lets the push capture into the Default set", async () => {
+      const dir = project(1);
+      const fake = await instance(1, {}, { isDefault: true });
+
+      const res = await runCli(["push", target, "--ci", "--allow-default-update-set"], dir);
+
+      expect(res.code).toBe(0);
+      expect(res.output).toContain('Changes are captured in update set "E2E" (e2e-update-set)');
+      expect(fake.writes()).toEqual([`PATCH ${TABLE}/${sysIdOf(1)}`]);
+    }, 90000);
+
+    it("never captures into another application's update set, even with the flag", async () => {
+      const dir = project(1);
+      const fake = await instance(1, {}, { application: OTHER_SCOPE_ID });
+
+      const res = await runCli(["push", target, "--ci", "--allow-default-update-set"], dir);
+
+      expect(res.code).not.toBe(0);
+      expect(res.output).toContain("belongs to application");
+      expect(fake.writes()).toEqual([]);
     }, 90000);
   });
 

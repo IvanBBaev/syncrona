@@ -706,8 +706,13 @@ export const snClient = (
     });
   };
 
-  const createUpdateSet = (updateSetName: string) =>
-    client.post<Sync.SNAPIResponse<SN.UpdateSetRecord>>(tablePath("sys_update_set"), { name: updateSetName });
+  // ER-08: an update set belongs to an application; without `application` the
+  // instance files it under the session's current one, which may be another.
+  const createUpdateSet = (updateSetName: string, applicationSysId?: string) =>
+    client.post<Sync.SNAPIResponse<SN.UpdateSetRecord>>(tablePath("sys_update_set"), {
+      name: updateSetName,
+      ...(applicationSysId ? { application: applicationSysId } : {}),
+    });
 
   // WP-5 (R6): the CI/CD REST API (`sn_cicd`). Deliberately thin — the command
   // layer owns paths, parameters, polling and the error envelopes, so these two
@@ -750,6 +755,8 @@ export const snClient = (
     getCurrentUpdateSetUserPref: currentUpdateSet.find,
     updateCurrentUpdateSetUserPref: currentUpdateSet.overwrite,
     createCurrentUpdateSetUserPref: currentUpdateSet.insert,
+    // Any other per-user preference, e.g. the per-application update set.
+    userPreference: sessionPreference,
     getVendorPrefix,
     checkConnection,
     // CI/CD REST API.

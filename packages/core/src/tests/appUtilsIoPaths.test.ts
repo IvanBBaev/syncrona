@@ -123,7 +123,7 @@ describe("scope management edges", () => {
   it("creates an update set with a blank name when none is given", async () => {
     const res = await App.createAndAssignUpdateSet();
     expect(loggerInfo).toHaveBeenCalledWith("Update Set Name: ");
-    expect(mockClient.createUpdateSet).toHaveBeenCalledWith("");
+    expect(mockClient.createUpdateSet).toHaveBeenCalledWith("", undefined);
     expect(mockClient.createCurrentUpdateSetUserPref).toHaveBeenCalledWith("us-1", "user-1");
     expect(res).toEqual({ name: "", id: "us-1" });
   });

@@ -188,6 +188,13 @@ export const CLI_COMMANDS: CliCommandModule[] = [
         describe:
           "Overwrite records saved on the instance since they were pulled (the conflict check); the scope check still runs",
       },
+      allowDefaultUpdateSet: {
+        type: "boolean",
+        alias: "allow-default-update-set",
+        default: false,
+        describe:
+          "Allow the push to capture into the application's Default update set (refused by default: it is not promoted)",
+      },
     },
     examples: [
       ["$0 push --create", "Also create records for new local files that are not in the manifest yet"],
@@ -197,6 +204,7 @@ export const CLI_COMMANDS: CliCommandModule[] = [
       ["$0 push --diff main", "Push only the files changed vs the main branch (changed-only push)"],
       ["$0 push --ci", "Push without confirmation prompts (CI/automation)"],
       ["$0 push src/sys_script_include/MyInclude --force", "Overwrite a record that was also edited on the instance"],
+      ["$0 push --update-set \"STRY0012345 fix\"", "Create an update set of this application and capture the push in it"],
     ],
     handler: typedHandler<Sync.PushCmdArgs>((args) => pushCommand(args)),
   },

@@ -283,7 +283,7 @@ SyncroNow AI has a few basic commands to help you get the job done
 | `refresh`          | `r`      | Refreshes the `sync.manifest.json` file and downloads all new files created in ServiceNow since the last refresh. Does not override existing file contents. | `npx syncrona refresh`              |
 | `dev`              | `d`      | Starts development mode. Watches files for changes, then builds and pushes them to the corresponding record. Only works on files in the manifest file.      | `npx syncrona dev`                  |
 | `init`             | **none** | Walks you through creating a basic SyncroNow AI project. This is the recommended way to create a SyncroNow AI project from scratch. Use `--ci` to provision every scope the detected `.env` exposes without prompting. `--new --name "<display>"` instead creates a new scoped application on the instance (scope `x_<vendor-prefix>_<name>`, or `--scope`; `--vendor-prefix` skips the instance lookup) and binds the directory to it; `--dry-run` prints the `sys_app` body without creating anything. | `npx syncrona init`                 |
-| `push`             | **none** | Builds and pushes all files in your local SyncroNow AI project to the ServiceNow instance in your `.env` file. Takes an optional path argument (`push src/sys_script/MyBusinessRule`, absolute or relative to the current directory) to push just that file or folder; the path must resolve inside the configured source or build directory, otherwise the push is refused with a warning. `--create` also creates (or adopts) records for files not in the manifest yet (`--no-create` overrides `createRecords: true` in `sync.config.js`); `--prune` deletes in-scope records whose tracked files git shows deleted (destructive, confirmed unless `--ci`; `--allow-mass-delete` lifts the volume limit). Before writing, push reads each record back and refuses one saved on the instance since the pull or one outside the app scope; `--force` overwrites the instance's change (the scope check still runs). | `npx syncrona push`                 |
+| `push`             | **none** | Builds and pushes all files in your local SyncroNow AI project to the ServiceNow instance in your `.env` file. Takes an optional path argument (`push src/sys_script/MyBusinessRule`, absolute or relative to the current directory) to push just that file or folder; the path must resolve inside the configured source or build directory, otherwise the push is refused with a warning. `--create` also creates (or adopts) records for files not in the manifest yet (`--no-create` overrides `createRecords: true` in `sync.config.js`); `--prune` deletes in-scope records whose tracked files git shows deleted (destructive, confirmed unless `--ci`; `--allow-mass-delete` lifts the volume limit). Before writing, push reads each record back and refuses one saved on the instance since the pull or one outside the app scope; `--force` overwrites the instance's change (the scope check still runs). It also refuses to capture into the application's Default update set (`--allow-default-update-set` lifts that), another application's set or a closed one. | `npx syncrona push`                 |
 | `download <scope>` | **none** | Downloads the specified scoped app, overwriting all local files in the way. **Only use this if you know what you are doing!**                               | `npx syncrona download my_test_app` |
 | `build`            | **none** | Builds the local SyncroNow AI project and stores the files locally                                                                                             | `npx syncrona build`                |
 | `deploy`           | **none** | Deploys the files in the build folder to the ServiceNow instance. Use `--ci` to skip the interactive prompts in noninteractive runs — it deploys the diff manifest when `build --diff` produced one, and the full build scope otherwise. | `npx syncrona deploy`               |
@@ -390,7 +390,23 @@ automation:
 - `--scope-swap` (`--ss`) — auto-swap to the correct application scope for the
   files being pushed instead of failing on a scope mismatch.
 - `--update-set <name>` (`--us <name>`) — create a new update set with the given
-  name and record all pushed changes into it.
+  name in the application and record all pushed changes into it. Push selects it
+  as both your current update set and the application's (`updateSetForScope…`
+  user preference), reads the selection back, and stops before writing anything
+  if another session changed it in the meantime.
+- `--allow-default-update-set` — allow the push to capture into the
+  application's **Default** update set. Before it writes, push reads the update
+  set your session captures into for this application and refuses the run —
+  nothing is sent, exit code 1 — when it is the Default set or none is
+  selected (Default sets are not promoted, so the changes would be stranded).
+  This flag lifts only that refusal: a set of **another application** or one
+  that is **not in progress** is always refused. Pick a set with
+  `--update-set <name>` or select one on the instance. When nothing would be
+  written the check is skipped; after the push, push re-reads the set and exits
+  non-zero if it changed during the run. `--dry-run` previews the decision.
+  Watch mode (`syncrona dev`) and `deploy` do not run this check. **Behaviour
+  change (ER-08):** a push into the Default set used to go through silently;
+  it now needs this flag.
 - `--push-concurrency <n>` (`--concurrency <n>`) — max records pushed in parallel
   (1–50; overrides `pushConcurrency` in `sync.config.js`, default 10).
 - `--ci` — skip all confirmation prompts (for CI/automation). `init`, `download`,
@@ -460,6 +476,7 @@ npx syncrona push --ci --concurrency 5
 npx syncrona push --create --dry-run
 npx syncrona push --diff main --prune --dry-run
 npx syncrona push src/sys_script_include/MyInclude --force
+npx syncrona push --allow-default-update-set
 ```
 
 #### Using dry-run mode

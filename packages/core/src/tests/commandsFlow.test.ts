@@ -76,7 +76,11 @@ jest.unstable_mockModule("../Watcher.js", () => ({
   startWatching: (...args: unknown[]) => mockStartWatching(...args),
 }));
 
+// ER-08: the application's current update set, open and of this application.
+const OPEN_SET = { sysId: "us-open", name: "Open", state: "in progress", isDefault: false, application: "app-1" };
 jest.unstable_mockModule("../appUtils.js", () => ({
+  checkPushUpdateSet: async () => ({ scopeSysId: "app-1", set: OPEN_SET }),
+  readPushUpdateSet: async () => OPEN_SET,
   checkScope: (...args: unknown[]) => mockCheckScope(...args),
   getAppFileList: (...args: unknown[]) => mockGetAppFileList(...args),
   pushFiles: (...args: unknown[]) => mockPushFiles(...args),

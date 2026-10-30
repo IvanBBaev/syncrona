@@ -23,6 +23,8 @@ const mockCheckScope = jest.fn();
 const mockGetAppFileList = jest.fn();
 const mockPushFiles = jest.fn();
 const mockCreateAndAssignUpdateSet = jest.fn();
+const mockCheckPushUpdateSet = jest.fn();
+const mockReadPushUpdateSet = jest.fn();
 const mockLogPushResults = jest.fn();
 const mockPrompt = jest.fn();
 const mockCheckConnection = jest.fn();
@@ -49,6 +51,8 @@ jest.unstable_mockModule("../appUtils.js", () => ({
   getAppFileList: (...args: unknown[]) => mockGetAppFileList(...args),
   pushFiles: (...args: unknown[]) => mockPushFiles(...args),
   createAndAssignUpdateSet: (...args: unknown[]) => mockCreateAndAssignUpdateSet(...args),
+  checkPushUpdateSet: (...args: unknown[]) => mockCheckPushUpdateSet(...args),
+  readPushUpdateSet: (...args: unknown[]) => mockReadPushUpdateSet(...args),
 }));
 
 jest.unstable_mockModule("../gitUtils.js", () => ({
@@ -199,6 +203,9 @@ function installCollaborationFs(): void {
  
 const rec = (sysId: string) => ({ table: "sys_script", sysId, fields: { script: { filePath: `/tmp/${sysId}.js` } } }) as any;
 
+// ER-08: the application's current update set, open and of this application.
+const OPEN_SET = { sysId: "us-open", name: "Open", state: "in progress", isDefault: false, application: "app-1" };
+
 const runPush = (overrides: Record<string, unknown> = {}) =>
    
   pushCommand({
@@ -348,6 +355,8 @@ describe("pushCommand orchestration branches (mocked fs)", () => {
     mockPrompt.mockResolvedValue({ confirmed: true });
     mockGitDiffToEncodedPaths.mockResolvedValue(["encoded:/tmp/from-diff.js"]);
     mockCreateAndAssignUpdateSet.mockResolvedValue({ name: "MySet", id: "us-123" });
+    mockCheckPushUpdateSet.mockResolvedValue({ scopeSysId: "app-1", set: OPEN_SET });
+    mockReadPushUpdateSet.mockResolvedValue(OPEN_SET);
     mockGetActiveInstance.mockResolvedValue(null);
     mockLoadCredentials.mockResolvedValue({});
     mockResolveCredentials.mockImplementation(() => ({
@@ -792,7 +801,7 @@ describe("pushCommand orchestration branches (mocked fs)", () => {
 
     await runPush({ ci: false, updateSet: "MySet" });
 
-    expect(mockCreateAndAssignUpdateSet).toHaveBeenCalledWith("MySet");
+    expect(mockCreateAndAssignUpdateSet).toHaveBeenCalledWith("MySet", { scoped: true });
     expect(mockLoggerDebug).toHaveBeenCalledWith(
       expect.stringContaining("New Update Set Created(MySet) sys_id:us-123")
     );
@@ -836,8 +845,101 @@ describe("pushCommand orchestration branches (mocked fs)", () => {
     await runPush({ ci: true, updateSet: "MySet" });
 
     expect(mockPrompt).not.toHaveBeenCalled();
-    expect(mockCreateAndAssignUpdateSet).toHaveBeenCalledWith("MySet");
+    expect(mockCreateAndAssignUpdateSet).toHaveBeenCalledWith("MySet", { scoped: true });
     expect(mockPushFiles).toHaveBeenCalled();
+  });
+
+  // ER-08: the update-set check runs after the update set is chosen and before
+  // any write; a refusal pushes nothing and fails the shell.
+  it("refuses the push when the current update set is not allowed", async () => {
+    mockCheckPushUpdateSet.mockResolvedValueOnce({
+      scopeSysId: "app-1",
+      set: undefined,
+      refusal: "no update set is selected for this application.",
+    });
+
+    await runPush({ ci: true });
+
+    expect(mockCheckPushUpdateSet).toHaveBeenCalledWith({ allowDefault: false, persistScopeId: true });
+    expect(mockLoggerError).toHaveBeenCalledWith(expect.stringContaining("Push refused: no update set"));
+    expect(mockPushFiles).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("passes --allow-default-update-set to the check and names the set it captures into", async () => {
+    await runPush({ ci: true, allowDefaultUpdateSet: true });
+
+    expect(mockCheckPushUpdateSet).toHaveBeenCalledWith({ allowDefault: true, persistScopeId: true });
+    expect(mockLoggerInfo).toHaveBeenCalledWith('Changes are captured in update set "Open" (us-open).');
+    expect(mockPushFiles).toHaveBeenCalled();
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("checks the update set after creating one with --update-set", async () => {
+    await runPush({ ci: true, updateSet: "MySet" });
+
+    const created = mockCreateAndAssignUpdateSet.mock.invocationCallOrder[0];
+    const checked = mockCheckPushUpdateSet.mock.invocationCallOrder[0];
+    expect(created).toBeLessThan(checked);
+  });
+
+  it("skips the check when there is nothing to write", async () => {
+    mockGetAppFileList.mockResolvedValueOnce([]);
+    mockPushFiles.mockResolvedValueOnce([]);
+
+    await runPush({ ci: true });
+
+    expect(mockCheckPushUpdateSet).not.toHaveBeenCalled();
+    expect(mockReadPushUpdateSet).not.toHaveBeenCalled();
+  });
+
+  it("fails the run when the current update set changed during the push", async () => {
+    mockReadPushUpdateSet.mockResolvedValueOnce({ ...OPEN_SET, sysId: "us-other", name: "Other" });
+
+    await runPush({ ci: true });
+
+    expect(mockPushFiles).toHaveBeenCalled();
+    expect(mockReadPushUpdateSet).toHaveBeenCalledWith("app-1");
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      expect.stringContaining('from "Open" (us-open) to "Other" (us-other)')
+    );
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("only warns when the update set cannot be read again after the push", async () => {
+    mockReadPushUpdateSet.mockRejectedValueOnce(new Error("timeout"));
+
+    await runPush({ ci: true });
+
+    expect(mockLoggerWarn).toHaveBeenCalledWith(expect.stringContaining("Could not re-read the current update set"));
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("previews the update-set decision in a dry run without failing it", async () => {
+    mockCheckPushUpdateSet.mockResolvedValueOnce({ scopeSysId: "app-1", set: undefined, refusal: "Default set." });
+
+    await runPush({ ci: true, dryRun: true });
+
+    expect(mockCheckPushUpdateSet).toHaveBeenCalledWith({ allowDefault: false, persistScopeId: false });
+    expect(mockLoggerWarn).toHaveBeenCalledWith("A real push would be refused: Default set.");
+    expect(mockPushFiles).not.toHaveBeenCalled();
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("previews the capture set, a read failure and --update-set in a dry run", async () => {
+    await runPush({ ci: true, dryRun: true });
+    expect(mockLoggerInfo).toHaveBeenCalledWith('Changes would be captured in update set "Open" (us-open).');
+
+    mockCheckPushUpdateSet.mockRejectedValueOnce(new Error("no scope"));
+    await runPush({ ci: true, dryRun: true });
+    expect(mockLoggerWarn).toHaveBeenCalledWith("Could not read the current update set: no scope");
+
+    mockCheckPushUpdateSet.mockClear();
+    await runPush({ ci: true, dryRun: true, updateSet: "MySet" });
+    expect(mockCheckPushUpdateSet).not.toHaveBeenCalled();
+    expect(mockCreateAndAssignUpdateSet).not.toHaveBeenCalled();
+    expect(mockLoggerInfo).toHaveBeenCalledWith(expect.stringContaining('would create update set "MySet"'));
+    expect(process.exitCode).toBeUndefined();
   });
 
   // Ctrl-C at the overwrite prompt rejects (inquirer 14 raises ExitPromptError

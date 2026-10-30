@@ -207,7 +207,7 @@ module.exports = {
     './src/FileUtils.ts': { lines: 95, branches: 94 }, // measured 99.60 / 98.65
     // Everything that mutates the ServiceNow instance, plus the collaboration
     // lock and the resumable checkpoint that protect a partial push.
-    './src/pushCommand.ts': { lines: 97, branches: 89 }, // measured 100.00 / 95.72
+    './src/pushCommand.ts': { lines: 97, branches: 89 }, // measured 100.00 / 95.15
     './src/pushPipeline.ts': { lines: 96, branches: 91 }, // measured 98.99 / 95.82
     './src/downloadPipeline.ts': { lines: 97, branches: 91 }, // measured 99.72 / 97.04
     './src/downloadCheckpoint.ts': { lines: 96, branches: 94 }, // measured 100.00 / 100.00
@@ -218,7 +218,7 @@ module.exports = {
     // Deletes local files under `repair --apply --prune`.
     './src/repairCommand.ts': { lines: 95, branches: 91 }, // measured 97.65 / 95.20
     // Transport: auth headers, retries and the request surface every command uses.
-    './src/snClient.ts': { lines: 97, branches: 89 }, // measured 99.72 / 95.97
+    './src/snClient.ts': { lines: 97, branches: 89 }, // measured 99.72 / 95.75
     // Credentials: the keychain/file store and the auth-method picker.
     './src/authCommands.ts': { lines: 97, branches: 95 }, // measured 100.00 / 100.00
     // The instance-host normalizer both of the above go through (#20).

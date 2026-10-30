@@ -21,6 +21,12 @@ export type JournalEntry = { method: string; path: string; query: string };
  */
 export type FakeRecord = { table: string; sysId: string; scopeId: string; modCount?: number };
 
+/**
+ * The session's current update set for the application (ER-08); the default is
+ * an open, non-default set of the application. `null` means none is selected.
+ */
+export type FakeUpdateSet = { state?: string; isDefault?: boolean; application?: string } | null;
+
 export type FakeTableApi = {
   /** `127.0.0.1:<port>`, the value for SN_INSTANCE. */
   instance: string;
@@ -54,13 +60,16 @@ const TABLE_PREFIX = "/api/now/table/";
  * Start the fake. The session user works in `scope` (sys_id `scopeId`), so the
  * CLI's scope check passes; `records` answer the per-record scope GET of
  * `push --prune` and the `sys_idIN` read-back of push's conflict and scope check
- * (ER-07), accept a PATCH and disappear when DELETEd. Anything else answers an empty
- * result, so an unexpected request shows up in the journal, not as a crash.
+ * (ER-07), accept a PATCH and disappear when DELETEd. `updateSet` is the
+ * application's current update set push checks before writing (ER-08). Anything
+ * else answers an empty result, so an unexpected request shows up in the
+ * journal, not as a crash.
  */
 export const startFakeTableApi = async (options: {
   scope: string;
   scopeId: string;
   records: FakeRecord[];
+  updateSet?: FakeUpdateSet;
 }): Promise<FakeTableApi> => {
   const certDir = fs.mkdtempSync(path.join(os.tmpdir(), "syncrona-e2e-cert-"));
   const keyPath = path.join(certDir, "key.pem");
@@ -116,11 +125,30 @@ export const startFakeTableApi = async (options: {
         }
         if (req.method !== "GET") return respond(405, { error: { message: "Not allowed" } });
         if (table === "sys_user") return respond(200, { result: [{ sys_id: "e2e-user" }] });
+        const query = url.searchParams.get("sysparm_query") ?? "";
+        const updateSet = options.updateSet === undefined ? {} : options.updateSet;
+        if (table === "sys_user_preference" && query.includes("^nameIN")) {
+          const name = `updateSetForScope${options.scopeId}`;
+          return respond(200, { result: updateSet ? [{ name, value: "e2e-update-set" }] : [] });
+        }
         if (table === "sys_user_preference") return respond(200, { result: [{ value: options.scopeId }] });
+        if (table === "sys_update_set") {
+          if (!updateSet) return respond(200, { result: [] });
+          return respond(200, {
+            result: [
+              {
+                sys_id: "e2e-update-set",
+                name: "E2E",
+                state: updateSet.state ?? "in progress",
+                is_default: String(updateSet.isDefault ?? false),
+                application: updateSet.application ?? options.scopeId,
+              },
+            ],
+          });
+        }
         if (table === "sys_scope") {
           return respond(200, { result: [{ sys_id: options.scopeId, scope: options.scope }] });
         }
-        const query = url.searchParams.get("sysparm_query") ?? "";
         if (query.startsWith("sys_idIN")) {
           const ids = query.slice("sys_idIN".length).split(",");
           const found = ids.flatMap((id) => {

@@ -23,6 +23,7 @@ import {
 } from "./gitUtils.js";
 import { getDownloadCheckpointPath } from "./downloadCheckpoint.js";
 import { isPromptAbort } from "./errorTaxonomy.js";
+import { describeUpdateSet } from "./updateSetGuard.js";
 import {
   setLogLevel,
   scopeCheck,
@@ -1011,6 +1012,22 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
               formatTable(showAction ? ["Action", ...header] : header, rows)
           );
         }
+        // ER-08: preview the update-set decision a real run would make. A
+        // --update-set run creates its own set, so there is nothing to check.
+        if (updateSet) {
+          logger.info(`A real push would create update set "${updateSet}" in this application and capture into it.`);
+        } else if (fileList.length > 0 || candidates.length > 0 || pruneCandidates.length > 0) {
+          try {
+            const check = await AppUtils.checkPushUpdateSet({
+              allowDefault: args.allowDefaultUpdateSet === true,
+              persistScopeId: false,
+            });
+            if (check.refusal) logger.warn(`A real push would be refused: ${check.refusal}`);
+            else logger.info(`Changes would be captured in update set ${describeUpdateSet(check.set)}.`);
+          } catch (e) {
+            logger.warn(`Could not read the current update set: ${e instanceof Error ? e.message : String(e)}`);
+          }
+        }
         logger.info("Dry run enabled: skipping push checkpoint writes and remote push operation.");
         return;
       }
@@ -1169,8 +1186,27 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
             `A new Update Set "${updateSet}" will be created for these pushed changes. Do you want to proceed?`
           ));
         if (!proceed) return;
-        const created = await AppUtils.createAndAssignUpdateSet(updateSet);
+        const created = await AppUtils.createAndAssignUpdateSet(updateSet, { scoped: true });
         logger.debug(`New Update Set Created(${created.name}) sys_id:${created.id}`);
+      }
+
+      // ER-08 (SNA R03): every write below is captured in the application's
+      // current update set. A set of another application, a closed one, and
+      // (without --allow-default-update-set) the Default set are refused before
+      // anything is written. A run with nothing to write skips the check.
+      const deletions = prunePlan?.plans.filter((plan) => plan.action === "delete").length ?? 0;
+      let updateSetCheck: AppUtils.PushUpdateSetCheck | undefined;
+      if (fileList.length > 0 || candidates.length > 0 || deletions > 0) {
+        updateSetCheck = await AppUtils.checkPushUpdateSet({
+          allowDefault: args.allowDefaultUpdateSet === true,
+          persistScopeId: true,
+        });
+        if (updateSetCheck.refusal) {
+          logger.error(`Push refused: ${updateSetCheck.refusal} Nothing was pushed.`);
+          process.exitCode = 1;
+          return;
+        }
+        logger.info(`Changes are captured in update set ${describeUpdateSet(updateSetCheck.set)}.`);
       }
 
       // R1: plan after the lock and the update set, so the idempotency lookups
@@ -1278,6 +1314,27 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
       }
 
       logPushResults([...creationResults, ...pruneResults, ...pushResults]);
+
+      // ER-08 (SNA R02): the current update set is a user preference another
+      // session of the same user can change mid-run. Read it again; a change
+      // means some writes may have landed in the other set.
+      if (updateSetCheck) {
+        const after = await AppUtils.readPushUpdateSet(updateSetCheck.scopeSysId).catch(
+          (e: unknown) => {
+            logger.warn(
+              `Could not re-read the current update set after the push: ${e instanceof Error ? e.message : String(e)}`
+            );
+            return updateSetCheck?.set;
+          }
+        );
+        if (after?.sysId !== updateSetCheck.set?.sysId) {
+          logger.error(
+            `The current update set changed during the push, from ${describeUpdateSet(updateSetCheck.set)} ` +
+              `to ${describeUpdateSet(after)}. Some changes may be captured in the other set; check both.`
+          );
+          process.exitCode = 1;
+        }
+      }
     } catch (e) {
       // Ctrl-C at the overwrite/confirmation prompt is a cancellation, not a
       // push failure: it used to be logged as an error and exit 1, which reads

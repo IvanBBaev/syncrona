@@ -271,6 +271,12 @@ export namespace Sync {
      * conflict check). The scope check still runs.
      */
     force?: boolean;
+    /**
+     * Lets a push capture into the application's Default update set (or into
+     * no selected set, which the instance treats the same way). A set of another
+     * application, or one that is not in progress, is refused regardless.
+     */
+    allowDefaultUpdateSet?: boolean;
   }
 
   // === Build and push pipeline ================================================
