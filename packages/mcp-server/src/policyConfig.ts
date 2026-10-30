@@ -14,6 +14,9 @@ type EnvironmentPolicy = {
   denyTools?: string[];
   enforcePreflightForMutations?: boolean;
   allowFullNodeAccess?: boolean;
+  // ER-01: set only when the environment states it, so an environment that is
+  // silent inherits the top-level allowExecTools.
+  allowExecTools?: boolean;
 };
 
 type GuardrailPolicy = {
@@ -28,6 +31,9 @@ export type GuardrailConfig = {
   expectedUpdateSetName: string;
   expectedUpdateSetSysId: string;
   allowFullNodeAccess: boolean;
+  // ER-01: operator opt-in for instance-exec tools (background scripts, the
+  // remediation and unified workflows in apply mode). See humanApproval.ts.
+  allowExecTools: boolean;
   policy: GuardrailPolicy;
   // SEC-3 (REV-84) fail-closed marker. Set to `true` ONLY when the guardrail
   // config could not be trusted (unreadable file, or a malformed field such as a
@@ -44,6 +50,7 @@ export const DEFAULT_GUARDRAIL_CONFIG: GuardrailConfig = {
   expectedUpdateSetName: "",
   expectedUpdateSetSysId: "",
   allowFullNodeAccess: false,
+  allowExecTools: false,
   policy: {
     activeEnvironment: "default",
     environments: {},
@@ -226,6 +233,9 @@ export function parseGuardrailConfig(value: unknown): GuardrailConfig {
       denyTools: normalizeStringArray(envRule.denyTools),
       enforcePreflightForMutations: envRule.enforcePreflightForMutations === true,
       allowFullNodeAccess: envRule.allowFullNodeAccess === true,
+      ...(typeof envRule.allowExecTools === "boolean"
+        ? { allowExecTools: envRule.allowExecTools }
+        : {}),
     };
   }
 
@@ -237,6 +247,7 @@ export function parseGuardrailConfig(value: unknown): GuardrailConfig {
     expectedUpdateSetSysId:
       typeof parsed.expectedUpdateSetSysId === "string" ? parsed.expectedUpdateSetSysId.trim() : "",
     allowFullNodeAccess: parsed.allowFullNodeAccess === true,
+    allowExecTools: parsed.allowExecTools === true,
     policy: {
       activeEnvironment:
         typeof policyRaw.activeEnvironment === "string" && policyRaw.activeEnvironment.trim().length > 0
@@ -297,6 +308,23 @@ export function getEffectiveAllowFullNodeAccess(config: GuardrailConfig): boolea
     return envPolicy.allowFullNodeAccess;
   }
   return config.allowFullNodeAccess === true;
+}
+
+/**
+ * ER-01: whether the guardrail policy enables instance-exec tools. Like
+ * getEffectiveAllowFullNodeAccess it never grants under an untrusted config or an
+ * unknown active environment; an environment that states allowExecTools wins over
+ * the top-level flag.
+ */
+export function getEffectiveAllowExecTools(config: GuardrailConfig): boolean {
+  if (config.invalid === true || isUnknownActiveEnvironment(config)) {
+    return false;
+  }
+  const envPolicy = getEnvironmentPolicy(config);
+  if (typeof envPolicy.allowExecTools === "boolean") {
+    return envPolicy.allowExecTools;
+  }
+  return config.allowExecTools === true;
 }
 
 export function shouldEnforcePreflight(config: GuardrailConfig, toolName: string): boolean {

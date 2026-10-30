@@ -22,6 +22,7 @@ import { dispatchToolPipeline } from "./toolDispatch";
 import { buildToolHandlerPipeline } from "./toolModules";
 import { protectToolResponse } from "./toolOutputProtection";
 import { evaluateToolPolicy } from "./policyConfig";
+import { APPROVAL_REQUEST_SCHEMA, evaluateHumanApproval, type ApprovalPort } from "./humanApproval";
 import {
   AUDIT_DIR,
   AUDIT_FILE,
@@ -81,6 +82,19 @@ const shutdownController = createGracefulShutdownController({
 });
 
 /* node:coverage disable */
+
+// ER-01: binds the human-approval gate to the live MCP session. Form elicitation
+// only — an empty `elicitation: {}` capability is normalised to `{ form: {} }` by the SDK.
+const approvalPort: ApprovalPort = {
+  supportsElicitation: () => Boolean(server.getClientCapabilities()?.elicitation?.form),
+  elicit: async (message, timeoutMs) => {
+    const result = await server.elicitInput(
+      { mode: "form", message, requestedSchema: APPROVAL_REQUEST_SCHEMA },
+      { timeout: timeoutMs }
+    );
+    return { action: result.action, content: result.content as Record<string, unknown> | undefined };
+  },
+};
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: MCP_TOOLS,
@@ -148,6 +162,44 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     return formatStructuredToolError(err.message, {
       code: err.code,
       details: err.details,
+    });
+  }
+
+  // ER-01: the out-of-band gates the model cannot satisfy by setting
+  // confirmDestructive itself — the exec opt-in and human approval via elicitation.
+  const approval = await evaluateHumanApproval({
+    toolName,
+    args,
+    config: guardrailConfig,
+    port: approvalPort,
+  });
+  if (!approval.allowed) {
+    logger.warn("tool.approval.refused", {
+      correlationId,
+      tool: toolName,
+      code: approval.code,
+      approvalClass: approval.approvalClass,
+    });
+    const err = new McpError(approval.reason, {
+      code: approval.code,
+      details: {
+        toolName,
+        correlationId,
+        approvalClass: approval.approvalClass,
+      },
+    });
+    recordToolMetric(toolName, true, startedAt, correlationId);
+    return formatStructuredToolError(err.message, {
+      code: err.code,
+      details: err.details,
+    });
+  }
+  if (approval.approval !== "not-required") {
+    logger.info("tool.approval", {
+      correlationId,
+      tool: toolName,
+      approval: approval.approval,
+      approvalClass: approval.approvalClass,
     });
   }
 

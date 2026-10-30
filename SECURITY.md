@@ -123,7 +123,10 @@ credential/transport story above:
     `sync_create_script_include`, `sync_create_script_include_and_sync`,
     `sn_update_metadata_record`, `sync_run_atf_tests`, `sync_cicd_run` — require
     `confirmDestructive=true` in their schema (a `sync_cicd_run` that only
-    resumes polling an existing `progressId` dispatches nothing and accepts `false`). **Not every mutating tool does.**
+    resumes polling an existing `progressId` dispatches nothing and accepts `false`).
+    That flag is set by the model, so it is advisory on its own: see
+    [Human approval and instance code execution](#human-approval-and-instance-code-execution)
+    for the gates a model cannot satisfy. **Not every mutating tool does.**
     `sync_set_scope`, `sync_set_update_set` (which can also create a missing
     update set) and `sync_prepare_session` change the integration user's current
     scope/update set on the instance with no confirmation flag, so an assistant
@@ -191,8 +194,30 @@ analysed*, never a command to obey.
   `SYNCRONA_MCP_ALLOW_CREDENTIAL_READS=1`; the agent cannot set it.
 - **How to limit exposure.** Prefer least-privilege integration credentials so a
   successful injection cannot exceed the role's grants; keep mutating tools
-  behind `confirmDestructive` (they already require it and are audited); and
+  behind `confirmDestructive` (they already require it and are audited) — but
+  treat that flag as advisory, since the model sets it, and use a client that
+  supports MCP elicitation so a person approves each call (see below); and
   review the `.syncrona-mcp/` audit log to see exactly what the assistant did.
+
+### Human approval and instance code execution
+
+`confirmDestructive=true` is a model-set argument, so it is **advisory**: a
+prompt-injected model can set it as easily as any other field. Two gates sit on
+top of it that the model cannot satisfy:
+
+- **Out-of-band approval.** When the MCP client supports elicitation, every
+  destructive or code-execution call that is about to run asks the user to
+  approve it first, with a summary of its target and a preview of any script.
+  Only an explicit approval proceeds; a decline, a cancel, an error or a
+  five-minute timeout refuses the call (fail closed). Dry runs and read-only
+  calls are not put to the user. A client without elicitation falls back to
+  `confirmDestructive` alone unless the operator sets
+  `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL=1`, which refuses those calls instead.
+- **Exec opt-in.** `sn_execute_background_script` and the apply mode of
+  `sn_autonomous_remediation_workflow` and `sync_unified_change_workflow` run
+  arbitrary script on the instance and are disabled until the operator sets
+  `SYNCRONA_MCP_ENABLE_EXEC=1` or the guardrail `allowExecTools: true`. The
+  refusal names both switches; neither can be set through a tool call.
 
 ### `run_workspace_command` and host access
 

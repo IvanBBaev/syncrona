@@ -207,7 +207,9 @@ flowchart TD
     VAL -->|invalid| ERR1[structured INVALID_ARGUMENTS]
     VAL --> POL["guardrail policy<br/>sync.mcp.guardrails.json"]
     POL -->|blocked| ERR2[structured POLICY_VIOLATION]
-    POL --> SHUT{shutting down?} -->|yes| ERR3[SHUTTING_DOWN]
+    POL --> APR{"exec opt-in + human approval<br/>(elicitation, past confirmDestructive)"}
+    APR -->|refused| ERR4[EXEC_NOT_ENABLED / APPROVAL_*]
+    APR --> SHUT{shutting down?} -->|yes| ERR3[SHUTTING_DOWN]
     SHUT --> PRE["preflight enforcement<br/>(mutating + !dryRun only)"]
     PRE --> PIPE["ordered handler pipeline (11 groups)<br/>session → workspace → SN CRUD → insight →<br/>metadata → script analysis → health →<br/>scope knowledge → onboarding → workflow → developer"]
     PIPE -->|first non-null wins| RESP[response + correlationId]
@@ -226,6 +228,8 @@ The pipeline dispatch itself is a pure, unit-tested function
 | Guardrail config + preflight | scope/update-set expectations enforced before mutations | instance-side ACL |
 | `dryRun` + audit log | planned-action preview; append-only redacted JSONL with rotation + integrity quarantine | tamper-proof audit |
 | Approval metadata | recorded for traceability | verified approvals |
+| `confirmDestructive` | the model's declared intent to mutate | a human decision — the model sets it |
+| Exec opt-in + elicitation approval | operator switch (`SYNCRONA_MCP_ENABLE_EXEC` / `allowExecTools`) for instance-exec tools; a per-call user approval when the client supports elicitation, fail-closed | an approval on clients without elicitation (unless `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL=1` refuses them) |
 
 Secrets resolution (MCP): `process env > .syncrona-mcp/secrets.json > .env >
 credential store`, cached 30 s per project dir (the store's scrypt derivation

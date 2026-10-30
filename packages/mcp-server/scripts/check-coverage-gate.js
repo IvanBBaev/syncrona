@@ -245,7 +245,7 @@ const PER_FILE_BRANCH_FLOOR = 45;
 const MODULE_FLOORS = [
   // Guardrail evaluation and the mutating-tool policy: the fail-closed paths here
   // are the difference between a blocked and an executed write.
-  { pattern: 'dist/safetyPolicy.js', line: 97, branch: 96 }, // measured 99.80 / 98.94
+  { pattern: 'dist/safetyPolicy.js', line: 97, branch: 96 }, // measured 99.80 / 98.94 (also 99.80 / 98.95: V8 range granularity, same uncovered lines 202-203)
   { pattern: 'dist/policyConfig.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
   { pattern: 'dist/createTablePolicy.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
   { pattern: 'dist/endpointPolicy.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
@@ -293,7 +293,7 @@ const MODULE_FLOORS = [
   // The flicker reappeared on the new counters during WP-8 (1 of 4 runs, no change
   // to toolService): 153/168 vs 153/167 branch ranges, the denominator growing alone
   // as before. Lower reading first, per the annotation contract.
-  { pattern: 'dist/toolService.js', line: 90, branch: 87 }, // measured 97.25 / 88.48
+  { pattern: 'dist/toolService.js', line: 90, branch: 87 }, // measured 97.25 / 88.02 (also 97.25 / 88.48: V8 range granularity, same uncovered lines)
   { pattern: 'dist/toolDispatch.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
   // DX17: +1 covered line (the developer context now resolves the workspace layout
   // instead of just the source directory), which is the whole of 90.22 -> 90.27.

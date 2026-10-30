@@ -41,6 +41,8 @@ Create `sync.mcp.guardrails.json` in project root:
 1. Run update tool with `dryRun=true`.
 2. Review planned payload and audit log entry.
 3. Re-run with `confirmDestructive=true`.
+   If the client supports elicitation, approve the call in the prompt that
+   follows; `confirmDestructive` alone is the model's intent, not your approval.
 4. Validate via inventory and impact tools.
 
 ## Contract hash check
@@ -53,6 +55,9 @@ Run `npm run --workspace=@syncrona/mcp-server check-tool-contract` and track the
 | --- | --- | --- |
 | Preflight fails | Scope/update set mismatch | Run `sync_prepare_session` and verify guardrail file values |
 | Mutating tool blocked | Strict mode enabled and preflight not passing | Fix context, then re-run |
+| `EXEC_NOT_ENABLED` | Instance-exec tool without the operator opt-in | Set `SYNCRONA_MCP_ENABLE_EXEC=1` or `allowExecTools: true` in the guardrail config, deliberately |
+| `APPROVAL_DECLINED` / `APPROVAL_UNAVAILABLE` | The approval prompt was declined, cancelled, failed or timed out | Re-run and approve the prompt if the call is intended |
+| `APPROVAL_REQUIRED` | `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL=1` and the client has no elicitation | Use a client with elicitation support, or unset the switch |
 | Background script fallback used | Scoped API missing | Validate app endpoint availability and role grants |
 | Missing local script include file | Manifest not refreshed | Run `sync_refresh` and retry |
 | Drift score high | Local/instance divergence | Refresh local, review package dependencies, and re-validate |

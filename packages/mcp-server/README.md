@@ -88,6 +88,8 @@ The server reads the following environment variables (all optional):
 | `SYNCRONA_LOG_FORMAT` | Log output format: `text` \| `json` (default `text`); equivalent to `--log-format=json`. See [Logging](#logging).                          |
 | `SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES` | Set to `false` to disable the startup auto-pull of every `x_*` scoped app into `packages/<scope>/`. Enabled by default. See [Run](#run). |
 | `SYNCRONA_MCP_CREATE_TABLE_ALLOWLIST` | Comma-separated list of extra tables that `sn_create_record` may write to, on top of the default allowlist of scoped-app artifact tables. High-risk system tables (`sys_user`, `sys_user_has_role`, `sys_user_role`, `sys_user_group`, `sys_properties`, `cmdb_ci`) stay denied even if listed. |
+| `SYNCRONA_MCP_ENABLE_EXEC` | Set to `1` to enable the instance-exec tools: `sn_execute_background_script` and the apply mode of `sn_autonomous_remediation_workflow` and `sync_unified_change_workflow`. Off by default; the guardrail `allowExecTools` is the config-file equivalent. See [Human approval and exec opt-in](#human-approval-and-exec-opt-in). |
+| `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL` | Set to `1` to refuse every destructive or exec call when the MCP client does not support elicitation, instead of falling back to the `confirmDestructive` argument alone. |
 | `SYNCRONA_SECRETS_FILE` | Absolute path to the MCP secrets JSON file, overriding the default `.syncrona-mcp/secrets.json` lookup in the project directory.        |
 | `SYNCRONA_HEALTH_HTTP_PORT` | Port for the optional HTTP health endpoint. Setting it is what enables the endpoint; unset means no HTTP listener.                  |
 | `SYNCRONA_HEALTH_HTTP_HOST` | Bind address for the health endpoint (default `127.0.0.1`). Only read when the port is set.                                        |
@@ -150,6 +152,7 @@ This repository also includes a ready-to-use config at [../../../.vscode/mcp.jso
   - Creates table records with validated payloads
 - `sn_execute_background_script`
   - Executes background scripts and returns output for analysis
+  - **Disabled by default**: needs `SYNCRONA_MCP_ENABLE_EXEC=1` or the guardrail `allowExecTools`, plus `confirmDestructive: true`
 - `sync_create_script_include`
   - Creates record in `sys_script_include`
   - Optionally runs `syncrona refresh` so local file is downloaded
@@ -295,6 +298,31 @@ sign in only through SSO or MFA cannot open a UI session, and the tool then
 reports the login page instead of running anything. Pass `endpointPath` to
 POST `{ "script": "..." }` as JSON to your own REST endpoint instead.
 
+### Human approval and exec opt-in
+
+`confirmDestructive` is an argument the model fills in itself, so on its own it
+is **advisory**: it shows the model meant to change something, not that a person
+agreed. Two server-side gates sit on top of it, and the model can satisfy neither:
+
+- **Exec opt-in.** Tools that run arbitrary script on the instance —
+  `sn_execute_background_script`, and `sn_autonomous_remediation_workflow` and
+  `sync_unified_change_workflow` with `apply: true` — are refused until the
+  operator enables them with `SYNCRONA_MCP_ENABLE_EXEC=1` or `allowExecTools: true`
+  in the guardrail config (top level or per environment; an environment that sets
+  it wins). The refusal (`EXEC_NOT_ENABLED`) names both switches. Host code
+  execution (`run_node_code`, interpreter calls through `run_workspace_command`)
+  keeps its own opt-in, `allowFullNodeAccess`.
+- **Human approval through elicitation.** When the client supports MCP
+  elicitation, every call that is about to run past `confirmDestructive=true` —
+  any mutating tool, background scripts and host code execution — first asks the
+  user to approve it, with a summary of the target and a preview of the script.
+  Only an explicit approval runs the call; a decline or cancel refuses it
+  (`APPROVAL_DECLINED`), and a failed or timed-out request (five minutes) refuses it
+  too (`APPROVAL_UNAVAILABLE`). Dry runs and read-only calls are never put to the
+  user. A client without elicitation keeps the `confirmDestructive` gate alone,
+  unless `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL=1` makes the server refuse
+  (`APPROVAL_REQUIRED`).
+
 ## Guardrails config
 
 Create `sync.mcp.guardrails.json` in project root:
@@ -309,6 +337,10 @@ Create `sync.mcp.guardrails.json` in project root:
 ```
 
 When enforcement is enabled, mutating tools are blocked if preflight fails.
+
+`allowExecTools: true` (top level, or in a `policy.environments.<name>` entry)
+enables the instance-exec tools, like `SYNCRONA_MCP_ENABLE_EXEC=1`. It is never
+honoured under an unreadable config or an unknown active environment.
 
 The preflight reads the instance session (current scope and update set), so it
 is skipped for local mutating tools, which never call the instance:

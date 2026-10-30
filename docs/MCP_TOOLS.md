@@ -585,7 +585,7 @@ This tool has no input parameters.
 
 ### sync_unified_change_workflow
 
-Run one-command workflow shell: preflight, deep analysis, minimal-footprint check, approval gate, and optional apply.
+Run one-command workflow shell: preflight, deep analysis, minimal-footprint check, approval gate, and optional apply. Apply mode needs the operator exec opt-in (SYNCRONA_MCP_ENABLE_EXEC=1 or the guardrail allowExecTools) and confirmDestructive=true, and asks the user to approve it when the client supports elicitation.
 
 - Version: `1.2.0`
 - Safety: mutating - gated by `confirmDestructive`; supports `dryRun`
@@ -838,7 +838,7 @@ Create a record in an allowlisted ServiceNow table. By default only scoped-app a
 
 ### sn_execute_background_script
 
-Execute ServiceNow background script and return raw output/result for analysis.
+Execute ServiceNow background script and return raw output/result for analysis. Disabled unless the operator sets SYNCRONA_MCP_ENABLE_EXEC=1 or the guardrail allowExecTools; confirmDestructive=true is required but advisory — a client that supports elicitation asks the user to approve every run.
 
 - Version: `1.0.0`
 - Safety: mutating - requires `confirmDestructive: true`; supports `dryRun`
@@ -969,7 +969,7 @@ Unified architecture/security/performance script analysis with suppression and w
 
 ### sn_autonomous_remediation_workflow
 
-Detect, propose patch, dry-run/apply, and validate script remediations with approval gate.
+Detect, propose patch, dry-run/apply, and validate script remediations with approval gate. Apply mode needs the operator exec opt-in (SYNCRONA_MCP_ENABLE_EXEC=1 or the guardrail allowExecTools) and confirmDestructive=true, and asks the user to approve it when the client supports elicitation.
 
 - Version: `1.0.0`
 - Safety: mutating - gated by `confirmDestructive`; supports `dryRun`
