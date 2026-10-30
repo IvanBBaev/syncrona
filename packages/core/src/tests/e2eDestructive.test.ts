@@ -249,6 +249,68 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
     }, 120000);
   });
 
+  describe("push conflict and scope check (ER-07)", () => {
+    /** Record the baselines a download from `fake` would have written. */
+    const pulledFrom = (dir: string, fake: FakeTableApi) => {
+      const manifestPath = path.join(dir, "sync.manifest.json");
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+      manifest.baselineInstance = fake.instance;
+      for (const record of Object.values(manifest.tables[TABLE].records as Record<string, { sys_id: string }>)) {
+        Object.assign(record, { sys_mod_count: fake.modCount(TABLE, record.sys_id) });
+      }
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+      commitAll(dir, "pull");
+    };
+    const baselineOf = (dir: string, index: number): number | undefined => {
+      const manifest = JSON.parse(fs.readFileSync(path.join(dir, "sync.manifest.json"), "utf8"));
+      return manifest.tables[TABLE].records[nameOf(index)].sys_mod_count;
+    };
+    const target = path.join("src", TABLE);
+
+    it("refuses a record saved on the instance since the pull, pushes the rest, and moves their baseline", async () => {
+      const dir = project(3);
+      const fake = await instance(3);
+      pulledFrom(dir, fake);
+      fake.editOnInstance(TABLE, sysIdOf(2));
+
+      const res = await runCli(["push", target, "--ci"], dir);
+
+      expect(res.code).not.toBe(0);
+      expect(res.output).toContain("refusing to overwrite");
+      expect(fake.writes()).toEqual([`PATCH ${TABLE}/${sysIdOf(1)}`, `PATCH ${TABLE}/${sysIdOf(3)}`]);
+      expect(fs.readFileSync(scriptPath(dir, 2), "utf8")).toBe(`// ${nameOf(2)}\n`);
+      // The push's own saves are the new baselines, so pushing again is no conflict.
+      expect(baselineOf(dir, 1)).toBe(2);
+      expect(baselineOf(dir, 2)).toBe(1);
+    }, 90000);
+
+    it("--force overwrites the instance's change and records the save it made", async () => {
+      const dir = project(2);
+      const fake = await instance(2);
+      pulledFrom(dir, fake);
+      fake.editOnInstance(TABLE, sysIdOf(1));
+
+      const res = await runCli(["push", target, "--ci", "--force"], dir);
+
+      expect(res.code).toBe(0);
+      expect(fake.writes()).toEqual([`PATCH ${TABLE}/${sysIdOf(1)}`, `PATCH ${TABLE}/${sysIdOf(2)}`]);
+      expect(baselineOf(dir, 1)).toBe(3);
+      expect(fake.modCount(TABLE, sysIdOf(1))).toBe(3);
+    }, 90000);
+
+    it("never writes a record that moved to another scope, even with --force", async () => {
+      const dir = project(2);
+      const fake = await instance(2, { 2: OTHER_SCOPE_ID });
+      pulledFrom(dir, fake);
+
+      const res = await runCli(["push", target, "--ci", "--force"], dir);
+
+      expect(res.code).not.toBe(0);
+      expect(res.output).toContain("belongs to scope");
+      expect(fake.writes()).toEqual([`PATCH ${TABLE}/${sysIdOf(1)}`]);
+    }, 90000);
+  });
+
   describe("repair --apply --prune", () => {
     /**
      * Two orphans. Record 2 left the manifest (a refresh after the record was

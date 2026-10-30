@@ -49,6 +49,8 @@ import { isWorkflowDocumentPath } from "./flow/workflowPaths.js";
 import { logger } from "./Logger.js";
 import { wait } from "./genericUtils.js";
 import { getProgTick } from "./progress.js";
+import { GuardOptions, guardKey, guardRecords, recordPushedBaselines } from "./pushGuard.js";
+import { RemoteBaseline, remoteBaseline } from "./recordBaselines.js";
 import {
   COMPOSITE_TABLES,
   LAYOUT_CONFLICT_HINT,
@@ -576,9 +578,10 @@ export const expandMetaSidecar = (
  * of the columns the push would send drops the ones that already match.
  *
  * This is a two-way compare (local sidecar vs current row), not a three-way
- * merge: no pulled baseline is kept. A column someone changed on the instance
- * since the last pull still differs from the local sidecar, so it IS sent and
- * overwrites that change. DATA_MODEL.md "Editing and pushing" says so.
+ * merge. A record saved on the instance since the last pull is refused earlier,
+ * by the ER-07 guard (pushGuard.ts); with `--force`, or without a baseline, a
+ * column someone changed there still differs from the local sidecar, so it IS
+ * sent and overwrites that change. DATA_MODEL.md "Editing and pushing" says so.
  *
  * Field files are always sent as they are. Throws when the record cannot be
  * read: sending every column blind is the behaviour this exists to avoid.
@@ -632,7 +635,8 @@ const sendRecordUpdate = async (
   client: SNClient,
   target: { table: string; sysId: string },
   columns: Record<string, string>,
-  label: string
+  label: string,
+  onAccepted?: (row: Record<string, unknown> | undefined) => void
 ): Promise<PushFileResult> => {
   const logRetry = (attemptsLeft: number) =>
     logger.debug(`Failed to push ${label}! Retrying with ${attemptsLeft} left...`);
@@ -645,7 +649,10 @@ const sendRecordUpdate = async (
       isRetryableRequestError
     );
     const outcome = processPushResponse(response, label);
-    if (outcome.success) return outcome;
+    if (outcome.success) {
+      onAccepted?.((response.data as { result?: Record<string, unknown> } | undefined)?.result);
+      return outcome;
+    }
     const { status } = response;
     return { ...outcome, retryable: status !== 404 && shouldRetryStatus(status) };
   } catch (e) {
@@ -740,7 +747,8 @@ const pushRecordStages = async (
   client: SNClient,
   rec: Sync.BuildableRecord,
   label: string,
-  afterBuild: () => void
+  afterBuild: () => void,
+  onAccepted?: (row: Record<string, unknown> | undefined) => void
 ): Promise<PushFileResult> => {
   const built = await buildRec(rec);
   afterBuild();
@@ -788,7 +796,7 @@ const pushRecordStages = async (
   if (Object.keys(columns).length === 0) {
     return { success: true, message: `${label} : nothing to push.` };
   }
-  return sendRecordUpdate(client, rec, columns, label);
+  return sendRecordUpdate(client, rec, columns, label, onAccepted);
 };
 
 /**
@@ -796,19 +804,88 @@ const pushRecordStages = async (
  * tables go tier by tier) and return one result per record, in input order.
  * The progress bar advances twice per record: once when its build settles and
  * once when its push does.
+ *
+ * ER-07: with `guard`, every record is read back first (pushGuard.ts) and one
+ * the instance saved since the pull, or that left the application's scope,
+ * fails without a request. Each accepted PATCH's `sys_mod_count` becomes the
+ * record's new baseline in the manifest. `push` and watch mode pass a guard;
+ * `deploy` does not, as it targets an instance the baselines may not describe.
  */
 export const pushFiles = async (
   recs: Sync.BuildableRecord[],
-  concurrencyOverride?: number
+  concurrencyOverride?: number,
+  guard?: GuardOptions
 ): Promise<PushFileResult[]> => {
   const client = defaultClient();
   const concurrency = resolvePushConcurrency(concurrencyOverride);
+  const refusals = guard ? await guardBeforePush(client, recs, guard) : new Map();
+  const pushed = new Map<string, RemoteBaseline>();
   const advance = getProgTick(logger.getLogLevel(), recs.length * 2) ?? (() => {});
-  return mapInCompositeTiers(recs, concurrency, async (rec) => {
-    const result = await pushRecordStages(client, rec, recordLabel(rec), advance);
+  const results = await mapInCompositeTiers(recs, concurrency, async (rec) => {
+    const label = recordLabel(rec);
+    const key = guardKey(rec.table, rec.sysId);
+    const refusal = refusals.get(key);
+    if (refusal) {
+      advance();
+      advance();
+      return permanentFailure(label, refusal.message);
+    }
+    const onAccepted = guard
+      ? (row: Record<string, unknown> | undefined) => pushed.set(key, remoteBaseline(row))
+      : undefined;
+    const result = await pushRecordStages(client, rec, label, advance, onAccepted);
     advance();
     return result;
   });
+  if (guard) await saveBaselines(client, pushed);
+  return results;
+};
+
+const guardBeforePush = async (
+  client: SNClient,
+  recs: Sync.BuildableRecord[],
+  options: GuardOptions
+) => {
+  let scopeId: string | Error;
+  try {
+    scopeId = await resolveScopeId(client, true);
+  } catch (e) {
+    scopeId = e instanceof Error ? e : new Error(String(e));
+  }
+  // Without a manifest the scope lookup above has already failed, so every
+  // record is refused; the empty stand-in only carries that through.
+  let manifest: SN.AppManifest;
+  try {
+    manifest = readManifest();
+  } catch (_e) {
+    manifest = { scope: "", tables: {} };
+  }
+  return guardRecords(
+    client,
+    manifest,
+    recs.map((rec) => ({ table: rec.table, sysId: rec.sysId })),
+    scopeId,
+    options
+  );
+};
+
+// A manifest that cannot be saved does not undo the push; the next push then
+// compares against the older baseline and reports this run's saves as
+// conflicts, so say so.
+const saveBaselines = async (
+  client: SNClient,
+  pushed: Map<string, RemoteBaseline>
+): Promise<void> => {
+  try {
+    const next = recordPushedBaselines(readManifest(), client.instanceHost, pushed);
+    if (!next) return;
+    await saveManifest(next);
+  } catch (e) {
+    logger.warn(
+      `Could not record the pushed records' conflict baselines in the manifest: ${errorMessage(e)}. ` +
+        "The next push may report this run's changes as conflicts; pass --force once to overwrite them."
+    );
+  }
 };
 
 /**

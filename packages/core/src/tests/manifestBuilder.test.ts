@@ -77,6 +77,47 @@ describe("manifestBuilder", () => {
     ]);
   });
 
+  it("records each record's conflict baseline and the instance it came from (ER-07)", async () => {
+    const tableAPIGet: TableApiGet = jest.fn();
+    tableAPIGet.mockImplementation(async (table: string) => {
+      if (table === "sys_app") return { data: { result: [{ sys_id: "scope-1" }] } };
+      if (table === "sys_metadata") return { data: { result: [{ sys_class_name: "sys_script_include" }] } };
+      if (table === "sys_dictionary") {
+        return { data: { result: [{ element: "script", internal_type: "script_plain" }] } };
+      }
+      if (table === "sys_script_include") {
+        return {
+          data: {
+            result: [
+              { sys_id: "rec-1", name: "Include A", script: "", sys_mod_count: "7", sys_updated_on: "2026-10-30 10:00:00" },
+              { sys_id: "rec-2", name: "Include B", script: "" },
+            ],
+          },
+        };
+      }
+      return { data: { result: [] } };
+    });
+    const client = {
+      tableAPIGet,
+      instanceHost: "dev1.service-now.com",
+    } as unknown as import("../snClient").SNClient;
+
+    const manifest = await buildManifestFromTableAPI("x_demo", client, {
+      includes: {},
+      excludes: {},
+      tableOptions: {},
+    });
+
+    expect(manifest.baselineInstance).toBe("dev1.service-now.com");
+    expect(manifest.tables.sys_script_include.records["Include A"]).toMatchObject({
+      sys_mod_count: 7,
+      sys_updated_on: "2026-10-30 10:00:00",
+    });
+    expect(manifest.tables.sys_script_include.records["Include B"].sys_mod_count).toBeUndefined();
+    const recordRead = tableAPIGet.mock.calls.find(([table]) => table === "sys_script_include");
+    expect(recordRead?.[2]).toContain("sys_mod_count,sys_updated_on");
+  });
+
   // #6: buildRecordName derives the on-disk record name from tableOptions.displayField
   // and differentiatorField, but the record query used to select only the DEFAULT
   // display field. Those configured columns were never fetched, so the manifest name

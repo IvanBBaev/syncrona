@@ -283,7 +283,7 @@ SyncroNow AI has a few basic commands to help you get the job done
 | `refresh`          | `r`      | Refreshes the `sync.manifest.json` file and downloads all new files created in ServiceNow since the last refresh. Does not override existing file contents. | `npx syncrona refresh`              |
 | `dev`              | `d`      | Starts development mode. Watches files for changes, then builds and pushes them to the corresponding record. Only works on files in the manifest file.      | `npx syncrona dev`                  |
 | `init`             | **none** | Walks you through creating a basic SyncroNow AI project. This is the recommended way to create a SyncroNow AI project from scratch. Use `--ci` to provision every scope the detected `.env` exposes without prompting. `--new --name "<display>"` instead creates a new scoped application on the instance (scope `x_<vendor-prefix>_<name>`, or `--scope`; `--vendor-prefix` skips the instance lookup) and binds the directory to it; `--dry-run` prints the `sys_app` body without creating anything. | `npx syncrona init`                 |
-| `push`             | **none** | Builds and pushes all files in your local SyncroNow AI project to the ServiceNow instance in your `.env` file. Takes an optional path argument (`push src/sys_script/MyBusinessRule`, absolute or relative to the current directory) to push just that file or folder; the path must resolve inside the configured source or build directory, otherwise the push is refused with a warning. `--create` also creates (or adopts) records for files not in the manifest yet (`--no-create` overrides `createRecords: true` in `sync.config.js`); `--prune` deletes in-scope records whose tracked files git shows deleted (destructive, confirmed unless `--ci`; `--allow-mass-delete` lifts the volume limit). | `npx syncrona push`                 |
+| `push`             | **none** | Builds and pushes all files in your local SyncroNow AI project to the ServiceNow instance in your `.env` file. Takes an optional path argument (`push src/sys_script/MyBusinessRule`, absolute or relative to the current directory) to push just that file or folder; the path must resolve inside the configured source or build directory, otherwise the push is refused with a warning. `--create` also creates (or adopts) records for files not in the manifest yet (`--no-create` overrides `createRecords: true` in `sync.config.js`); `--prune` deletes in-scope records whose tracked files git shows deleted (destructive, confirmed unless `--ci`; `--allow-mass-delete` lifts the volume limit). Before writing, push reads each record back and refuses one saved on the instance since the pull or one outside the app scope; `--force` overwrites the instance's change (the scope check still runs). | `npx syncrona push`                 |
 | `download <scope>` | **none** | Downloads the specified scoped app, overwriting all local files in the way. **Only use this if you know what you are doing!**                               | `npx syncrona download my_test_app` |
 | `build`            | **none** | Builds the local SyncroNow AI project and stores the files locally                                                                                             | `npx syncrona build`                |
 | `deploy`           | **none** | Deploys the files in the build folder to the ServiceNow instance. Use `--ci` to skip the interactive prompts in noninteractive runs — it deploys the diff manifest when `build --diff` produced one, and the full build scope otherwise. | `npx syncrona deploy`               |
@@ -436,12 +436,30 @@ automation:
   pruning happens only when the flag is given. `--dry-run` lists the candidates
   as `delete` (or `error`) rows in the `Action` column, warns about the volume
   limit instead of refusing, and sends only GET requests.
+- `--force` — overwrite records that someone saved on the instance after your
+  last pull. Before it writes, push reads every record back (one query per
+  table and 100 records) and compares its `sys_mod_count` with the baseline
+  `download` / `refresh` stored in the manifest. A record that moved on is
+  refused — nothing is sent, the local file is kept, and the message names who
+  saved it and when — and the push exits non-zero. Merge the instance's change
+  into your file and push with `--force`, or run `syncrona download` to take the
+  instance's version. A record that now belongs to another scope, or that the
+  instance no longer returns, is refused too, and `--force` does not lift that.
+  Baselines are only compared on the instance they were read from (a push to
+  another instance warns and skips the conflict check), and a manifest written
+  before this check has none until the next `refresh`. After a successful
+  PATCH the record's new `sys_mod_count` becomes its baseline. The Table API
+  has no conditional update, so a save that lands between the read-back and the
+  PATCH is still overwritten: the check narrows the window to one push, it does
+  not close it. Watch mode (`syncrona dev`) runs the same check without
+  `--force`; `deploy` does not run it.
 
 ```bash
 npx syncrona push --update-set "PRJ-123 changes" --scope-swap
 npx syncrona push --ci --concurrency 5
 npx syncrona push --create --dry-run
 npx syncrona push --diff main --prune --dry-run
+npx syncrona push src/sys_script_include/MyInclude --force
 ```
 
 #### Using dry-run mode

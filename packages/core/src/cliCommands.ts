@@ -182,6 +182,12 @@ export const CLI_COMMANDS: CliCommandModule[] = [
         describe:
           "With --prune, allow more than 25 deletions or over 20% of the manifest, and --ci without --diff or a target",
       },
+      force: {
+        type: "boolean",
+        default: false,
+        describe:
+          "Overwrite records saved on the instance since they were pulled (the conflict check); the scope check still runs",
+      },
     },
     examples: [
       ["$0 push --create", "Also create records for new local files that are not in the manifest yet"],
@@ -190,6 +196,7 @@ export const CLI_COMMANDS: CliCommandModule[] = [
       ["$0 push --concurrency 5", "Throttle to 5 parallel record pushes (slow networks)"],
       ["$0 push --diff main", "Push only the files changed vs the main branch (changed-only push)"],
       ["$0 push --ci", "Push without confirmation prompts (CI/automation)"],
+      ["$0 push src/sys_script_include/MyInclude --force", "Overwrite a record that was also edited on the instance"],
     ],
     handler: typedHandler<Sync.PushCmdArgs>((args) => pushCommand(args)),
   },

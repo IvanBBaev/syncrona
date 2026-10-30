@@ -915,6 +915,6 @@ describe("pushCommand orchestration branches (mocked fs)", () => {
 
     expect(mockLoggerError).not.toHaveBeenCalled();
     expect(process.exitCode).not.toBe(1);
-    expect(mockPushFiles).toHaveBeenCalledWith([], undefined);
+    expect(mockPushFiles).toHaveBeenCalledWith([], undefined, { force: false });
   });
 });

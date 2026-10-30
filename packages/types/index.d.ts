@@ -266,6 +266,11 @@ export namespace Sync {
      * target.
      */
     allowMassDelete?: boolean;
+    /**
+     * Overwrite records the instance has saved since they were pulled (the
+     * conflict check). The scope check still runs.
+     */
+    force?: boolean;
   }
 
   // === Build and push pipeline ================================================
@@ -375,6 +380,12 @@ export namespace SN {
     scopeId?: string;
     /** Synced tables, keyed by table name. */
     tables: TableMap;
+    /**
+     * Host of the instance the records' conflict baselines (`sys_mod_count`,
+     * `sys_updated_on`) were read from. A push to any other instance cannot
+     * compare against them and skips the conflict check.
+     */
+    baselineInstance?: string;
   }
 
   /** Manifest tables keyed by table name. */
@@ -409,6 +420,13 @@ export namespace SN {
     sys_id: string;
     /** The record's fields that are stored as files. */
     files: File[];
+    /**
+     * The record's `sys_mod_count` when it was last pulled or pushed: push
+     * refuses to overwrite a record the instance has saved since.
+     */
+    sys_mod_count?: number;
+    /** The record's `sys_updated_on` at the same moment, for the conflict message. */
+    sys_updated_on?: string;
   }
 
   /** One field of a record stored as a local file. */

@@ -44,6 +44,7 @@ import {
   deleteDownloadCheckpoint,
 } from "./downloadCheckpoint.js";
 import { warnWithdrawnFieldFiles } from "./withdrawnFieldFiles.js";
+import { carryRecordBaselines } from "./recordBaselines.js";
 
 // A bounded worker pool so the download/refresh writer and the missing-file
 // probe never open more filesystem handles than `resolveWriteConcurrency()` at
@@ -467,6 +468,10 @@ export const syncManifest = async (): Promise<boolean> => {
     if (!newManifest.scopeId && curManifest.scopeId && newManifest.scope === curManifest.scope) {
       newManifest = { ...newManifest, scopeId: curManifest.scopeId };
     }
+
+    // ER-07: files already on disk are not re-downloaded, so the records they
+    // belong to keep the baseline they were pulled at.
+    newManifest = carryRecordBaselines(curManifest, newManifest);
 
     if (bindsEmptyScope && Object.keys(newManifest.tables ?? {}).length === 0) {
       logger.info(`Scope "${newManifest.scope}" owns no records yet — keeping the empty manifest.`);

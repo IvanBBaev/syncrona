@@ -271,12 +271,16 @@ current instance value**. Re-sending an unchanged `internal_type` or
 `max_length` would re-run the dictionary business rules. If that read fails,
 the record fails and nothing is sent. Field files are always sent.
 
-The compare is two-way (local sidecar against the current instance row), not
-a three-way merge: syncrona keeps no pulled baseline. A column someone changed
-on the instance since your last pull still differs from your sidecar, so it is
-sent and overwrites that change. `refresh` does not overwrite existing files,
-so re-download a data-model record that others may have changed before you
-edit it.
+The column compare is two-way (local sidecar against the current instance
+row), not a three-way merge. Before it, the push checks the record's
+`sys_mod_count` against the baseline stored in the manifest at the last
+`download` or `refresh`: a record someone saved on the instance since then is
+refused and nothing is sent, unless you pass `--force` (see `push --force` in
+the README). With `--force`, or for a record the manifest holds no baseline
+for, a column changed on the instance still differs from your sidecar, so it
+is sent and overwrites that change. `refresh` does not overwrite existing
+files, so re-download a data-model record that others may have changed before
+you edit it.
 
 An unknown key in a sidecar is a hard error, as for every sidecar. Nothing is
 sent for that record.

@@ -35,6 +35,14 @@ type WatchHandler = (payload: string | Error) => void;
 let handlers: Record<string, WatchHandler | undefined> = {};
 const changeHandler = (path: string) => handlers["change"]!(path);
 
+// ER-07: the pre-push read-back is pushGuard.test.ts's subject; here every
+// record passes it, so the retry ladder sees the PATCH outcomes alone.
+jest.unstable_mockModule("../pushGuard.js", () => ({
+  guardKey: (table: string, sysId: string) => `${table}/${sysId}`,
+  guardRecords: async () => new Map(),
+  recordPushedBaselines: () => undefined,
+}));
+
 jest.unstable_mockModule("../snClient.js", () => ({
   SNClient: jest.fn(),
   defaultClient: () => ({ updateRecord: mockUpdateRecord }),

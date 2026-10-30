@@ -730,6 +730,8 @@ export const snClient = (
     client.get<Sync.SNAPIResponse<string>>("api/now/appcreator/app/vendorprefix");
 
   return {
+    // `host[:port]` of the instance this client talks to (ER-07 baselines).
+    instanceHost: new URL(instanceUrl).host,
     // Records through the Table API.
     tableAPIGet,
     findRecordByName,

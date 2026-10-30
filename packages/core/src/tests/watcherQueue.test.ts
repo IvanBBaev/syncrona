@@ -323,7 +323,7 @@ describe("Watcher queue behavior", () => {
     changeHandler("/tmp/untracked.js");
     await flushDrain();
 
-    expect(mockPushFiles).toHaveBeenCalledWith([]);
+    expect(mockPushFiles).toHaveBeenCalledWith([], undefined, { force: false });
     expect(mockLoggerWarn).toHaveBeenCalledWith(
       expect.stringContaining("/tmp/untracked.js")
     );

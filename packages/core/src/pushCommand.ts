@@ -1241,7 +1241,12 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
           )
         : [];
 
-      const pushResults = await AppUtils.pushFiles(fileList, args.pushConcurrency);
+      // ER-07: read every record back first; one saved on the instance since the
+      // pull, or outside the application's scope, is refused (--force skips the
+      // conflict check only).
+      const pushResults = await AppUtils.pushFiles(fileList, args.pushConcurrency, {
+        force: args.force === true,
+      });
 
       const succeeded = pushResults
         .map((res, index) => ({ res, key: attempted[index] }))

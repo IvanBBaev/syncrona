@@ -40,6 +40,7 @@ import {
 import { isSafePathComponent } from "./genericUtils.js";
 import { JSON_INTERNAL_TYPES, getJsonFileTables } from "./tablePresets.js";
 import { logger } from "./Logger.js";
+import { remoteBaseline, withoutRecordBaselines } from "./recordBaselines.js";
 import {
   assignRecordFolderNames,
   sanitizeRecordFolderName,
@@ -1284,6 +1285,9 @@ function buildRecordName(
 // record; `repair --prune` then deletes the "orphan" file. Both the manifest
 // path (getRecordsForTable) and the download path (buildBulkDownloadFromTableAPI)
 // share this helper so they always request identical columns and stay in parity.
+// ER-07: the columns a manifest record keeps as its conflict baseline.
+const BASELINE_FIELDS = "sys_mod_count,sys_updated_on";
+
 function buildRecordFieldList(
   defaultDisplayField: string,
   fileFieldNames: string[],
@@ -1342,7 +1346,7 @@ async function getRecordsForTable(
       ? [...fileFieldNames, ...metaSecretClassifierFields(tableName)]
       : fileFieldNames,
     tableOptions
-  );
+  ) + `,${BASELINE_FIELDS}`;
   const filesForRow = (row: TableAPIRecord): SN.File[] => {
     const listed = recordFiles.map((f) => ({ name: f.name, type: f.type }));
     if (!governsFileField) {
@@ -1378,6 +1382,7 @@ async function getRecordsForTable(
           sysId,
           name,
           files: filesForRow(row),
+          baseline: remoteBaseline(row),
         };
       })
       .filter((entry) => {
@@ -1402,10 +1407,13 @@ async function getRecordsForTable(
     const folders = assignRecordFolderNames(tableName, entries);
     for (const entry of entries) {
       const name = folders.get(entry.sysId) as string;
+      // ER-07: the save the local copy was pulled at — the conflict baseline
+      // push compares the instance's record against before it writes.
       setRecord(records, name, {
         sys_id: entry.sysId,
         name,
         files: entry.files,
+        ...entry.baseline,
       });
     }
 
@@ -1959,9 +1967,18 @@ async function enumerateTables(
   // previous entries forward instead, and say so.
   if (skippedTables.length > 0) {
     const previous = getPreviousManifest(scopeName);
+    // ER-07: a carried entry keeps its conflict baselines only when they came
+    // from the instance this build reads; another instance's sys_mod_count says
+    // nothing about this one.
+    const keepBaselines =
+      previous !== undefined &&
+      typeof ctx.client.instanceHost === "string" &&
+      previous.baselineInstance === ctx.client.instanceHost;
     const carried: string[] = [];
     for (const tableName of skippedTables.sort()) {
-      const priorTable = previous?.tables?.[tableName];
+      const storedTable = previous?.tables?.[tableName];
+      const priorTable =
+        storedTable && !keepBaselines ? withoutRecordBaselines(storedTable) : storedTable;
       if (!priorTable || Object.keys(priorTable.records || {}).length === 0) {
         continue;
       }
@@ -2111,7 +2128,12 @@ export async function buildManifestFromTableAPI(
     // (e.g. a sys_app_module / menu, or the sys_app row itself being indexed
     // under the scope); when it does, `discovered` is non-empty and the normal
     // enumeration below runs, which is equally correct.
-    return { scope: scopeName, scopeId, tables: Object.create(null) };
+    return {
+      scope: scopeName,
+      scopeId,
+      tables: Object.create(null),
+      ...baselineInstanceOf(client),
+    };
   }
   if (discovered.length === 0) {
     // A populated scope never has zero discoverable tables; an empty result
@@ -2150,9 +2172,18 @@ export async function buildManifestFromTableAPI(
   const manifest: SN.AppManifest = {
     scope: scopeName,
     tables: Object.create(null),
+    ...baselineInstanceOf(client),
   };
   await enumerateTables(ctx, scopeName, tableNames, manifest.tables, config);
   return manifest;
+}
+
+// ER-07: the instance the record baselines were read from. A client without a
+// host (a test double) records none, and push then skips the conflict check.
+function baselineInstanceOf(client: SNClient): Pick<SN.AppManifest, "baselineInstance"> {
+  return typeof client.instanceHost === "string" && client.instanceHost !== ""
+    ? { baselineInstance: client.instanceHost }
+    : {};
 }
 
 // ─── Public: discoverTableMetaFields ─────────────────────────────────────────

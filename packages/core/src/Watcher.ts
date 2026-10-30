@@ -179,7 +179,9 @@ const drainQueue = async (): Promise<void> => {
         }
       }
 
-      const updateResults = await pushFiles(buildables);
+      // ER-07: a record saved on the instance since the pull is refused, not
+      // overwritten; `push --force <file>` overwrites it on purpose.
+      const updateResults = await pushFiles(buildables, undefined, { force: false });
       const failedPaths: string[] = [];
       const finalFailedPaths: string[] = [];
       updateResults.forEach((res, index) => {

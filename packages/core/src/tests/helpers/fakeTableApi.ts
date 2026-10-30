@@ -15,8 +15,11 @@ import path from "path";
 
 export type JournalEntry = { method: string; path: string; query: string };
 
-/** One instance record the fake knows: its table, sys_id and owning scope. */
-export type FakeRecord = { table: string; sysId: string; scopeId: string };
+/**
+ * One instance record the fake knows: its table, sys_id, owning scope and
+ * `sys_mod_count` (1 unless given; every accepted PATCH adds one).
+ */
+export type FakeRecord = { table: string; sysId: string; scopeId: string; modCount?: number };
 
 export type FakeTableApi = {
   /** `127.0.0.1:<port>`, the value for SN_INSTANCE. */
@@ -28,6 +31,10 @@ export type FakeTableApi = {
   remaining: () => string[];
   /** The journal's writes (everything but GET), as `METHOD table/sys_id`. */
   writes: () => string[];
+  /** Someone saves the record on the instance: its `sys_mod_count` goes up by one. */
+  editOnInstance: (table: string, sysId: string) => void;
+  /** The record's current `sys_mod_count`. */
+  modCount: (table: string, sysId: string) => number | undefined;
   close: () => Promise<void>;
 };
 
@@ -46,7 +53,8 @@ const TABLE_PREFIX = "/api/now/table/";
 /**
  * Start the fake. The session user works in `scope` (sys_id `scopeId`), so the
  * CLI's scope check passes; `records` answer the per-record scope GET of
- * `push --prune`, accept a PATCH and disappear when DELETEd. Anything else answers an empty
+ * `push --prune` and the `sys_idIN` read-back of push's conflict and scope check
+ * (ER-07), accept a PATCH and disappear when DELETEd. Anything else answers an empty
  * result, so an unexpected request shows up in the journal, not as a crash.
  */
 export const startFakeTableApi = async (options: {
@@ -67,7 +75,16 @@ export const startFakeTableApi = async (options: {
     { stdio: "ignore" }
   );
 
-  const records = new Map(options.records.map((r) => [`${r.table}/${r.sysId}`, r]));
+  const records = new Map(
+    options.records.map((r) => [`${r.table}/${r.sysId}`, { ...r, modCount: r.modCount ?? 1 }])
+  );
+  const row = (record: FakeRecord) => ({
+    sys_id: record.sysId,
+    sys_scope: record.scopeId,
+    sys_mod_count: String(record.modCount),
+    sys_updated_on: `2026-10-30 10:00:${String(record.modCount).padStart(2, "0")}`,
+    sys_updated_by: "fake.instance.user",
+  });
   const journal: JournalEntry[] = [];
 
   const server = https.createServer(
@@ -93,9 +110,8 @@ export const startFakeTableApi = async (options: {
             records.delete(`${table}/${sysId}`);
             return respond(204);
           }
-          if (req.method === "GET" || req.method === "PATCH") {
-            return respond(200, { result: { sys_id: record.sysId, sys_scope: record.scopeId } });
-          }
+          if (req.method === "PATCH") record.modCount += 1;
+          if (req.method === "GET" || req.method === "PATCH") return respond(200, { result: row(record) });
           return respond(405, { error: { message: "Not allowed" } });
         }
         if (req.method !== "GET") return respond(405, { error: { message: "Not allowed" } });
@@ -103,6 +119,15 @@ export const startFakeTableApi = async (options: {
         if (table === "sys_user_preference") return respond(200, { result: [{ value: options.scopeId }] });
         if (table === "sys_scope") {
           return respond(200, { result: [{ sys_id: options.scopeId, scope: options.scope }] });
+        }
+        const query = url.searchParams.get("sysparm_query") ?? "";
+        if (query.startsWith("sys_idIN")) {
+          const ids = query.slice("sys_idIN".length).split(",");
+          const found = ids.flatMap((id) => {
+            const record = records.get(`${table}/${id}`);
+            return record ? [row(record)] : [];
+          });
+          return respond(200, { result: found });
         }
         return respond(200, { result: [] });
       });
@@ -121,6 +146,11 @@ export const startFakeTableApi = async (options: {
         .filter((entry) => entry.method !== "GET")
         .map((entry) => `${entry.method} ${entry.path.slice(TABLE_PREFIX.length)}`)
         .sort(),
+    editOnInstance: (table, sysId) => {
+      const record = records.get(`${table}/${sysId}`);
+      if (record) record.modCount += 1;
+    },
+    modCount: (table, sysId) => records.get(`${table}/${sysId}`)?.modCount,
     close: async () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       fs.rmSync(certDir, { recursive: true, force: true });

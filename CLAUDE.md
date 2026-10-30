@@ -21,7 +21,7 @@ It complements README and package-level docs with implementation and quality-gat
   application on the instance and binds the directory to it, and `--dry-run` only prints the `sys_app` body).
 - `npx syncrona refresh` refreshes manifest and downloads new files.
 - `npx syncrona dev` starts watch mode.
-- `npx syncrona push` pushes local files to ServiceNow (`--create` creates or adopts records for files not in the manifest yet; `createRecords: true` in `sync.config.js` sets the default, and the flag (or `--no-create`) wins; `--prune` deletes in-scope records whose tracked files git shows deleted, confirming unless `--ci`, with no config switch; `--allow-mass-delete` lifts the 25-record / 20% limit and the `--ci` scope requirement).
+- `npx syncrona push` pushes local files to ServiceNow (`--create` creates or adopts records for files not in the manifest yet; `createRecords: true` in `sync.config.js` sets the default, and the flag (or `--no-create`) wins; `--prune` deletes in-scope records whose tracked files git shows deleted, confirming unless `--ci`, with no config switch; `--allow-mass-delete` lifts the 25-record / 20% limit and the `--ci` scope requirement; every record is read back first and one saved on the instance since the pull, or outside the app scope, is refused; `--force` overwrites the instance's change but never skips the scope check).
 - `npx syncrona download` downloads scoped application files.
 - `npx syncrona build` builds local artifacts.
 - `npx syncrona deploy` deploys built files (`--ci` skips the interactive prompts: it deploys the diff manifest when `build --diff` produced one, and the full build scope otherwise).

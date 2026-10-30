@@ -315,7 +315,7 @@ describe("command flows", () => {
     expect(mockCheckScope).toHaveBeenCalledWith(false);
     expect(mockCheckConnection).toHaveBeenCalledWith(5000);
     expect(mockGetAppFileList).toHaveBeenCalledWith("encoded:/tmp/a.js");
-    expect(mockPushFiles).toHaveBeenCalledWith(appFileList, undefined);
+    expect(mockPushFiles).toHaveBeenCalledWith(appFileList, undefined, { force: false });
     expect(mockLogPushResults).toHaveBeenCalledWith(pushResults);
     // Counting raw writeFile calls would now measure how the lock is published
     // (staging file + link) rather than what the flow did, so assert the logical
@@ -533,7 +533,8 @@ describe("command flows", () => {
 
     expect(mockPushFiles).toHaveBeenCalledWith(
       [{ table: "sys_script", sysId: "2", fields: { script: { filePath: "/tmp/b.js" } } }],
-      undefined
+      undefined,
+      { force: false }
     );
 
     process.env.SN_INSTANCE = oldInstance;
