@@ -52,7 +52,7 @@ jest.unstable_mockModule("../snClient.js", () => ({
   unwrapTableAPIFirstItem: jest.fn(),
   unwrapTableAPIFirstItemOrEmpty: jest.fn(),
   snClient: jest.fn(),
-  preloadStoredCredentials: jest.fn(),
+  preloadProjectCredentials: jest.fn(),
 }));
 
 jest.unstable_mockModule("../updateNotifier.js", () => ({

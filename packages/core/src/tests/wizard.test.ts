@@ -221,14 +221,110 @@ describe("wizard", () => {
       expect.stringContaining("SN_INSTANCE=dev123.service-now.com"),
       expect.anything()
     );
-    expect(mockWriteFile).toHaveBeenCalledWith(
-      "/tmp/project/.env",
-      expect.stringContaining("SN_USER=stored.user"),
-      expect.anything()
-    );
+    // ER-13 (DX-07): the .env binds the instance only; the secret stays in
+    // the encrypted store.
+    const envWrites = mockWriteFile.mock.calls.filter(([p]) => p === "/tmp/project/.env");
+    expect(envWrites.length).toBeGreaterThan(0);
+    for (const [, content] of envWrites) {
+      expect(String(content)).not.toMatch(/SN_USER|SN_PASSWORD|stored\.pass/);
+    }
     expect(mockLoggerSuccess).toHaveBeenCalledWith(
       expect.stringContaining("Wizard doctor: connection OK")
     );
+  });
+
+  // ER-13 (DX-02): an API-key profile has no user or password and used to be
+  // refused with "Run 'syncrona login' first" right after that login.
+  it("sets up the workspace from an API-key profile with no user or password", async () => {
+    const stored = {
+      instance: "dev123.service-now.com",
+      user: "",
+      password: "",
+      authMethod: "api-key",
+      apiKey: "k".repeat(24),
+    };
+    mockResolveCredentialsFromStore.mockResolvedValue(stored);
+    mockPrompt.mockResolvedValueOnce({ sourceDirectory: "src" });
+    mockListAppsFromTableAPI.mockResolvedValueOnce([{ scope: "x_app", displayName: "App" }]);
+
+    const { startWizard } = await import("../wizard.js");
+    await expect(startWizard()).resolves.toBe(true);
+
+    expect(mockSaveCredentials).toHaveBeenCalledWith("dev123.service-now.com", "", "", stored);
+    expect(mockLoggerInfo).toHaveBeenCalledWith(
+      "Using active CredentialStore profile for dev123.service-now.com (api-key)."
+    );
+    expect(mockWriteFile).toHaveBeenCalledWith(
+      "/tmp/project/.env",
+      "SN_INSTANCE=dev123.service-now.com\n",
+      expect.anything()
+    );
+  });
+
+  it("accepts client-credentials and JWT-bearer profiles", async () => {
+    const { startWizard } = await import("../wizard.js");
+    for (const stored of [
+      { instance: "dev123.service-now.com", user: "", password: "", authMethod: "oauth-client-credentials", clientId: "cid", clientSecret: "s" },
+      { instance: "dev123.service-now.com", user: "", password: "", authMethod: "oauth-jwt-bearer", clientId: "cid", clientSecret: "s", jwtKeyPath: "/keys/jwt.pem" },
+    ]) {
+      mockResolveCredentialsFromStore.mockResolvedValueOnce(stored);
+      mockPrompt.mockResolvedValueOnce({ sourceDirectory: "src" });
+      mockListAppsFromTableAPI.mockResolvedValueOnce([{ scope: "x_app", displayName: "App" }]);
+      await expect(startWizard()).resolves.toBe(true);
+      expect(mockLoggerInfo).toHaveBeenCalledWith(
+        `Using active CredentialStore profile for dev123.service-now.com (${stored.authMethod}).`
+      );
+    }
+  });
+
+  it("names the method and the login command when the stored profile is incomplete", async () => {
+    mockResolveCredentialsFromStore.mockResolvedValue({
+      instance: "dev123.service-now.com",
+      user: "",
+      password: "",
+      authMethod: "api-key",
+    });
+
+    const { startWizard } = await import("../wizard.js");
+    await expect(startWizard()).resolves.toBe(false);
+
+    expect(mockSaveCredentials).not.toHaveBeenCalled();
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      "The stored api-key profile for dev123.service-now.com is incomplete. Run 'syncrona login dev123.service-now.com' again."
+    );
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("warns, without deleting them, about credentials an older setup left in .env", async () => {
+    const realFs = jest.requireActual("fs") as typeof import("fs");
+    const os = jest.requireActual("os") as typeof import("os");
+    const dir = realFs.mkdtempSync(`${os.tmpdir()}/wizard-env-`);
+    const envPath = `${dir}/.env`;
+    const legacy = "SN_INSTANCE=dev123.service-now.com\nSN_USER=old.user\nSN_PASSWORD=old-value\nKEEP=1\n";
+    realFs.writeFileSync(envPath, legacy);
+    mockGetEnvPath.mockReturnValue(envPath);
+    mockResolveCredentialsFromStore.mockResolvedValue({
+      instance: "dev123.service-now.com",
+      user: "stored.user",
+      password: "stored.pass",
+    });
+    mockPrompt.mockResolvedValueOnce({ sourceDirectory: "src" });
+    mockListAppsFromTableAPI.mockResolvedValueOnce([{ scope: "x_app", displayName: "App" }]);
+
+    try {
+      const { startWizard } = await import("../wizard.js");
+      await expect(startWizard()).resolves.toBe(true);
+
+      expect(mockLoggerWarn).toHaveBeenCalledWith(
+        `${envPath} still sets SN_USER, SN_PASSWORD. Those values take precedence over the ` +
+          "CredentialStore profile; remove them to use 'syncrona login' credentials " +
+          "and keep secrets out of the project folder."
+      );
+      const envWrite = mockWriteFile.mock.calls.find(([p]) => p === envPath);
+      expect(String(envWrite?.[1])).toBe(legacy);
+    } finally {
+      realFs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("reloads the configs after generating sync.config.js, before downloading into the chosen source directory", async () => {

@@ -310,9 +310,9 @@ SyncroNow AI has a few basic commands to help you get the job done
 
 `init` wizard behavior notes:
 
-1. Prefers credentials from environment when available.
-2. Falls back to the active CredentialStore instance before prompting.
-3. Persists selected credentials to the global CredentialStore and writes `.env`.
+1. Uses the active CredentialStore profile (`syncrona login`), whatever auth method it selects: Basic, OAuth password, client credentials, JWT bearer or an API key. With no active profile, or one missing a field its method needs, it stops and names the `syncrona login` command to run.
+2. Re-saves that profile under the normalized instance name and makes it active.
+3. Writes only `SN_INSTANCE` to the project `.env` (and adds `.env` to `.gitignore`). No secret is copied there: every command resolves the credentials from the store record for the bound `SN_INSTANCE`, falling back to the active instance. If an older setup left credential variables (`SN_USER`, `SN_PASSWORD`, an OAuth client, an API key or bearer token) in `.env`, the wizard warns that they override the store and leaves them for you to remove.
 4. Runs a lightweight initial doctor connection check at the end of setup.
 
 #### Credential storage security

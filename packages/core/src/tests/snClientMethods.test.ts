@@ -794,6 +794,47 @@ describe("snClient credential cache and active profile", () => {
     expect(resolveCredentials().user).toBe("");
   });
 
+  // ER-13: `init` binds the project with SN_INSTANCE alone, so the store record
+  // for that instance is the project's credential, ahead of the active one.
+  it("preloadProjectCredentials loads the record for the bound SN_INSTANCE, else the active one", async () => {
+    for (const k of ENV_KEYS) delete process.env[k];
+    const records: Record<string, { user: string; password: string; instance: string }> = {
+      "bound.service-now.com": { user: "bound.user", password: "p1", instance: "bound.service-now.com" },
+    };
+    const active = { user: "active.user", password: "p2", instance: "active.service-now.com" };
+    mockResolveStore.mockImplementation(async (instance?: unknown) =>
+      instance === undefined ? active : records[String(instance)] ?? null
+    );
+    const { preloadProjectCredentials, clearStoredCredentialsCache, resolveCredentials, setActiveInstanceProfile } =
+      await import("../snClient.js");
+    setActiveInstanceProfile(undefined);
+
+    try {
+      process.env.SN_INSTANCE = "https://bound.service-now.com/";
+      await preloadProjectCredentials();
+      expect(mockResolveStore).toHaveBeenCalledWith("bound.service-now.com");
+      expect(resolveCredentials().user).toBe("bound.user");
+      expect(resolveCredentials().instance).toBe("bound.service-now.com");
+
+      clearStoredCredentialsCache();
+      process.env.SN_INSTANCE = "unknown.service-now.com";
+      await preloadProjectCredentials();
+      expect(resolveCredentials().user).toBe("active.user");
+
+      clearStoredCredentialsCache();
+      delete process.env.SN_INSTANCE;
+      mockResolveStore.mockClear();
+      await preloadProjectCredentials();
+      expect(mockResolveStore).toHaveBeenCalledTimes(1);
+      expect(mockResolveStore).toHaveBeenCalledWith(undefined);
+      expect(resolveCredentials().user).toBe("active.user");
+    } finally {
+      delete process.env.SN_INSTANCE;
+      clearStoredCredentialsCache();
+      mockResolveStore.mockReset();
+    }
+  });
+
   it("setActiveInstanceProfile normalizes and getActiveInstanceProfile reads it back", async () => {
     const { setActiveInstanceProfile, getActiveInstanceProfile } = await import("../snClient.js");
     setActiveInstanceProfile("dev-instance");

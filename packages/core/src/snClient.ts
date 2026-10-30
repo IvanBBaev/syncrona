@@ -774,6 +774,27 @@ export async function preloadStoredCredentials(profile?: string): Promise<void> 
   }
 }
 
+/**
+ * ER-13: load the stored profile for the instance this project is bound to.
+ *
+ * `syncrona init` writes only `SN_INSTANCE` to the project `.env` and leaves the
+ * secret in the CredentialStore, so the store record for that instance is the
+ * project's credential — not whichever instance happens to be active globally.
+ * When the bound instance has no stored record (or no binding exists) the
+ * active instance is used, as before.
+ */
+export async function preloadProjectCredentials(): Promise<void> {
+  const bound = normalizeInstanceHost(String(process.env.SN_INSTANCE || "").trim());
+  if (bound) {
+    const creds = await resolveCredentialsFromStore(bound);
+    if (creds) {
+      storedCredentialsCache = creds;
+      return;
+    }
+  }
+  await preloadStoredCredentials();
+}
+
 export function clearStoredCredentialsCache(): void {
   storedCredentialsCache = null;
 }

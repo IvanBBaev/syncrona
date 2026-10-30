@@ -2,7 +2,7 @@
 import dotenv from "dotenv";
 import * as ConfigManager from "./config.js";
 import { logger } from "./Logger.js";
-import { preloadStoredCredentials } from "./snClient.js";
+import { preloadProjectCredentials } from "./snClient.js";
 import { runUpdateNotifier } from "./updateNotifier.js";
 
 // Commands whose stdout is a machine channel, not human-readable text: `mcp`
@@ -162,10 +162,11 @@ export async function init() {
     quiet: true,
   });
 
-  // Load credentials from global store into memory (no-op if .env already has them)
+  // Load credentials from global store into memory (no-op if .env already has
+  // them): the record for the project's SN_INSTANCE, else the active instance.
   if (!sideEffectFree && !process.env.JEST_WORKER_ID) {
     try {
-      await preloadStoredCredentials();
+      await preloadProjectCredentials();
     } catch (_) {
       // Store not configured yet — first run, continue normally
     }

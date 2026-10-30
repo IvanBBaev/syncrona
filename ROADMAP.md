@@ -13,7 +13,7 @@ the internal tracking docs ([`TODO`](TODO), [`DONE`](DONE),
 human-facing summary of them.
 
 > **Expert review 2026-10-29.** An eight-role senior review of 1.2.0 produced a
-> consolidated, prioritized plan (`ER-01`…`ER-50`, about 425 h). See
+> consolidated, prioritized plan (`ER-01`…`ER-51`, about 428 h). See
 > [Expert review 2026-10-29 — consolidated plan](#expert-review-2026-10-29--consolidated-plan)
 > and the full reports in [`reviews/2026-10-29/`](reviews/2026-10-29/README.md).
 
@@ -613,8 +613,8 @@ decisions are in [`reviews/2026-10-29/README.md`](reviews/2026-10-29/README.md).
 | Developer Experience & Docs | [07](reviews/2026-10-29/07-dx-docs.md) | 5/10 | 58 h |
 | Product & OSS strategy | [08](reviews/2026-10-29/08-product-oss-strategy.md) | 4.5/10 | ~42 h + owner |
 
-The mean score is **6.0/10**. After overlaps are merged the plan totals **about 425 h**:
-227 h is engineering-completable (📋) and 198 h is blocked on an owner decision, an account
+The mean score is **6.0/10**. After overlaps are merged the plan totals **about 428 h**:
+230 h is engineering-completable (📋) and 198 h is blocked on an owner decision, an account
 setting or instance access (🔒). The Sources column cites recommendation IDs inside each role
 report. Role prefixes: ARCH = 01, SNA = 02, SEC = 03, QA = 04, OPS = 05, MCP = 06, DX = 07, PM = 08.
 
@@ -645,7 +645,7 @@ decided (ER-17).
 | ER-10 | Status truth across SECURITY / ROADMAP / PRODUCT_STATE / root `package.json`, plus a drift gate | PM R-04, OPS R-18, QA R15 | ✅ | 5 |
 | ER-11 | IP/provenance dossier, private evidence bundle of pre-squash refs, trademark check | PM R-01…R-03, R-11 | 📋 + owner step | 4 + owner |
 | ER-12 | Side-effect-free `--help` (no credential-store access) | DX R-01 | ✅ | 3 |
-| ER-13 | `init` for every auth method, with no secrets written to `.env` | DX R-03 | 📋 | 4 |
+| ER-13 | `init` for every auth method, with no secrets written to `.env` | DX R-03 | ✅ | 4 |
 | ER-14 | Incremental mutation testing in CI; pin the 20% mass-delete boundary | QA R01, R02 | 📋 | 5 |
 | ER-15 | CLI end-to-end tests for destructive paths (push `--prune`, repair `--apply --prune`, mass-delete limits) | QA R03 | 📋 | 6 |
 | ER-16 | MCP retry honours `Retry-After`; pin the CLI version that the MCP server launches | ARCH REC-01, REC-02; SEC R-11 | ✅ | 6 |
@@ -698,6 +698,7 @@ decided (ER-17).
 | ER-48 | Streamable HTTP transport with MCP OAuth | MCP R-15 | 🔒 demand | 12 |
 | ER-49 | Brownfield demo (existing scoped app into Git) | PM R-18 | 📋 | 3 |
 | ER-50 | Hygiene: behaviour-named tests, Stryker alignment, Windows reserved names in `pathSafety`, portable record file names | QA R16, R17; SEC R-13; SNA R15 | 📋 | 8.5 |
+| ER-51 | `login` keeps secrets out of `.env` too: write only `SN_INSTANCE`, and resolve mTLS cert/key paths from the stored profile (today `resolveTlsMaterial` reads them only from env) | DX R-03 (found in ER-13) | 📋 | 3 |
 
 ### Proposed next release
 

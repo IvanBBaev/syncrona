@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { SN, Sync } from "@syncrona/types";
 import { constants as fsConstants, promises as fsp } from "fs";
+import dotenv from "dotenv";
 import inquirer from "inquirer";
 import path from "path";
 import * as AppUtils from "./appUtils.js";
@@ -23,6 +24,14 @@ import {
   resolveCredentialsFromStore,
   type StoredCredentials,
 } from "./auth.js";
+import {
+  API_KEY_ENV,
+  BEARER_TOKEN_ENV,
+  OAUTH_CLIENT_ID_ENV,
+  OAUTH_CLIENT_SECRET_ENV,
+  JWT_KEY_ENV,
+  resolveAuthMethod,
+} from "@syncrona/sn-transport";
 import { writeDotEnv, ensureGitignored } from "./envFile.js";
 import { isPromptAbort } from "./errorTaxonomy.js";
 import { generateScopeDocs } from "./scopeDocs.js";
@@ -180,19 +189,36 @@ async function getWizardCredentials(): Promise<{
   }
 
   const storedCreds = await resolveCredentialsFromStore(activeInstance);
-  if (
-    !storedCreds ||
-    !storedCreds.instance ||
-    !storedCreds.user ||
-    !storedCreds.password
-  ) {
+  if (!storedCreds || !storedCreds.instance) {
     throw new Error(
       "No active credentials profile found. Run 'syncrona login' first."
     );
   }
 
+  // ER-13 (DX-02): every method `syncrona login` offers is a usable profile, not
+  // only Basic. Requiring a user and password here sent API-key, client-
+  // credentials and JWT-bearer users back to the login they had just finished.
+  // The profile is checked against the method it selects, as every command's
+  // transport does, and an incomplete one names that method.
   const normalizedInstance = normalizeInstance(storedCreds.instance);
-  logger.info(`Using active CredentialStore profile for ${normalizedInstance}.`);
+  const resolved = resolveAuthMethod({
+    explicit: storedCreds.authMethod || "",
+    hasPassword: !!storedCreds.password,
+    hasClientId: !!storedCreds.clientId,
+    hasClientSecret: !!storedCreds.clientSecret,
+    hasApiKey: !!storedCreds.apiKey,
+    hasJwtKey: !!storedCreds.jwtKeyPath,
+  });
+  if (resolved.issues.length > 0) {
+    throw new Error(
+      `The stored ${resolved.method} profile for ${normalizedInstance} is incomplete. ` +
+        `Run 'syncrona login ${normalizedInstance}' again.`
+    );
+  }
+
+  logger.info(
+    `Using active CredentialStore profile for ${normalizedInstance} (${resolved.method}).`
+  );
   return {
     answers: {
       instance: normalizedInstance,
@@ -216,25 +242,60 @@ async function checkConfig(): Promise<boolean> {
   }
 }
 
+// Credential variables that, in a project `.env`, take precedence over the
+// encrypted store (snClient resolves env credentials first whenever one of the
+// user / OAuth client / API key / bearer variables is set).
+const ENV_CREDENTIAL_KEYS = [
+  "SN_USER",
+  "SN_PASSWORD",
+  OAUTH_CLIENT_ID_ENV,
+  OAUTH_CLIENT_SECRET_ENV,
+  API_KEY_ENV,
+  BEARER_TOKEN_ENV,
+  JWT_KEY_ENV,
+];
+
 async function setupDotEnv(answers: Sync.LoginAnswers) {
-  // Persist the instance and credentials to .env for the synced workspace.
-  // The .env is added to .gitignore so plain-text credentials are not committed.
+  // ER-13 (DX-07): the project .env binds the workspace to its instance and
+  // holds nothing secret. The credentials stay in the encrypted CredentialStore,
+  // which every command resolves from for the instance named here; copying the
+  // password into .env put a plaintext duplicate of the stored secret on disk.
   let envPath = path.join(process.cwd(), ".env");
   try {
     envPath = ConfigManager.getEnvPath();
   } catch (_) {
     envPath = path.join(process.cwd(), ".env");
   }
-  await writeDotEnv(envPath, {
-    SN_INSTANCE: answers.instance,
-    SN_USER: answers.username,
-    SN_PASSWORD: answers.password,
-  });
+  await writeDotEnv(envPath, { SN_INSTANCE: answers.instance });
+  await warnAboutEnvCredentials(envPath);
   try {
     await ensureGitignored(path.dirname(envPath), ".env");
   } catch (_) {
     // Updating .gitignore is best-effort and must not fail setup.
   }
+}
+
+/**
+ * Credentials an earlier setup left in `.env` still win over the store, so the
+ * profile just selected would not be the one commands use. They are reported,
+ * not deleted: the file is the user's, and its values may differ from the store.
+ */
+async function warnAboutEnvCredentials(envPath: string): Promise<void> {
+  let parsed: Record<string, string>;
+  try {
+    parsed = dotenv.parse(await fsp.readFile(envPath, "utf8"));
+  } catch (_) {
+    return;
+  }
+  const present = ENV_CREDENTIAL_KEYS.filter((key) => String(parsed[key] || "").length > 0);
+  if (present.length === 0) {
+    return;
+  }
+  logger.warn(
+    `${envPath} still sets ${present.join(", ")}. Those values take precedence over the ` +
+      "CredentialStore profile; remove them to use 'syncrona login' credentials " +
+      "and keep secrets out of the project folder."
+  );
 }
 
 async function writeDefaultConfig(hasConfig: boolean, sourceDirectory = "src") {
