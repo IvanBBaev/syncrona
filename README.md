@@ -7,23 +7,46 @@
 | [![CI](https://img.shields.io/github/actions/workflow/status/IvanBBaev/syncrona/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI)](https://github.com/IvanBBaev/syncrona/actions/workflows/ci.yml) | [![CodeQL](https://img.shields.io/github/actions/workflow/status/IvanBBaev/syncrona/codeql.yml?branch=main&style=flat-square&logo=github&logoColor=white&label=CodeQL)](https://github.com/IvanBBaev/syncrona/actions/workflows/codeql.yml) | [![coverage](https://img.shields.io/codecov/c/github/IvanBBaev/syncrona/main?style=flat-square&logo=codecov&logoColor=white&label=coverage)](https://codecov.io/gh/IvanBBaev/syncrona) | [![Known Vulnerabilities](https://snyk.io/test/github/IvanBBaev/syncrona/badge.svg)](https://snyk.io/test/github/IvanBBaev/syncrona) |
 <!-- badges:end -->
 
-_Built and maintained in my own time. If SyncroNow AI helps you or your team,
-a sponsorship keeps it moving — it directly funds new features, fixes and
-keeping pace with ServiceNow's REST surface._
+**Fluent is for the apps you'll write next. SyncroNow AI is for the ones you
+already have:** existing scoped apps into Git as plain files — no rewrite,
+nothing installed on the instance — and the same CLI drives your now-sdk/Fluent
+projects when you get there.
 
-[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=flat-square&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/IvanBBaev)
-[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/ivanbbaev)
-[![Donate via Donatree](https://img.shields.io/badge/Donate-Donatree-22c55e?style=flat-square&logo=liberapay&logoColor=white)](https://donatr.ee/ivanbbaev/)
+## Quick start — an existing scoped app into Git
+
+```bash
+npm i -g syncrona                  # Node.js 22+; on Windows, run inside WSL2
+syncrona login                     # instance URL + credentials, kept in an encrypted store
+mkdir my-app && cd my-app && git init
+syncrona init                      # pick the scope; its files download as plain files
+git add -A && git commit -m "Import scoped app"
+```
+
+That is the whole import: the scope's code is now plain files you can diff,
+branch and review. From here, `syncrona dev` pushes each saved
+file back to its record, and `syncrona push` sends a batch — refusing records
+changed on the instance since your pull. Prefer no global install?
+`npx syncrona init` works too. Adding it to an existing npm project instead? See
+[Installation](#installation).
 
 ## Overview
 
-SyncroNow AI is a tool for managing ServiceNow code in a more modern way. It allows you to:
+- **Brownfield first.** Point it at a scope that already exists — no rewrite into
+  a new format, nothing installed on the instance; it uses the standard
+  REST/Table APIs.
+- **Git-native.** Code lands as plain, editable files with a manifest, so you get
+  real diffs, history, branches and pull requests over code that would otherwise
+  live only inside the instance.
+- **Safe by default.** A push checks each record against what you pulled, stays
+  in the app scope and refuses the Default update set. The bundled MCP server for
+  AI assistants refuses production and out-of-scope writes, and
+  `SYNCRONA_MCP_TOOLSET=core` narrows it to read and analysis tools.
+- **Modern tooling when you want it.** Optional build plugins run TypeScript,
+  Babel, Webpack, Sass, Prettier and ESLint on the way to the instance.
 
-1. Store scoped app code in GitHub in an editable way.🐙 (Looking at you studio source control👀)
-2. Run your code through build pipelines that enable you to write modern JavaScript and use modern development tools such as [TypeScript](https://www.typescriptlang.org/), [Babel](https://babeljs.io/), and [Webpack](https://webpack.js.org/). 🎉
-3. Take control of your development process in ServiceNow! 💪
-
-Because your scoped-app code is downloaded as plain, editable files in a project folder, SyncroNow AI is well suited for **tracking your ServiceNow source code in Git** — giving you real diffs, history, branches and pull requests over code that would otherwise live only inside the instance.
+Commands come in [scope tiers](docs/VERSIONING.md#scope-tiers): Core and
+Supported commands are covered by the stability promise; Experimental ones
+(`mirror`, the native Fluent engine, native Windows) print a notice when they run.
 
 > **Coming from now-sdk?** The ServiceNow SDK's everyday commands have a
 > `syncrona` counterpart: `query`, `cicd`, `push --create` / `--prune`,
@@ -89,10 +112,11 @@ Because your scoped-app code is downloaded as plain, editable files in a project
 **Table of Contents**
 
 - [SyncroNow AI](#syncronow-ai)
+  - [Quick start — an existing scoped app into Git](#quick-start--an-existing-scoped-app-into-git)
   - [Overview](#overview)
   - [Installation](#installation)
     - [Requirements](#requirements)
-    - [Instructions](#instructions)
+    - [Add it to an npm project](#add-it-to-an-npm-project)
   - [How does it work?](#how-does-it-work)
     - [Commands](#commands)
       - [Using the diff option](#using-the-diff-option)
@@ -117,10 +141,11 @@ Because your scoped-app code is downloaded as plain, editable files in a project
     - [Getting unstuck](#getting-unstuck)
   - [Examples](#examples)
   - [Plugin List](#plugin-list)
+  - [Support](#support)
 
 ## Installation
 
-`syncrona` and all fifteen `@syncrona/*` packages are published on npm with build
+`syncrona` and all its `@syncrona/*` packages are published on npm with build
 provenance, so no build step is needed to use the CLI.
 
 ### Global CLI quick start
@@ -244,31 +269,22 @@ command with an error rather than silently running at full rate. The MCP server
 reads it from its own environment (the `env` block of the MCP client
 configuration), not from the project `.env`.
 
-### Instructions
+### Add it to an npm project
 
-1. Create a folder to store the scoped app code.
-2. In a terminal, run `npm init` inside the newly created folder and follow the instructions to set up your node module.
-3. Install `syncrona` (nothing needs to be installed on the instance — the CLI works against the standard ServiceNow REST/Table APIs)
+To pin the CLI version per repository, install it as a dev dependency instead of
+globally and run it through `npx`:
 
 ```bash
 npm i -D syncrona
-```
-
-4. Initialize your SyncroNow AI project
-
-```bash
 npx syncrona init
-```
-
-If your repository is a monorepo with many scoped apps under `packages/`, run SyncroNow AI from the specific scope directory, for example `packages/cs`. Each scope package should get its own `.env`, `sync.config.js`, and `sync.manifest.json`.
-
-5. [Configure your project!](#configuration)
-6. **OPTIONAL BUT HIGHLY RECOMMENDED** Once your project is configured the way you like, you can commit and push it to a git repository for superior tracking and version control! Make sure to create a `.gitignore` file and ignore `node_modules` and `.env` because you **really** don't want those files in your repository.
-7. Start dev mode and start working! Every time you save a file that is tracked by SyncroNow AI, it will be built with your ruleset and the result will be placed in ServiceNow!
-
-```bash
 npx syncrona dev
 ```
+
+In a monorepo with several scoped apps under `packages/`, run it from each scope
+directory (for example `packages/cs`): every scope keeps its own `.env`,
+`sync.config.js` and `sync.manifest.json` — see
+[docs/MONOREPO_GUIDE.md](docs/MONOREPO_GUIDE.md). Commit the project, but keep
+`node_modules` and `.env` in `.gitignore`. Then [configure it](#configuration).
 
 ## How does it work?
 

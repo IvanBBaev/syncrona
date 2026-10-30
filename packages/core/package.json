@@ -1,7 +1,7 @@
 {
   "name": "syncrona",
   "version": "1.2.0",
-  "description": "SyncroNow AI — next-gen CLI to sync ServiceNow scoped applications to local files.",
+  "description": "SyncroNow AI — bring existing ServiceNow scoped apps into Git as plain files: no rewrite, nothing installed on the instance; also drives now-sdk/Fluent projects.",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "main": "./dist/index.js",

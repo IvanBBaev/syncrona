@@ -1,7 +1,7 @@
 {
   "name": "@syncrona/mcp-server",
   "version": "1.2.0",
-  "description": "MCP server for SyncroNow AI — drives ServiceNow scope automation, record queries, and background script execution from AI chat clients.",
+  "description": "MCP server for SyncroNow AI — lets AI assistants read, analyse and safely change existing ServiceNow scoped apps, with production and out-of-scope writes refused.",
   "main": "./dist/index.js",
   "bin": {
     "syncrona-mcp-server": "dist/index.js"

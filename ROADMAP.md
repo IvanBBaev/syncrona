@@ -27,11 +27,11 @@ human-facing summary of them.
 | | |
 |---|---|
 | Release target | `v1.3.0` — "Brownfield & safe-by-default" (current version `1.2.0`, published 2026-10-20) |
-| Progress | **56.3 %** — 87 h of 154.5 h earned |
-| Remaining | **67.5 h** Opus 5.5 (54.5 h workable now, 13 h blocked) |
+| Progress | **59.5 %** — 92 h of 154.5 h earned |
+| Remaining | **62.5 h** Opus 5.5 (49.5 h workable now, 13 h blocked) |
 | Blocked by | owner: personal PDIs on two release families (ER-28), 5 interviews and 1 pilot (ER-35), the go to tag and publish (REL) |
 | Calibration | ER estimates from the 2026-10-29 expert review; ER-01…ER-08 and ER-12…ER-16 landed 2026-10-29…10-30 roughly on estimate (one item per session, 1–10 h each) |
-| Updated | 2026-10-30 at `5b9a8b1` |
+| Updated | 2026-10-30 at `6ee45d7` |
 
 | ID | Item | Source | Status | Est h |
 |---|---|---|---|---|
@@ -52,7 +52,7 @@ human-facing summary of them.
 | ER-15 | CLI end-to-end tests for destructive paths | ROADMAP ER table, P0 | `done` | 6 |
 | ER-16 | MCP retry honours `Retry-After`; pinned CLI version for the MCP server | ROADMAP ER table, P0 | `done` | 6 |
 | ER-17 | Define v1.3.0 and the scope tiers (Core / Supported / Experimental) | ROADMAP ER table, P1 | `done` | 4 |
-| ER-18 | One positioning message; README first screen | ROADMAP ER table, P1 | `open` | 5 |
+| ER-18 | One positioning message; README first screen | ROADMAP ER table, P1 | `done` | 5 |
 | ER-19 | Split release jobs, npm OIDC trusted publishing, runbook, rulesets (owner applies the npm/GitHub settings) | ROADMAP ER table, P1 | `open` | 7.5 |
 | ER-20 | Node 24 support and CI legs | ROADMAP ER table, P1 | `open` | 4 |
 | ER-21 | Dependabot groups, cooldown, auto-merge | ROADMAP ER table, P1 | `open` | 2 |
@@ -72,6 +72,7 @@ human-facing summary of them.
 - 2026-10-14 `58e3438` — 98.3 %, 2 h left (±0 pp; `484f74f` no longer on main after a peer history rewrite. Work since then is post-release and outside the `v1.1.0` target: MCP/core review rounds 17–23, the Fluent build diagnostics fix, the non-required Windows CI job and coverage-annotation re-recordings, now nine pending changesets. The roadmap names no next release yet, so the target stays `v1.1.0`. CLEAN is still owner-blocked)
 - 2026-10-16 `8e460d2` — 98.3 %, 2 h left (±0 pp; 51 commits since `58e3438`, all post-release and outside the `v1.1.0` target: the SDK-native parity plan (flow/action/playbook/legacy-workflow documents WP2, native Fluent compiler key conflicts WP4, native `fluent build`) and core review round 27, now 34 pending changesets (18 minor). That plan lives in local-only `docs/ai/` and the roadmap names no next release yet, so the target stays `v1.1.0`. CLEAN is still owner-blocked)
 - 2026-10-30 `5b9a8b1` — 56.3 %, 67.5 h left (target re-set by owner decision D4 and ER-17: `v1.1.0` → `v1.3.0` "Brownfield & safe-by-default", so the percentage restarts on the new scope. `v1.1.0` shipped and `v1.2.0` followed on 2026-10-20; the `v1.1.0` rows are dropped with the old target, CLEAN among them, because D6 moves live evidence to a personal PDI and leaves the shared vendor instance. New rows: the 29 ER items of the synthesis scope with their review estimates (153.5 h) plus REL (1 h). ER-01…ER-08, ER-10, ER-12…ER-17 done)
+- 2026-10-30 `6ee45d7` — 59.5 %, 62.5 h left (+3.2 pp since last; ER-18 done: one positioning message in the README first screen, site hero and npm descriptions, plus a five-command quick start)
 <!-- release-progress:end -->
 
 - **Current version:** `1.2.0` — tagged `v1.2.0` on 2026-10-20 and published on npm
@@ -667,7 +668,7 @@ ER-10 brought the status prose of this document up to 1.2.0. ER-17 defined the n
 | ID | Item | Sources | Status | Est h |
 |---|---|---|---|---|
 | ER-17 | Define v1.3.0 "Brownfield & safe-by-default" and the scope tiers | PM R-06, R-07 | ✅ | 4 |
-| ER-18 | One positioning message; README first screen | PM R-05, DX R-02 | 📋 | 5 |
+| ER-18 | One positioning message; README first screen | PM R-05, DX R-02 | ✅ | 5 |
 | ER-19 | Split release jobs, npm OIDC trusted publishing, release runbook, rulesets | OPS R-02…R-04, R-14; SEC R-05 | 📋 + owner step | 7.5 |
 | ER-20 | Node 24 support (undici-based fetch for mTLS/proxy) and matching CI legs | OPS R-05 | 📋 | 4 |
 | ER-21 | Dependabot: land the group PRs, add a cooldown and auto-merge for minor/patch | OPS R-06 | 📋 | 2 |
