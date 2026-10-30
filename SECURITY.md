@@ -159,6 +159,27 @@ analysed*, never a command to obey.
   issues. Structural metadata (key, status, labels, link types) is not fenced —
   and neither are the issue-level `assignee` / `reporter` display names, which are
   returned verbatim.
+- **Every tool result is fenced by default.** On top of the field-level fences
+  above, the MCP server wraps the whole successful result of every tool in the
+  same envelope at one choke point, so a new tool cannot return raw third-party
+  text by omission. The exceptions are a short, named list of tools whose output
+  the server composes itself (session state, health, metrics, the tool contract);
+  their results stay plain JSON, as MCP requires for tools that declare an
+  output schema.
+- **Secrets in results are redacted.** Before any result reaches the model, every
+  string in it is scanned for credential shapes (JWTs, private keys, URL
+  userinfo, `Authorization` headers, `password=` pairs, vendor tokens, raw key
+  hex), and every value under a credential-named column (`password`,
+  `client_secret`, `private_key`, `api_key`, including dot-walked ones such as
+  `basic_auth_profile.password`) or in the `value` of a password-typed record is
+  replaced by a `__SYNCRONA_REDACTED__<hash>` marker. A script loses only the
+  matching line, not its body. Error results are redacted too.
+- **Credential tables are not readable.** `sn_query_records` and
+  `sn_get_record_history` refuse `oauth_entity`, `sys_auth_profile_basic`,
+  `oauth_credential` and every `*_credentials` table (the
+  `discovery_credentials` hierarchy) before sending a request. An operator who
+  needs those reads starts the MCP server with
+  `SYNCRONA_MCP_ALLOW_CREDENTIAL_READS=1`; the agent cannot set it.
 - **How to limit exposure.** Prefer least-privilege integration credentials so a
   successful injection cannot exceed the role's grants; keep mutating tools
   behind `confirmDestructive` (they already require it and are audited); and

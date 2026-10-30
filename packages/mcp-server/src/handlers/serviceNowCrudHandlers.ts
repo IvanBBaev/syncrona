@@ -11,6 +11,7 @@ import {
   toTableResultRows,
 } from "../servicenowCore";
 
+import { assertTableReadable } from "../toolOutputProtection";
 import type { ToolResponse } from "../toolResponse";
 import { describeNonTablePayload } from "./insightShared";
 
@@ -77,6 +78,10 @@ export async function handleServiceNowCrudTool(
           isError: true,
           content: [{ type: "text", text: "Missing required field: table" }],
         };
+      }
+      const refused = assertTableReadable(table);
+      if (refused) {
+        return refused;
       }
 
       const query = typeof args.query === "string" ? args.query : "";

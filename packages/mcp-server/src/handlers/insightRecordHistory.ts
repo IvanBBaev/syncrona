@@ -2,6 +2,7 @@
 import { escapeQueryValue, wrapUntrustedData } from "../runtimeUtils";
 import { snRequest, toTableResultRows } from "../servicenowCore";
 
+import { assertTableReadable } from "../toolOutputProtection";
 import type { ToolResponse } from "../toolResponse";
 import { clampLimit, describeNonTablePayload, errorResponse, textResponse } from "./insightShared";
 
@@ -31,6 +32,11 @@ export async function handleRecordHistory(
   }
   if (!sysId) {
     return errorResponse("Missing required field: sysId");
+  }
+  // The audit trail of a credential record carries its old and new values.
+  const refused = assertTableReadable(table);
+  if (refused) {
+    return refused;
   }
 
   const limit = clampLimit(args.limit, 20, 200);

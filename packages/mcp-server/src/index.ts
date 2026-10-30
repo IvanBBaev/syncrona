@@ -20,6 +20,7 @@ import { McpError, normalizeMcpError } from "./errors";
 import { MCP_TOOLS, getToolLifecycleMetadata } from "./toolSchemas";
 import { dispatchToolPipeline } from "./toolDispatch";
 import { buildToolHandlerPipeline } from "./toolModules";
+import { protectToolResponse } from "./toolOutputProtection";
 import { evaluateToolPolicy } from "./policyConfig";
 import {
   AUDIT_DIR,
@@ -197,7 +198,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       content: [{ type: "text", text: `Unknown tool: ${request.params.name}` }],
     }));
 
-    const responseWithCorrelation = withCorrelationIdInResponse(response, correlationId);
+    // ER-05: redaction and untrusted-content fencing happen here, once, for
+    // every tool, so no handler can return raw instance text to the model.
+    const responseWithCorrelation = protectToolResponse(
+      toolName,
+      withCorrelationIdInResponse(response, correlationId)
+    );
     const responseError =
       responseWithCorrelation.isError === true &&
       Array.isArray(responseWithCorrelation.content) &&
@@ -243,14 +249,18 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       correlationId
     );
     recordToolMetric(toolName, true, startedAt, correlationId);
-    return formatStructuredToolError(normalized.message, {
-      code: normalized.code,
-      details: {
-        ...normalized.details,
-        toolName,
-        correlationId,
-      },
-    });
+    // A thrown error can carry an instance error body; redact it like a result.
+    return protectToolResponse(
+      toolName,
+      formatStructuredToolError(normalized.message, {
+        code: normalized.code,
+        details: {
+          ...normalized.details,
+          toolName,
+          correlationId,
+        },
+      })
+    );
   } finally {
     shutdownController.endRequest();
   }
