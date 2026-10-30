@@ -36,6 +36,8 @@ const servicenowCore = require('../dist/servicenowCore.js');
 const { autoPullAllScopesAndData } = require('../dist/scopeBootstrap.js');
 
 const AUTO_PULL_ENV = 'SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES';
+const SCOPE_LIST_ENV = 'SYNCRONA_MCP_AUTO_PULL_SCOPES';
+const { parseGuardrailConfig } = require('../dist/policyConfig.js');
 
 function okResult(overrides = {}) {
   return { stdout: '', stderr: '', exitCode: 0, timedOut: false, ...overrides };
@@ -49,6 +51,8 @@ function okResult(overrides = {}) {
  *   with, or an Error it should reject with.
  * @param {(sub: string, args: string[], timeoutMs: number, cwd: string, env: object) => object} [opts.download]
  * @param {object|Error} [opts.credentials] what getServiceNowConfig returns/throws.
+ * @param {string} [opts.scopeList] SYNCRONA_MCP_AUTO_PULL_SCOPES for the run.
+ * @param {object} [opts.guardrail] guardrail config handed to the pull.
  * @returns {Promise<{ logs: string[], projectDir: string, downloads: object[] }>}
  */
 async function runAutoPull(opts) {
@@ -59,6 +63,7 @@ async function runAutoPull(opts) {
   const prevEnv = Object.prototype.hasOwnProperty.call(process.env, AUTO_PULL_ENV)
     ? process.env[AUTO_PULL_ENV]
     : undefined;
+  const prevScopeList = process.env[SCOPE_LIST_ENV];
   const prevProjectDir = runtimeConfig.PROJECT_DIR;
   const prevListScopes = sessionContext.listScopes;
   const prevRun = processRunner.runSyncroCliCommand;
@@ -66,7 +71,13 @@ async function runAutoPull(opts) {
   const prevConsoleError = console.error;
 
   try {
-    delete process.env[AUTO_PULL_ENV];
+    // ER-06: auto-pull is opt-in; every run here enables it explicitly.
+    process.env[AUTO_PULL_ENV] = '1';
+    if (opts.scopeList === undefined) {
+      delete process.env[SCOPE_LIST_ENV];
+    } else {
+      process.env[SCOPE_LIST_ENV] = opts.scopeList;
+    }
     runtimeConfig.PROJECT_DIR = projectDir;
     console.error = (msg) => logs.push(String(msg));
 
@@ -91,13 +102,18 @@ async function runAutoPull(opts) {
       );
     };
 
-    await autoPullAllScopesAndData(1234);
+    await autoPullAllScopesAndData(1234, opts.guardrail);
   } finally {
     console.error = prevConsoleError;
     runtimeConfig.PROJECT_DIR = prevProjectDir;
     sessionContext.listScopes = prevListScopes;
     processRunner.runSyncroCliCommand = prevRun;
     servicenowCore.getServiceNowConfig = prevConfig;
+    if (prevScopeList === undefined) {
+      delete process.env[SCOPE_LIST_ENV];
+    } else {
+      process.env[SCOPE_LIST_ENV] = prevScopeList;
+    }
     if (prevEnv === undefined) {
       delete process.env[AUTO_PULL_ENV];
     } else {
@@ -402,7 +418,9 @@ test('autoPullAllScopesAndData: a non-Error listing rejection is stringified', a
   const prevProjectDir = runtimeConfig.PROJECT_DIR;
   const prevListScopes = sessionContext.listScopes;
   const prevConsoleError = console.error;
+  const prevEnv = process.env[AUTO_PULL_ENV];
   try {
+    process.env[AUTO_PULL_ENV] = '1';
     runtimeConfig.PROJECT_DIR = projectDir;
     console.error = (msg) => logs.push(String(msg));
     sessionContext.listScopes = async () => {
@@ -410,6 +428,11 @@ test('autoPullAllScopesAndData: a non-Error listing rejection is stringified', a
     };
     await autoPullAllScopesAndData(1234);
   } finally {
+    if (prevEnv === undefined) {
+      delete process.env[AUTO_PULL_ENV];
+    } else {
+      process.env[AUTO_PULL_ENV] = prevEnv;
+    }
     console.error = prevConsoleError;
     runtimeConfig.PROJECT_DIR = prevProjectDir;
     sessionContext.listScopes = prevListScopes;
@@ -477,13 +500,81 @@ test('autoPullAllScopesAndData: a non-string scope value is dropped at normalisa
 // The enable toggle: unset and explicitly-on both mean "run".
 // ---------------------------------------------------------------------------
 
-test('autoPullAllScopesAndData: runs when the toggle is unset (auto-pull defaults ON)', async () => {
-  const { downloads } = await runAutoPull({ scopes: [{ scope: 'x_acme_app', name: 'A' }] });
-  assert.equal(downloads.length, 1, 'an unset toggle must not disable auto-pull');
+// ER-06: the pull is narrowed by SYNCRONA_MCP_AUTO_PULL_SCOPES and the guardrail
+// allowedScopes, and never runs against an instance whose role is production.
+const THREE_SCOPES = [
+  { scope: 'x_acme_a', name: 'A' },
+  { scope: 'x_acme_b', name: 'B' },
+  { scope: 'x_acme_c', name: 'C' },
+];
+
+test('autoPullAllScopesAndData: SYNCRONA_MCP_AUTO_PULL_SCOPES limits the pull to the listed scopes', async () => {
+  const { downloads, logs } = await runAutoPull({ scopes: THREE_SCOPES, scopeList: ' x_acme_c , x_acme_a ,' });
+  assert.deepEqual(downloads.map((d) => d.args[0]), ['x_acme_a', 'x_acme_c']);
+  assert.ok(logs.some((l) => l.includes('2 of 3 x_* scopes pass')));
 });
 
-for (const onValue of ['1', 'true', 'yes', 'on', 'anything-else']) {
-  test(`autoPullAllScopesAndData: runs when the toggle is "${onValue}" (only the four off-words disable it)`, async () => {
+test('autoPullAllScopesAndData: the guardrail allowedScopes limits the pull too', async () => {
+  const guardrail = parseGuardrailConfig({ allowedScopes: ['x_acme_b', 'x_acme_c'] });
+  const { downloads } = await runAutoPull({ scopes: THREE_SCOPES, scopeList: 'x_acme_a,x_acme_b', guardrail });
+  assert.deepEqual(downloads.map((d) => d.args[0]), ['x_acme_b']);
+});
+
+test('autoPullAllScopesAndData: nothing passes the filters — no download and no workspace write', async () => {
+  const { downloads, projectDir } = await runAutoPull({ scopes: THREE_SCOPES, scopeList: 'x_other' });
+  assert.equal(downloads.length, 0);
+  assert.equal(fs.existsSync(path.join(projectDir, 'packages', 'x_acme_a')), false);
+});
+
+for (const role of ['production', 'Prod']) {
+  test(`autoPullAllScopesAndData: skips without listing scopes when instanceRole is "${role}"`, async () => {
+    const guardrail = parseGuardrailConfig({ instanceRole: role });
+    const { downloads, logs } = await runAutoPull({
+      scopes: new Error('listScopes must not run against production'),
+      guardrail,
+    });
+    assert.equal(downloads.length, 0);
+    assert.ok(logs.some((l) => l.includes('instanceRole is "production"')));
+    assert.ok(!logs.some((l) => l.includes('must not run against production')));
+  });
+}
+
+test('autoPullAllScopesAndData: skips when the guardrail config is unreadable', async () => {
+  const guardrail = parseGuardrailConfig({ allowedScopes: 'x_acme_a' });
+  const { downloads, logs } = await runAutoPull({ scopes: THREE_SCOPES, guardrail });
+  assert.equal(downloads.length, 0);
+  assert.ok(logs.some((l) => l.includes('guardrail config is unreadable')));
+});
+
+test('autoPullAllScopesAndData: stays off when the toggle is unset (ER-06: opt-in)', async () => {
+  const prevEnv = process.env[AUTO_PULL_ENV];
+  const prevListScopes = sessionContext.listScopes;
+  const prevConsoleError = console.error;
+  let listed = false;
+  const logs = [];
+  try {
+    delete process.env[AUTO_PULL_ENV];
+    console.error = (msg) => logs.push(String(msg));
+    sessionContext.listScopes = async () => {
+      listed = true;
+      return [];
+    };
+    await autoPullAllScopesAndData(1234);
+  } finally {
+    console.error = prevConsoleError;
+    sessionContext.listScopes = prevListScopes;
+    if (prevEnv === undefined) {
+      delete process.env[AUTO_PULL_ENV];
+    } else {
+      process.env[AUTO_PULL_ENV] = prevEnv;
+    }
+  }
+  assert.equal(listed, false, 'an unset toggle must not reach the instance');
+  assert.ok(logs.some((l) => l.includes(`Set ${AUTO_PULL_ENV}=1`)));
+});
+
+for (const onValue of ['1', 'true', 'yes', 'on', ' ON ']) {
+  test(`autoPullAllScopesAndData: runs when the toggle is "${onValue}"`, async () => {
     const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'syncrona-autopull-'));
     const prevEnv = Object.prototype.hasOwnProperty.call(process.env, AUTO_PULL_ENV)
       ? process.env[AUTO_PULL_ENV]

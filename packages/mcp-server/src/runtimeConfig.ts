@@ -47,4 +47,5 @@ export const AUDIT_FILE = path.join(AUDIT_DIR, "audit.log");
 export const METRICS_FILE = path.join(AUDIT_DIR, "metrics.jsonl");
 export const GUARDRAIL_CONFIG_FILE = path.join(PROJECT_DIR, "sync.mcp.guardrails.json");
 export const AUTO_PULL_ALL_SCOPES_ENV = "SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES";
+export const AUTO_PULL_SCOPES_ENV = "SYNCRONA_MCP_AUTO_PULL_SCOPES";
 export const SCOPE_BOOTSTRAP_TIMEOUT_MS = 120000;

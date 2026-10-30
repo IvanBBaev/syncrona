@@ -638,7 +638,7 @@ decided (ER-17).
 | ER-03 | Close the `sync_refresh` gate bypass | MCP R-04 | ✅ | 1 |
 | ER-04 | MCP tool annotations (read-only / destructive / idempotent / open-world) for all tools | MCP R-01 | ✅ | 2 |
 | ER-05 | Tool-output protection: field denylist, secret redaction, central untrusted-content fencing | MCP R-02, SEC R-04 | ✅ | 7 |
-| ER-06 | Safe-by-default MCP surface: auto-pull off, scope allowlist, production refusal, background-script tools opt-in, a safe `core` toolset | SNA R06, R05, R07; MCP R-12; PM R-08 | 📋 | 10 |
+| ER-06 | Safe-by-default MCP surface: auto-pull off, scope allowlist, production refusal, background-script tools opt-in, a safe `core` toolset (follow-ups: credential-profile forwarding to the startup pull, ATF through `sn_cicd`) | SNA R06, R05, R07; MCP R-12; PM R-08 | ✅ | 10 |
 | ER-07 | Optimistic concurrency on push (detect edits made on the instance after the pull) and re-verify scope before write | SNA R01, R04 | ✅ | 10 |
 | ER-08 | Update-set guard (refuse Default and foreign-app sets) and fix the update-set preference race | SNA R03, R02 | ✅ | 9 |
 | ER-09 | Release guards: tag/version/branch checks before publish | OPS R-01 | 📋 + owner step | 2 |

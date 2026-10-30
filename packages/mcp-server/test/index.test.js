@@ -1718,6 +1718,13 @@ test('buildPreflightReport evaluates scope and update set checks', async () => {
       });
       assert.equal(fail.checks.scopeOk, false);
       assert.equal(fail.checks.allOk, false);
+
+      // ER-06: the session scope must also be on the guardrail allowedScopes.
+      const outside = await buildPreflightReport(5000, { allowedScopes: ['x_other_scope'] });
+      assert.equal(outside.checks.scopeOk, false);
+      assert.deepEqual(outside.expected.allowedScopes, ['x_other_scope']);
+      const inside = await buildPreflightReport(5000, { allowedScopes: ['x_other_scope', 'x_acme_app'] });
+      assert.equal(inside.checks.scopeOk, true);
     }
   );
 

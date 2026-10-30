@@ -24,6 +24,12 @@ import { protectToolResponse } from "./toolOutputProtection";
 import { evaluateToolPolicy } from "./policyConfig";
 import { APPROVAL_REQUEST_SCHEMA, evaluateHumanApproval, type ApprovalPort } from "./humanApproval";
 import {
+  describeToolExposure,
+  filterExposedTools,
+  hiddenToolReason,
+  resolveToolExposure,
+} from "./toolsetPolicy";
+import {
   AUDIT_DIR,
   AUDIT_FILE,
   METRICS_FILE,
@@ -96,8 +102,10 @@ const approvalPort: ApprovalPort = {
   },
 };
 
+// ER-06: the exposure switches (toolset, read-only mode, allowlist) are read per
+// request, so the listed surface and the call-time refusal can never disagree.
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
-  tools: MCP_TOOLS,
+  tools: filterExposedTools(MCP_TOOLS, resolveToolExposure()),
 }));
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
@@ -116,6 +124,23 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       replacedBy: toolLifecycle.replacedBy,
       sunsetDate: toolLifecycle.sunsetDate,
       reason: toolLifecycle.deprecationReason,
+    });
+  }
+  // ER-06: a tool the active toolset hides is refused even when called by name,
+  // before argument validation so its schema is not described to the caller.
+  const hiddenReason = hiddenToolReason(toolName, resolveToolExposure());
+  if (hiddenReason) {
+    const err = new McpError(hiddenReason, {
+      code: "POLICY_VIOLATION",
+      details: {
+        toolName,
+        correlationId,
+      },
+    });
+    recordToolMetric(toolName, true, requestStartedAt, correlationId);
+    return formatStructuredToolError(err.message, {
+      code: err.code,
+      details: err.details,
     });
   }
   const validation = validateToolArguments(toolName, rawArgs);
@@ -344,7 +369,7 @@ async function runScopeBootstrap(): Promise<void> {
   }
   bootstrapInFlight = true;
   try {
-    await autoPullAllScopesAndData();
+    await autoPullAllScopesAndData(undefined, loadGuardrailConfig());
     // CONC-2 (REV-93): the bootstrap may have downloaded new scope files that the
     // tool-triggered invalidation allowlist never sees. Invalidate so the next
     // semantic-index read rebuilds instead of serving a stale pre-bootstrap cache.
@@ -386,6 +411,16 @@ async function main() {
   registerGracefulShutdownSignals(shutdownController);
   await server.connect(transport);
   console.error("SyncroNow AI MCP server connected over stdio");
+  const exposure = resolveToolExposure(
+    process.env,
+    MCP_TOOLS.map((tool) => String(tool.name))
+  );
+  for (const warning of exposure.warnings) {
+    console.error(warning);
+  }
+  console.error(
+    describeToolExposure(exposure, filterExposedTools(MCP_TOOLS, exposure).length, MCP_TOOLS.length)
+  );
 
   // The network-heavy scope bootstrap runs after the stdio handshake so a
   // slow instance cannot time out the MCP client connection. It logs to

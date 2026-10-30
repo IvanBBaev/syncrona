@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { logger } from "./logger";
-import { isLocalMutatingTool, toolImplementsDryRun } from "./safetyPolicy";
+import {
+  isEffectiveDryRun,
+  isLocalMutatingTool,
+  isMutatingTool,
+  isReadOnlyMutatingCall,
+  requiresExecOptIn,
+  toolImplementsDryRun,
+} from "./safetyPolicy";
 
 type ToolPolicy = {
   deny?: boolean;
@@ -17,6 +24,10 @@ type EnvironmentPolicy = {
   // ER-01: set only when the environment states it, so an environment that is
   // silent inherits the top-level allowExecTools.
   allowExecTools?: boolean;
+  // ER-06: an environment can name its own instance role and production-write
+  // switch; when silent it inherits the top-level values.
+  instanceRole?: string;
+  allowProductionWrites?: boolean;
 };
 
 type GuardrailPolicy = {
@@ -34,6 +45,15 @@ export type GuardrailConfig = {
   // ER-01: operator opt-in for instance-exec tools (background scripts, the
   // remediation and unified workflows in apply mode). See humanApproval.ts.
   allowExecTools: boolean;
+  // ER-06 (SNA R06, MCP R-12): "production" makes every instance-mutating call
+  // refuse unless allowProductionWrites is true. Normalized to lower case; "prod"
+  // reads as "production".
+  instanceRole: string;
+  allowProductionWrites: boolean;
+  // ER-06: when non-empty, instance-mutating calls that name a scope outside the
+  // list are refused, the preflight requires the session scope to be listed, and
+  // the startup auto-pull downloads only these scopes.
+  allowedScopes: string[];
   policy: GuardrailPolicy;
   // SEC-3 (REV-84) fail-closed marker. Set to `true` ONLY when the guardrail
   // config could not be trusted (unreadable file, or a malformed field such as a
@@ -51,6 +71,9 @@ export const DEFAULT_GUARDRAIL_CONFIG: GuardrailConfig = {
   expectedUpdateSetSysId: "",
   allowFullNodeAccess: false,
   allowExecTools: false,
+  instanceRole: "",
+  allowProductionWrites: false,
+  allowedScopes: [],
   policy: {
     activeEnvironment: "default",
     environments: {},
@@ -104,6 +127,11 @@ function asRecord(value: unknown): Record<string, unknown> {
     return {};
   }
   return value as Record<string, unknown>;
+}
+
+function normalizeInstanceRole(value: unknown): string {
+  const role = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return role === "prod" ? "production" : role;
 }
 
 function normalizeStringArray(value: unknown): string[] {
@@ -236,7 +264,36 @@ export function parseGuardrailConfig(value: unknown): GuardrailConfig {
       ...(typeof envRule.allowExecTools === "boolean"
         ? { allowExecTools: envRule.allowExecTools }
         : {}),
+      ...(typeof envRule.instanceRole === "string"
+        ? { instanceRole: normalizeInstanceRole(envRule.instanceRole) }
+        : {}),
+      ...(typeof envRule.allowProductionWrites === "boolean"
+        ? { allowProductionWrites: envRule.allowProductionWrites }
+        : {}),
     };
+    // ER-06: a non-string role would silently drop the production refusal.
+    if (
+      Object.prototype.hasOwnProperty.call(envRule, "instanceRole") &&
+      typeof envRule.instanceRole !== "string"
+    ) {
+      malformedReason =
+        malformedReason ?? `environment "${envName}" has a non-string instanceRole`;
+    }
+  }
+
+  // ER-06: the same fail-closed rule as allowTools — a present-but-malformed field
+  // must not quietly widen what the server may do.
+  if (
+    Object.prototype.hasOwnProperty.call(parsed, "allowedScopes") &&
+    !Array.isArray(parsed.allowedScopes)
+  ) {
+    malformedReason = malformedReason ?? "guardrail config has a non-array allowedScopes";
+  }
+  if (
+    Object.prototype.hasOwnProperty.call(parsed, "instanceRole") &&
+    typeof parsed.instanceRole !== "string"
+  ) {
+    malformedReason = malformedReason ?? "guardrail config has a non-string instanceRole";
   }
 
   const config: GuardrailConfig = {
@@ -248,6 +305,9 @@ export function parseGuardrailConfig(value: unknown): GuardrailConfig {
       typeof parsed.expectedUpdateSetSysId === "string" ? parsed.expectedUpdateSetSysId.trim() : "",
     allowFullNodeAccess: parsed.allowFullNodeAccess === true,
     allowExecTools: parsed.allowExecTools === true,
+    instanceRole: normalizeInstanceRole(parsed.instanceRole),
+    allowProductionWrites: parsed.allowProductionWrites === true,
+    allowedScopes: normalizeStringArray(parsed.allowedScopes),
     policy: {
       activeEnvironment:
         typeof policyRaw.activeEnvironment === "string" && policyRaw.activeEnvironment.trim().length > 0
@@ -327,6 +387,98 @@ export function getEffectiveAllowExecTools(config: GuardrailConfig): boolean {
   return config.allowExecTools === true;
 }
 
+/** ER-06: the instance role, an environment's own role winning over the top-level one. */
+export function getEffectiveInstanceRole(config: GuardrailConfig): string {
+  const envPolicy = getEnvironmentPolicy(config);
+  if (typeof envPolicy.instanceRole === "string" && envPolicy.instanceRole !== "") {
+    return envPolicy.instanceRole;
+  }
+  return config.instanceRole;
+}
+
+export function isProductionInstance(config: GuardrailConfig): boolean {
+  return getEffectiveInstanceRole(config) === "production";
+}
+
+/** ER-06: whether writes to a production instance are explicitly allowed. */
+export function getEffectiveAllowProductionWrites(config: GuardrailConfig): boolean {
+  if (config.invalid === true || isUnknownActiveEnvironment(config)) {
+    return false;
+  }
+  const envPolicy = getEnvironmentPolicy(config);
+  if (typeof envPolicy.allowProductionWrites === "boolean") {
+    return envPolicy.allowProductionWrites;
+  }
+  return config.allowProductionWrites === true;
+}
+
+/** ER-06: whether `scope` passes the allowedScopes list (an empty list allows every scope). */
+export function isScopeAllowed(config: GuardrailConfig, scope: string): boolean {
+  return config.allowedScopes.length === 0 || config.allowedScopes.includes(scope.trim());
+}
+
+/**
+ * ER-06: true when this call can change the instance for real — a mutating tool
+ * that is not local-only, not a read-only call and not an honoured dry run — or
+ * runs caller-supplied code on the host, which holds the instance credentials.
+ */
+export function isInstanceMutatingCall(toolName: string, args: Record<string, unknown>): boolean {
+  if (isEffectiveDryRun(toolName, args)) {
+    return false;
+  }
+  if (toolName === "run_node_code") {
+    return true;
+  }
+  if (toolName === "run_workspace_command") {
+    const command = typeof args.command === "string" ? args.command.trim() : "";
+    const commandArgs = Array.isArray(args.args)
+      ? args.args.filter((item): item is string => typeof item === "string")
+      : [];
+    if (command && requiresExecOptIn(command, commandArgs)) {
+      return true;
+    }
+  }
+  if (!isMutatingTool(toolName, args) || isLocalMutatingTool(toolName)) {
+    return false;
+  }
+  return !isReadOnlyMutatingCall(toolName, args);
+}
+
+function evaluateInstanceTargetPolicy(
+  config: GuardrailConfig,
+  toolName: string,
+  args: Record<string, unknown>
+): { allowed: true } | { allowed: false; reason: string } {
+  if (!isInstanceMutatingCall(toolName, args)) {
+    return { allowed: true };
+  }
+  if (isProductionInstance(config) && !getEffectiveAllowProductionWrites(config)) {
+    return {
+      allowed: false,
+      reason: `Tool ${toolName} would change a production instance (guardrail instanceRole "production") and allowProductionWrites is not true — refusing.`,
+    };
+  }
+  if (config.allowedScopes.length === 0) {
+    return { allowed: true };
+  }
+  const scope = typeof args.scope === "string" ? args.scope.trim() : "";
+  if (scope && !isScopeAllowed(config, scope)) {
+    return {
+      allowed: false,
+      reason: `Scope ${scope} is not in the guardrail allowedScopes (${config.allowedScopes.join(", ")}) — refusing ${toolName}.`,
+    };
+  }
+  // sync_cicd_run can name the application by sys_id instead of scope; the
+  // allowlist cannot be checked offline then, so it must name the scope.
+  if (!scope && toolName === "sync_cicd_run" && typeof args.appSysId === "string" && args.appSysId.trim()) {
+    return {
+      allowed: false,
+      reason: `Tool ${toolName} names the application by appSysId while guardrail allowedScopes is set — pass scope instead so the allowlist can be checked.`,
+    };
+  }
+  return { allowed: true };
+}
+
 export function shouldEnforcePreflight(config: GuardrailConfig, toolName: string): boolean {
   const envPolicy = getEnvironmentPolicy(config);
   const toolPolicy = config.policy.tools[toolName] || {};
@@ -400,6 +552,11 @@ export function evaluateToolPolicy(
       allowed: false,
       reason: `Tool ${toolName} is denied by policy.tools.${toolName}.`,
     };
+  }
+
+  const targetCheck = evaluateInstanceTargetPolicy(config, toolName, args);
+  if (!targetCheck.allowed) {
+    return targetCheck;
   }
 
   if (toolPolicy.requireDryRun === true) {

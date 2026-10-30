@@ -245,7 +245,12 @@ const PER_FILE_BRANCH_FLOOR = 45;
 const MODULE_FLOORS = [
   // Guardrail evaluation and the mutating-tool policy: the fail-closed paths here
   // are the difference between a blocked and an executed write.
-  { pattern: 'dist/safetyPolicy.js', line: 97, branch: 96 }, // measured 99.80 / 98.94 (also 99.80 / 98.95: V8 range granularity, same uncovered lines 202-203)
+  // ER-06: a single reading re-measured with --test-reporter=lcov under the gate's
+  // flags (285/288 branches, 1000/1002 lines, uncovered 202-203). The ER-01 pair
+  // (98.94 / 98.95) was declared without its fractions, so it is not evidence the
+  // annotation contract can check; if the flicker reappears, re-declare it from a
+  // fresh pair of lcov readings.
+  { pattern: 'dist/safetyPolicy.js', line: 97, branch: 96 }, // measured 99.80 / 98.96
   { pattern: 'dist/policyConfig.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
   { pattern: 'dist/createTablePolicy.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
   { pattern: 'dist/endpointPolicy.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
@@ -293,7 +298,10 @@ const MODULE_FLOORS = [
   // The flicker reappeared on the new counters during WP-8 (1 of 4 runs, no change
   // to toolService): 153/168 vs 153/167 branch ranges, the denominator growing alone
   // as before. Lower reading first, per the annotation contract.
-  { pattern: 'dist/toolService.js', line: 90, branch: 87 }, // measured 97.25 / 88.02 (also 97.25 / 88.48: V8 range granularity, same uncovered lines)
+  // ER-06: the preflight gained the `allowedScopes` check, so the source changed and
+  // the ER-01 pair no longer describes the measured tree. Single lcov reading:
+  // 172/195 branches, 675/694 lines.
+  { pattern: 'dist/toolService.js', line: 90, branch: 87 }, // measured 97.26 / 88.21
   { pattern: 'dist/toolDispatch.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
   // DX17: +1 covered line (the developer context now resolves the workspace layout
   // instead of just the source directory), which is the whole of 90.22 -> 90.27.
@@ -349,7 +357,13 @@ const MODULE_FLOORS = [
   // replace it with the printed reading if it differs.
   { pattern: 'dist/servicenowCore.js', line: 96, branch: 88 }, // measured 99.68 / 94.50
   { pattern: 'dist/scopePaths.js', line: 99, branch: 92 }, // measured 100.00 / 95.00
-  { pattern: 'dist/scopeBootstrap.js', line: 96, branch: 90 }, // measured 98.65 / 93.18
+  // ER-06: auto-pull became opt-in with a scope filter, a production skip and an
+  // invalid-config skip (55/58 branches, 176/178 lines).
+  { pattern: 'dist/scopeBootstrap.js', line: 96, branch: 90 }, // measured 98.88 / 94.83
+  // ER-06: the tool-exposure switches (toolset, mode, allowlist) decide what a client
+  // can see and call, so a regression here widens the surface silently (34/35
+  // branches, 120/120 lines).
+  { pattern: 'dist/toolsetPolicy.js', line: 97, branch: 95 }, // measured 100.00 / 97.14
   { pattern: 'dist/sessionContext.js', line: 96, branch: 93 }, // measured 100.00 / 96.43 (also 100.00 / 97.59: V8 range granularity, 81/84 vs 81/83 branches on unchanged source, no uncovered lines in either reading; 96.43 seen once in the 2026-10-19 gate, 97.59 in three re-runs under the gate's flags)
   // A single reading, not a declared pair: the move from 99.04 was a source edit,
   // not range flicker. `wrapUntrustedData` gained seven comment lines explaining why

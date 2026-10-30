@@ -534,7 +534,11 @@ export async function buildPreflightReport(
   const currentUpdateSetName = toStringField(updateObj.name);
   const currentUpdateSetSysId = toStringField(updateObj.sysId);
 
-  const scopeOk = !cfg.expectedScope || cfg.expectedScope === currentScope;
+  // ER-06: with a scope allowlist, the session scope must be on it as well.
+  const allowedScopes = Array.isArray(cfg.allowedScopes) ? cfg.allowedScopes : [];
+  const scopeOk =
+    (!cfg.expectedScope || cfg.expectedScope === currentScope) &&
+    (allowedScopes.length === 0 || allowedScopes.includes(currentScope));
   const updateSetOkBySysId =
     !cfg.expectedUpdateSetSysId || cfg.expectedUpdateSetSysId === currentUpdateSetSysId;
   const updateSetOkByName =
@@ -544,6 +548,7 @@ export async function buildPreflightReport(
   return {
     expected: {
       scope: cfg.expectedScope,
+      allowedScopes,
       updateSetName: cfg.expectedUpdateSetName,
       updateSetSysId: cfg.expectedUpdateSetSysId,
     },

@@ -48,16 +48,18 @@ node packages/mcp-server/dist/index.js
 
 This server communicates over stdio (MCP standard transport).
 
-On startup, MCP now auto-pulls all ServiceNow scoped apps (`x_*`) into local workspace folders under `packages/<scope>/`.
-For each discovered scope it creates/updates:
+The server can pull ServiceNow scoped apps (`x_*`) into local workspace folders
+under `packages/<scope>/` at startup. **The pull is off by default**; enable it with
+`SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES=1` (also `true` / `yes` / `on`). For each pulled
+scope it creates/updates:
 
 - `packages/<scope>/sync.config.js`
 - `packages/<scope>/src/**` (downloaded record files)
 - `packages/<scope>/sync.manifest.json`
 
-To disable this startup auto-sync, set:
-
-- `SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES=false`
+Narrow it with `SYNCRONA_MCP_AUTO_PULL_SCOPES=x_acme_app,x_acme_other`; the guardrail
+`allowedScopes` narrows it further. It never runs when the guardrail `instanceRole`
+is `production` or the guardrail config is unreadable.
 
 Optional HTTP health endpoint can be enabled with environment variables:
 
@@ -86,7 +88,11 @@ The server reads the following environment variables (all optional):
 | `SYNCRONA_ENV`        | Selects the active guardrail environment by name, overriding `policy.activeEnvironment` in the guardrails config (drives per-environment policy such as `allowFullNodeAccess` and preflight enforcement). Defaults to `default`. |
 | `SYNCRONA_LOG_LEVEL`  | Log verbosity: `debug` \| `info` \| `warn` \| `error` \| `silent` (default `info`). See [Logging](#logging).                                |
 | `SYNCRONA_LOG_FORMAT` | Log output format: `text` \| `json` (default `text`); equivalent to `--log-format=json`. See [Logging](#logging).                          |
-| `SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES` | Set to `false` to disable the startup auto-pull of every `x_*` scoped app into `packages/<scope>/`. Enabled by default. See [Run](#run). |
+| `SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES` | Set to `1` (or `true` / `yes` / `on`) to pull the instance's `x_*` scoped apps into `packages/<scope>/` at startup. Off by default. See [Run](#run). |
+| `SYNCRONA_MCP_AUTO_PULL_SCOPES` | Comma-separated scopes the startup pull is limited to (it still needs `SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES`). |
+| `SYNCRONA_MCP_TOOLSET` | `full` (default in 1.x) exposes every tool; `core` exposes only the read and analysis tools of the [safe core toolset](#tool-surface). An unknown value means `core`. |
+| `SYNCRONA_MCP_MODE` | `readonly` hides every tool not annotated read-only, whichever toolset is active; `readwrite` (default) does not. An unknown value means `readonly`. |
+| `SYNCRONA_MCP_TOOLS` | Comma-separated allowlist of tool names, applied on top of the toolset and mode. |
 | `SYNCRONA_MCP_CREATE_TABLE_ALLOWLIST` | Comma-separated list of extra tables that `sn_create_record` may write to, on top of the default allowlist of scoped-app artifact tables. High-risk system tables (`sys_user`, `sys_user_has_role`, `sys_user_role`, `sys_user_group`, `sys_properties`, `cmdb_ci`) stay denied even if listed. |
 | `SYNCRONA_MCP_ENABLE_EXEC` | Set to `1` to enable the instance-exec tools: `sn_execute_background_script` and the apply mode of `sn_autonomous_remediation_workflow` and `sync_unified_change_workflow`. Off by default; the guardrail `allowExecTools` is the config-file equivalent. See [Human approval and exec opt-in](#human-approval-and-exec-opt-in). |
 | `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL` | Set to `1` to refuse every destructive or exec call when the MCP client does not support elicitation, instead of falling back to the `confirmDestructive` argument alone. |
@@ -323,6 +329,23 @@ agreed. Two server-side gates sit on top of it, and the model can satisfy neithe
   unless `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL=1` makes the server refuse
   (`APPROVAL_REQUIRED`).
 
+### Tool surface
+
+Three switches narrow what the server exposes, and a tool must pass all of them:
+`SYNCRONA_MCP_TOOLSET=core|full`, `SYNCRONA_MCP_MODE=readonly|readwrite` and the
+`SYNCRONA_MCP_TOOLS` allowlist. A hidden tool is left out of `tools/list` and
+refused with `POLICY_VIOLATION` if a client calls it by name anyway. The server
+logs the exposed surface at startup (`Exposing N of M tools (...)`).
+
+The `core` toolset holds session and context reads (`sync_status`,
+`sync_get_session_context`, `sync_list_scopes`, `sync_list_update_sets`,
+`sync_preflight_check`, `sync_check_instance_capabilities`, `sync_health_check`),
+record and metadata reads (`sn_query_records`, `sn_list_metadata_records`,
+`sn_get_metadata_record`, `sn_get_record_history`, `sn_search_scripts`) and the
+pre-push analysis (`sync_diff_instance_vs_local`, `sync_validate_before_push`,
+`sn_analyze_script_full`). `full` stays the default in 1.x; `core` is planned to
+become the default in 2.0.
+
 ## Guardrails config
 
 Create `sync.mcp.guardrails.json` in project root:
@@ -341,6 +364,23 @@ When enforcement is enabled, mutating tools are blocked if preflight fails.
 `allowExecTools: true` (top level, or in a `policy.environments.<name>` entry)
 enables the instance-exec tools, like `SYNCRONA_MCP_ENABLE_EXEC=1`. It is never
 honoured under an unreadable config or an unknown active environment.
+
+Three more fields bound where a call that changes the instance may land:
+
+- `instanceRole` (top level or per environment; an environment's own role wins):
+  `"production"` (or `"prod"`) refuses every instance write — a mutating tool that
+  is not a dry run or a read-only call, background scripts and host code execution —
+  and keeps the startup scope pull off. Reads and dry runs still run.
+- `allowProductionWrites: true` (top level or per environment) lifts that refusal,
+  deliberately. It is never honoured under an unreadable config or an unknown
+  active environment.
+- `allowedScopes: ["x_acme_app", ...]` refuses an instance write whose `scope`
+  argument is not on the list, makes `sync_preflight_check` fail when the session
+  scope is not on it, and limits the startup scope pull. `sync_cicd_run` must then
+  name the application by `scope`, not `appSysId`. An empty list allows every scope.
+
+A non-array `allowedScopes` or a non-string `instanceRole` makes the config
+unreadable, which refuses every tool.
 
 The preflight reads the instance session (current scope and update set), so it
 is skipped for local mutating tools, which never call the instance:

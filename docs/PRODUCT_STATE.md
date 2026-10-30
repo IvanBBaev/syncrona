@@ -109,7 +109,7 @@ standard Table API, with nothing installed on it.
   structured stderr logging (text/JSON), graceful shutdown with drain,
   optional health HTTP endpoint, tool lifecycle/version metadata with a
   dormant deprecation-warning mechanism.
-- Startup: connects stdio first, then auto-pulls scopes in the background.
+- Startup: connects stdio first, then (only when `SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES=1`) pulls scopes in the background.
 
 ### Shared foundation
 

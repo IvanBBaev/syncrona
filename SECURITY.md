@@ -218,6 +218,14 @@ top of it that the model cannot satisfy:
   arbitrary script on the instance and are disabled until the operator sets
   `SYNCRONA_MCP_ENABLE_EXEC=1` or the guardrail `allowExecTools: true`. The
   refusal names both switches; neither can be set through a tool call.
+- **Target bounds.** The guardrail `instanceRole: "production"` refuses every call
+  that would change the instance unless `allowProductionWrites: true` is set
+  deliberately, and `allowedScopes` refuses a write to a scope outside the list.
+  The startup scope pull is off unless `SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES=1`, and
+  never runs against production.
+- **Reduced surface.** `SYNCRONA_MCP_TOOLSET=core`, `SYNCRONA_MCP_MODE=readonly` and
+  the `SYNCRONA_MCP_TOOLS` allowlist hide tools from `tools/list` and refuse them by
+  name; malformed values fail closed.
 
 ### `run_workspace_command` and host access
 

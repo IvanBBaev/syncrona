@@ -86,7 +86,8 @@ function restoreEnv(key, value) {
   }
 }
 
-for (const offValue of ['0', 'false', 'no', 'off', 'OFF', 'False']) {
+// ER-06: auto-pull is opt-in, so every value other than 1/true/yes/on keeps it off.
+for (const offValue of ['', '0', 'false', 'no', 'off', 'OFF', 'False', 'anything-else']) {
   test(`autoPullAllScopesAndData: skips when ${AUTO_PULL_ENV}=${offValue}`, async () => {
     const prev = snapshotEnv(AUTO_PULL_ENV);
     const origConsoleError = console.error;
@@ -97,7 +98,7 @@ for (const offValue of ['0', 'false', 'no', 'off', 'OFF', 'False']) {
       const result = await autoPullAllScopesAndData(50);
       assert.equal(result, undefined);
       assert.ok(
-        messages.some((m) => String(m).includes('Auto scope pull skipped')),
+        messages.some((m) => String(m).includes('Auto scope pull is off')),
         `expected a "skipped" log message, got: ${JSON.stringify(messages)}`
       );
     } finally {
@@ -130,7 +131,7 @@ test('shouldAutoPullAllScopes truthiness: whitespace-padded off value still skip
   try {
     process.env[AUTO_PULL_ENV] = '  OFF  ';
     await autoPullAllScopesAndData(50);
-    assert.ok(messages.some((m) => String(m).includes('Auto scope pull skipped')));
+    assert.ok(messages.some((m) => String(m).includes('Auto scope pull is off')));
   } finally {
     console.error = origConsoleError;
     restoreEnv(AUTO_PULL_ENV, prev);

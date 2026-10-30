@@ -194,16 +194,18 @@ Entry: `packages/mcp-server/src/index.ts`. Speaks MCP JSON-RPC over **stdout**;
 all logging is **stderr-only** (`logger.ts`, text or JSON via
 `SYNCRONA_LOG_FORMAT`/`--log-format`). Startup order: metrics restore → audit
 integrity check (quarantine on corruption) → stdio connect → **then**
-background auto-pull of scopes (CR23 — the handshake is never blocked by
-network work).
+background auto-pull of scopes when `SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES=1`
+(opt-in since ER-06; CR23 — the handshake is never blocked by network work).
 
 ### CallTool request pipeline
 
 ```mermaid
 flowchart TD
     REQ[CallTool request] --> CID[correlation id]
-    CID --> DEP{deprecated tool?} -->|yes| WARN[logger.warn] --> VAL
-    DEP -->|no| VAL[zod validation<br/>all mutating tools covered]
+    CID --> DEP{deprecated tool?} -->|yes| WARN[logger.warn] --> EXP
+    DEP -->|no| EXP{"exposed by toolset / mode / allowlist?"}
+    EXP -->|hidden| ERR0[structured POLICY_VIOLATION]
+    EXP --> VAL[zod validation<br/>all mutating tools covered]
     VAL -->|invalid| ERR1[structured INVALID_ARGUMENTS]
     VAL --> POL["guardrail policy<br/>sync.mcp.guardrails.json"]
     POL -->|blocked| ERR2[structured POLICY_VIOLATION]
@@ -225,7 +227,8 @@ The pipeline dispatch itself is a pure, unit-tested function
 | Layer | What it is | What it is NOT |
 |---|---|---|
 | `safetyPolicy` deny-list | UX guardrail against obvious foot-guns (`rm`, `sudo`, `bash -c`, shell tokens) | a security boundary — bypassable via `node -e`, `npx`, etc. |
-| Guardrail config + preflight | scope/update-set expectations enforced before mutations | instance-side ACL |
+| Guardrail config + preflight | scope/update-set expectations enforced before mutations; `instanceRole: "production"` refuses instance writes, `allowedScopes` bounds their scope | instance-side ACL |
+| Tool exposure (`SYNCRONA_MCP_TOOLSET` / `_MODE` / `_TOOLS`) | narrows `tools/list` and refuses hidden tools by name | a per-user permission model |
 | `dryRun` + audit log | planned-action preview; append-only redacted JSONL with rotation + integrity quarantine | tamper-proof audit |
 | Approval metadata | recorded for traceability | verified approvals |
 | `confirmDestructive` | the model's declared intent to mutate | a human decision — the model sets it |

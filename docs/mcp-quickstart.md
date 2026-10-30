@@ -43,21 +43,23 @@ Keep this terminal running.
 
 ## Auto-pull on startup
 
-By default the MCP server pulls scope metadata for all discoverable scopes in
-the **background, after it has connected** (so it never blocks the MCP
-handshake) — this primes the AI tools with scope knowledge. On large instances
-or slow networks where you only need specific scopes, disable it:
+The MCP server can pull scope metadata for the instance's `x_*` scopes in the
+**background, after it has connected** (so it never blocks the MCP handshake),
+which primes the AI tools with scope knowledge. It is **off by default**; turn it
+on, ideally limited to the scopes you work on:
 
 ```bash
-export SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES=0   # also accepts false / no / off
+export SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES=1   # also accepts true / yes / on
+export SYNCRONA_MCP_AUTO_PULL_SCOPES=x_acme_app,x_acme_other   # optional
 ```
 
-With auto-pull off, generate scope knowledge on demand with the tool calls
-below.
+The pull is also limited by the guardrail `allowedScopes` and never runs against
+an instance whose guardrail `instanceRole` is `production`. With auto-pull off,
+generate scope knowledge on demand with the tool calls below.
 
 ### Troubleshooting MCP startup
 - **Client times out connecting** — usually a slow/unreachable instance; verify
-  `SN_INSTANCE` and credentials, or disable auto-pull (above).
+  `SN_INSTANCE` and credentials, or leave auto-pull off (above).
 - **No tools appear** — check the client points at
   `<SYNCRONA_REPO>/packages/mcp-server/dist/index.js` and that `npm run mcp:build`
   ran (the `dist/` exists).
