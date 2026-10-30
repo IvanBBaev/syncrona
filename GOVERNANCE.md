@@ -6,7 +6,7 @@ fair question any adopting team will ask.
 
 ## Project status
 
-Pre-1.0 (`0.x`), **single-maintainer** open-source project under GPL-3.0-or-later.
+Stable (`1.x`, semantic versioning), **single-maintainer** open-source project under GPL-3.0-or-later.
 It is engineered to a high bar (quality gates, tests, audit, governance docs) but
 its **bus factor is 1** — see "Sustainability" below. Adopt accordingly: it is
 suitable for teams comfortable running an OSS dev tool, not yet for buyers who

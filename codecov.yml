@@ -3,7 +3,8 @@
 # Only the packages that ship real unit-test suites are measured:
 #   core, jira, credential-store, sn-transport, redaction, mirror, fluent.
 # The thin build-tool plugin packages (babel-*, webpack, sass, prettier,
-# eslint, typescript) have no tests yet, and mcp-server carries its own
+# eslint, typescript) have small suites run by `npm run test:plugins` that are
+# not uploaded here, and mcp-server carries its own
 # node --test coverage gate (>=90% lines, >=80% branches over its own dist/**;
 # see packages/mcp-server/scripts). Both groups are ignored below so they do not
 # distort the project number.

@@ -1,7 +1,9 @@
 # Support
 
-Thanks for using SyncroNow AI. This is an actively developed but **pre-1.0** project;
-please set expectations accordingly.
+Thanks for using SyncroNow AI. It is a stable (`1.x`), actively developed,
+single-maintainer open-source project with best-effort support and no SLA; see
+[GOVERNANCE.md](GOVERNANCE.md) for the support model and
+[SECURITY.md](SECURITY.md#supported-versions) for which versions get fixes.
 
 ## Getting help
 

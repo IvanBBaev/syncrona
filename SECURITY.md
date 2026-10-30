@@ -11,8 +11,17 @@ When reporting, include: affected version, reproduction steps, and impact.
 
 ## Supported versions
 
-This project is pre-1.0 (`0.x`, alpha). Only the latest published version
-receives fixes until a stable line is declared.
+SyncroNow AI is on the stable `1.x` line and follows semantic versioning (see
+[docs/VERSIONING.md](docs/VERSIONING.md)).
+
+| Version | Supported |
+|---|---|
+| Latest `1.x` minor (currently `1.2`) | ✅ bug and security fixes |
+| The previous `1.x` minor | ✅ security fixes only, until the next minor ships |
+| Older `1.x` minors, and every `0.x` pre-release | ❌ upgrade to the latest minor |
+
+Fixes ship as a new patch release of the supported minor; there are no
+backports to unsupported lines.
 
 ## Data handling
 

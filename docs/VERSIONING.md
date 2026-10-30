@@ -29,10 +29,15 @@ pattern with micromatch and reports only patterns that match *nothing*, so the
 gap was silent — a release would have bumped the whole family in lockstep and
 left `syncrona` on its previous version, contradicting this page.
 
-Two version numbers are intentionally *not* part of the lockstep:
+Two version numbers sit outside the changesets group and are kept in step by
+other means:
 
-- The **root `package.json`** is a private workspace container; its version
-  stays behind by design and must not be "fixed".
+- The **root `package.json`** is a private workspace container that changesets
+  never bumps. `npm run version-packages` runs `scripts/sync-root-version.mjs`
+  after `changeset version` to copy the `syncrona` version into it and into the
+  lockfile root, and the status-drift gate fails the build when they disagree.
+  (Until 1.2.0 the root deliberately stayed at 0.9.0; that read as the product
+  version to anyone who opened the repository.)
 - The **website badge** (`docs/index.html`) tracks
   `packages/core/package.json` and is bumped as part of the release checklist;
   a claims-drift gate (run as a unit test) fails the build if it is forgotten.

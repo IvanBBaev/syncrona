@@ -27,7 +27,7 @@ core workflow largely **release-version-agnostic**.
 | ServiceNow release | Status | Notes |
 |---|---|---|
 | **Yokohama** (`glide-yokohama-12-18-2024__patch13-hotfix5`) | ✅ manually live-verified 2026-08-21 | Full round trip on a vendor instance with **no companion app installed**, so the Table API path is the one that was exercised: `check-env`, `doctor`, `status`, `download` (byte-exact — the fetched `sys_script_include` script hashed identical to the instance value), `build`, `build --diff <ref>`, `push` (a reversible edit landed and was restored), `deploy --ci`, plus the `--json` and `--dry-run` contracts |
-| Other current-family releases (Xanadu / Zurich era) | 🟡 expected-compatible | Table API + scoped fallback are stable across these releases; the `sys.scripts.do` fallback path was separately live-verified 2026-07-03 (CR22) |
+| Other current-family releases (Xanadu / Zurich era) | 🟡 expected-compatible | The Table API is stable across these releases, and since 1.2.0 it is the only path: the scoped-app fallback was removed |
 | Earlier releases | 🟡 likely | Table API has been stable for many releases; same caveat |
 
 **Honest gap:** the ✅ above is a **dated manual run by a maintainer**, not a

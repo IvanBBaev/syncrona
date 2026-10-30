@@ -122,7 +122,7 @@ jobs:
       - name: Test build plugin packages
         run: npm run test:plugins
 
-      - name: Coverage gates (core jest thresholds 92/79/89/92, mcp lines>=90% branches>=80%)
+      - name: Coverage gates (core jest thresholds 95/88/95/95, mcp lines>=90% branches>=80%)
         run: npm run test:coverage:gates
 
       # Both coverage gates record, beside every per-file floor, the measurement the

@@ -1,6 +1,9 @@
 # SyncroNow AI — Product State
 
-> Last updated: 2026-08-25. Companion document: [ARCHITECTURE.md](ARCHITECTURE.md).
+> **Current version:** `1.2.0` (tagged 2026-10-20). The TL;DR below is the 1.0.0
+> snapshot measured on 2026-08-25 and keeps that date; the open work since then is the
+> expert-review plan in [ROADMAP.md](../ROADMAP.md#expert-review-2026-10-29--consolidated-plan).
+> Companion document: [ARCHITECTURE.md](ARCHITECTURE.md).
 > Working journals: `TODO` (open work), `DONE` (completed work, chronological).
 
 ## TL;DR
@@ -11,7 +14,7 @@
 | CLI | 27 commands (registry-driven, `cliCommands.ts`), end-to-end usable against scoped apps through the Table API, with nothing installed on the instance |
 | MCP server | 63 tools in 13 registry modules (`toolModules.ts`), governance stack (validation → policy → preflight → audit → metrics) in place |
 | Tests | **4942 passing** — core **116 suites / 1332 tests** (jest, incl. dist-binary e2e smoke + AR2 keychain); mcp **1712** (node:test, against `dist`); mirror **46 suites / 1336 tests** (jest, incl. the INV-1 byte-identical re-sync e2e); shared jira **126** / credential-store **70** / redaction **132** / sn-transport **151**; the eight build plugins **83** — all gated (re-measured 2026-08-25) |
-| Coverage | core **97.85%** lines / 88.51% branches; mcp **97.87%** lines / 91.31% branches; mirror **100%** on all four axes (re-measured 2026-08-25) — a 90% floor is enforced via `codecov.yml` (project + patch) plus the core jest ratchet (92/79/89/92) and mirror's own 100/100/100/100 floors; historical detail in [Metrics snapshot](#metrics-snapshot-2026-06-12) |
+| Coverage | core **97.85%** lines / 88.51% branches; mcp **97.87%** lines / 91.31% branches; mirror **100%** on all four axes (re-measured 2026-08-25) — a 90% floor is enforced via `codecov.yml` (project + patch) plus the core jest ratchet (95/88/95/95 since then) and mirror's own 100/100/100/100 floors; historical detail in [Metrics snapshot](#metrics-snapshot-2026-06-12) |
 | Lint / security | eslint `--max-warnings=0` on core **and** mcp-server; dependency-cruiser module boundaries (G10); `npm audit --omit=dev` = **0 vulnerabilities** (re-measured 2026-08-21, after bumping `undici` 6.27.0 → 6.28.0 to clear a moderate advisory trio on the mcp-server dispatcher path). CI/release gates now fail at `--audit-level=moderate` (was `high`, which could not catch that advisory). Dev dependencies are audited too since 2026-08-25 — the full tree is also **0 vulnerabilities** (was 11: 5 low, 3 moderate, 3 high, all dev-only), gated in `ci.yml` by a blocking `npm audit --audit-level=high` plus a non-blocking low+moderate report; see [Dependency audit posture](../SECURITY.md#dependency-audit-posture) for why the two trees have different thresholds |
 | Version control | git on `main`; remote `origin` → github.com/IvanBBaev/syncrona (**public** since 2026-06-21) |
 | Biggest gaps | distribution beyond npm (Homebrew tap, native Windows installer), live-instance compatibility matrix, live-instance verification of the remaining 1.1.0 write paths (`cicd install`/`publish`/`rollback`, `fluent move-to-app`, composite data-model layout, mutual TLS), DX backlog (DX1–DX24) |

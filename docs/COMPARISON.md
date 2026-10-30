@@ -15,7 +15,7 @@ code. (Companion to [BUSINESS_ANALYSIS.md](BUSINESS_ANALYSIS.md) §4.)
 | Local build pipeline (TS/Babel/Webpack/Sass) | ✅ | partial (TS/JS modules) | ❌ | ❌ |
 | Multi-scope CLI from one repo | ✅ | ❌ (one app per project) | partial | ❌ |
 | ATF / app-repo CI driver (`sn_cicd`) | ✅ `cicd` (1.1.0) | ✅ | ❌ | ❌ |
-| AI / MCP analysis (metadata, dependency, impact) | ✅ | ❌ | ❌ | ❌ |
+| AI / MCP analysis of existing scoped apps from local files (metadata, dependency, impact) | ✅ | partial (ServiceNow's own AI build assistants target Fluent and new development) | ❌ | ❌ |
 | Quality gates / tests / audit shipped | ✅ | n/a | n/a | ❌ |
 | First-party support & SLA | ❌ | ✅ | ✅ | n/a |
 | OAuth / SSO auth | ✅ CLI (OAuth 2.0) · ⏳ MCP | ✅ OAuth · UI-session "basic" | ✅ | ✅ |

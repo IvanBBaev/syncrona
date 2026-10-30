@@ -17,6 +17,7 @@
     "check-tool-contract": "node scripts/check-tool-contract.js",
     "check-docs-drift": "node scripts/check-docs-drift.js",
     "check-claude-docs-drift": "node scripts/check-claude-docs-drift.js",
+    "check-status-drift": "node scripts/check-status-drift.js",
     "validate-release-checklist": "node scripts/validate-release-checklist.js",
     "prepack": "tsc"
   },

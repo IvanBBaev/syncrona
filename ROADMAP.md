@@ -52,7 +52,7 @@ human-facing summary of them.
 | CLEAN | Cleanup of live-run records on the shared instance (C1–C6, suite links, app preference) | WORKLOG 2026-10-10 | `blocked-owner` | 2 |
 | CAVEAT | Drop the "live verification pending" caveats in README, COMPARISON, ROADMAP and MIGRATING_FROM_NOW_SDK once SDK-F1 passes | TODO SDK-F1 | `done` | 1.5 |
 | REL-PREP | Release prep: `1.1.0` CHANGELOG heading, site badge, changeset version run, release gate | plan WP-9; WORKLOG 2026-10-09 release patch v2 | `done` | 2 |
-| REL | Tag `v1.1.0` and publish through the Release workflow | ROADMAP "Where SyncroNow AI is today" | `done` | 1 |
+| REL | Tag `v1.1.0` and publish through the Release workflow | ROADMAP "What 1.0.0 shipped" | `done` | 1 |
 
 ### History
 - 2026-10-13 `5b7fe49` — 87.4 %, 14.5 h left (first run; target `v1.1.0`; SDK-F4 API-key in the Fluent tier left out of the target per plan Q8 — 1.1.0 refuses session-only actions)
@@ -61,10 +61,14 @@ human-facing summary of them.
 - 2026-10-16 `8e460d2` — 98.3 %, 2 h left (±0 pp; 51 commits since `58e3438`, all post-release and outside the `v1.1.0` target: the SDK-native parity plan (flow/action/playbook/legacy-workflow documents WP2, native Fluent compiler key conflicts WP4, native `fluent build`) and core review round 27, now 34 pending changesets (18 minor). That plan lives in local-only `docs/ai/` and the roadmap names no next release yet, so the target stays `v1.1.0`. CLEAN is still owner-blocked)
 <!-- release-progress:end -->
 
-- **Current version:** `1.0.0` — first stable release, cut and **published on npm
-  2026-08-25**. All 16 packages are live with build provenance
-  (`predicateType: https://slsa.dev/provenance/v1`), published by the `Release`
-  workflow off the `v1.0.0` tag.
+- **Current version:** `1.2.0` — tagged `v1.2.0` on 2026-10-20 and published on npm
+  by the `Release` workflow with build provenance
+  (`predicateType: https://slsa.dev/provenance/v1`). `1.2.0` made the Table API the
+  only path ([v1.2.0](#v120--table-api-only--own-codebase)), `1.1.0` (2026-10-13)
+  closed the everyday gap to the ServiceNow SDK ([v1.1.0](#v110--now-sdk-parity)),
+  and `1.0.0` (2026-08-25) was the first stable release. The bullets below are the
+  1.0.0 status record and keep their dates; the current open work is the
+  [expert-review plan](#expert-review-2026-10-29--consolidated-plan).
 - **Engineering readiness:** ~90% (9/10) — gate suite green, 0 production-dependency
   vulnerabilities, OAuth on CLI + MCP, CI hardened, and corporate proxy/TLS (G9),
   a perf baseline (G14), resumable download (G3), `config add-plugin` (DX8), an
@@ -240,7 +244,7 @@ human-facing summary of them.
   collision resolution). `@syncrona/redaction` first published at 0.9.3 and is
   live at 1.0.0 with the rest, which the fixed changesets version group handled
   without any configuration change.
-- **Last updated:** 2026-08-25
+- **Last updated:** 2026-10-30 (current version); the 1.0.0 record above dates from 2026-08-25
 
 ## Status legend
 
@@ -253,8 +257,10 @@ human-facing summary of them.
 
 ---
 
-## Where SyncroNow AI is today (v1.0.0)
+## What 1.0.0 shipped (2026-08-25)
 
+This is the 1.0.0 baseline; [v1.1.0](#v110--now-sdk-parity) and
+[v1.2.0](#v120--table-api-only--own-codebase) below list what came after it.
 The engineering foundation is in place and validated end-to-end against scoped
 applications. The following are **shipped**:
 
@@ -619,9 +625,8 @@ demand). "📋 + owner step" marks an item whose engineering part is open while 
 needs the owner's account or relationship (npm/GitHub settings, PDIs and CI secrets, counsel,
 interviews); the decision record lists each step.
 
-ER-10 also covers the stale parts of this document: the release-progress target above still names
-v1.1.0, and the "Where SyncroNow AI is today (v1.0.0)" prose dates from 2026-08-25. The
-release-progress block is maintained by its own tooling and is re-targeted once the next release is
+ER-10 brought the status prose of this document up to 1.2.0. The release-progress block still
+targets v1.1.0: it is maintained by its own tooling and is re-targeted once the next release is
 decided (ER-17).
 
 ### P0 — safety, truth and trust (89 h)
@@ -637,7 +642,7 @@ decided (ER-17).
 | ER-07 | Optimistic concurrency on push (detect edits made on the instance after the pull) and re-verify scope before write | SNA R01, R04 | 📋 | 10 |
 | ER-08 | Update-set guard (refuse Default and foreign-app sets) and fix the update-set preference race | SNA R03, R02 | 📋 | 9 |
 | ER-09 | Release guards: tag/version/branch checks before publish | OPS R-01 | 📋 + owner step | 2 |
-| ER-10 | Status truth across SECURITY / ROADMAP / PRODUCT_STATE / root `package.json`, plus a drift gate | PM R-04, OPS R-18, QA R15 | 📋 | 5 |
+| ER-10 | Status truth across SECURITY / ROADMAP / PRODUCT_STATE / root `package.json`, plus a drift gate | PM R-04, OPS R-18, QA R15 | ✅ | 5 |
 | ER-11 | IP/provenance dossier, private evidence bundle of pre-squash refs, trademark check | PM R-01…R-03, R-11 | 📋 + owner step | 4 + owner |
 | ER-12 | Side-effect-free `--help` (no credential-store access) | DX R-01 | ✅ | 3 |
 | ER-13 | `init` for every auth method, with no secrets written to `.env` | DX R-03 | 📋 | 4 |
