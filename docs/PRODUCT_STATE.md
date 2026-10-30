@@ -221,11 +221,12 @@ mindmap
    coverage (G12), performance baselines (G14 — `scripts/bench.mjs`, enforced by
    `bench:guard` in `npm run check` and in CI), OS matrix in CI (G15), security
    automation (G16), download resume/progress (G3 — `downloadCheckpoint.ts`
-   records each completed table so an interrupted pull resumes). **Shipped but
-   not enforced:** mutation testing (G13) — Stryker is configured for `core`,
-   `mcp-server`, `credential-store` and `sn-transport` and runs on demand via
-   `npm run test:mutation`, but no workflow executes it, so no mutation score is
-   a gate. **Remaining:** CLI telemetry (G7), plugin API contract (G8), E2E
+   records each completed table so an interrupted pull resumes). Mutation testing
+   (G13) — Stryker is configured for `core`, `mcp-server`, `credential-store` and
+   `sn-transport`; the Mutation workflow (ER-14) gates the `mcp-server`
+   guard policies and the `core` `push --prune` range on pull requests that touch them (incremental) and
+   weekly (full), on the band floor with timeouts counted as survivors.
+   `credential-store` and `sn-transport` still run on demand only. **Remaining:** CLI telemetry (G7), plugin API contract (G8), E2E
    tests against an instance (G11).
 5. **now-sdk parity follow-ups (1.1.0)** — the commands that close the gap to the
    ServiceNow SDK (`push --create`/`--prune`, `init --new`, `query`, `cicd`,

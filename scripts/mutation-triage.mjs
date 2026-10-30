@@ -11,13 +11,18 @@
 // the console took an embarrassingly long time; this script answers it in one line.
 //
 // USAGE
-//   node scripts/mutation-triage.mjs reports/mutation/<name>.json [--limit N] [--mutator X]
+//   node scripts/mutation-triage.mjs reports/mutation/<name>.json [--limit N] [--mutator X] [--fail-under P]
 //
 // Produce the report by adding "json" to `reporters` in the Stryker config (see
 // packages/mcp-server/stryker.conf.json). Read-only: it never runs Stryker.
 //
-// NOT A GATE. Mutation runs are deliberately outside `npm run check` (far too slow
-// for a per-change gate), so this is a developer tool, not CI plumbing.
+// Mutation runs are deliberately outside `npm run check` (far too slow for a
+// per-change gate). The Mutation workflow (ER-14) runs them on pull requests that
+// touch a mutated module and weekly, and gates them here with `--fail-under P`: the
+// run fails when the band's FLOOR — the score with every timeout counted as a
+// survivor — is below P percent. Stryker's own `thresholds.break` is not used for
+// this, because it scores timeouts as kills and so would pass a run that a loaded
+// runner made slow rather than one whose tests are good.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -29,7 +34,7 @@ import path from "node:path";
 const NOT_KILLED = new Set(["Survived", "NoCoverage"]);
 
 function parseArgs(argv) {
-  const args = { reportPath: null, limit: 40, mutator: null };
+  const args = { reportPath: null, limit: 40, mutator: null, failUnder: null };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--limit") {
@@ -45,6 +50,13 @@ function parseArgs(argv) {
         throw new Error("--mutator needs a mutator name, e.g. --mutator StringLiteral");
       }
       i += 1;
+    } else if (arg === "--fail-under") {
+      const value = Number(argv[i + 1]);
+      if (argv[i + 1] === undefined || !Number.isFinite(value) || value < 0 || value > 100) {
+        throw new Error(`--fail-under needs a percentage between 0 and 100, got ${JSON.stringify(argv[i + 1])}`);
+      }
+      args.failUnder = value;
+      i += 1;
     } else if (arg.startsWith("--")) {
       throw new Error(`Unknown option ${arg}`);
     } else if (args.reportPath === null) {
@@ -54,7 +66,9 @@ function parseArgs(argv) {
     }
   }
   if (args.reportPath === null) {
-    throw new Error("Usage: node scripts/mutation-triage.mjs <stryker-report.json> [--limit N] [--mutator X]");
+    throw new Error(
+      "Usage: node scripts/mutation-triage.mjs <stryker-report.json> [--limit N] [--mutator X] [--fail-under P]"
+    );
   }
   return args;
 }
@@ -122,6 +136,12 @@ function mutationScore(totals) {
   return denominator === 0 ? null : ((totals.killed + totals.timeout) / denominator) * 100;
 }
 
+// The bottom of the band: the same denominator, but a timeout counts as a survivor.
+function bandFloor(totals) {
+  const denominator = totals.killed + totals.timeout + totals.survived + totals.noCoverage;
+  return denominator === 0 ? null : (totals.killed / denominator) * 100;
+}
+
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const resolved = path.resolve(args.reportPath);
@@ -135,6 +155,7 @@ function main() {
 
   const { mutants, totals } = collect(report);
   const score = mutationScore(totals);
+  const floor = bandFloor(totals);
 
   console.log(`Report: ${resolved}`);
   console.log(
@@ -142,6 +163,7 @@ function main() {
       `${totals.survived} survived, ${totals.noCoverage} no-coverage, ${totals.ignored} ignored`
   );
   console.log(`Mutation score: ${score === null ? "n/a" : `${score.toFixed(2)}%`}`);
+  console.log(`Band: ${floor === null ? "n/a" : `[${floor.toFixed(2)}%, ${score.toFixed(2)}%]`}`);
   if (totals.timeout > 0) {
     // Worth saying out loud every time: Stryker scores a timeout as a KILL, so a run
     // made slow by a loaded machine reports a HIGHER score than a run on an idle one.
@@ -157,9 +179,27 @@ function main() {
 
   if (filtered.length === 0) {
     console.log(args.mutator ? `\nNo surviving ${args.mutator} mutants.` : "\nNothing survived.");
-    return;
+  } else {
+    printSurvivors(filtered, args.limit);
   }
 
+  if (args.failUnder !== null) {
+    if (floor === null) {
+      console.error(`\nFAIL: the report holds no scored mutant, so it cannot meet --fail-under ${args.failUnder}.`);
+      process.exit(1);
+    }
+    if (floor < args.failUnder) {
+      console.error(
+        `\nFAIL: band floor ${floor.toFixed(2)}% is below --fail-under ${args.failUnder}% ` +
+          `(${totals.timeout} timeouts counted as survivors).`
+      );
+      process.exit(1);
+    }
+    console.log(`\nPASS: band floor ${floor.toFixed(2)}% meets --fail-under ${args.failUnder}%.`);
+  }
+}
+
+function printSurvivors(filtered, limit) {
   const byMutator = new Map();
   for (const mutant of filtered) {
     byMutator.set(mutant.mutator, (byMutator.get(mutant.mutator) ?? 0) + 1);
@@ -170,7 +210,7 @@ function main() {
     console.log(`  ${String(count).padStart(5)}  ${share.padStart(5)}%  ${mutator}`);
   }
 
-  const shown = args.limit === 0 ? filtered : filtered.slice(0, args.limit);
+  const shown = limit === 0 ? filtered : filtered.slice(0, limit);
   const sorted = [...shown].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
   console.log(`\nSurvivors (${sorted.length} of ${filtered.length}):`);
   for (const mutant of sorted) {

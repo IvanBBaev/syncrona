@@ -79,9 +79,16 @@ root `package.json` and fails the build if a link has no matching step in
 `.github/workflows/ci.yml`, so the local gate and the CI gate cannot drift apart.
 
 `npm run test:mutation` is deliberately **not** a link — a mutation run is far
-too slow for a per-change gate. Run it by hand (or per package, e.g.
-`npm --workspace syncrona run test:mutation`) when you change logic whose tests
-you want to trust. Two things to know before you do:
+too slow for a per-change gate. The **Mutation** workflow
+(`.github/workflows/mutation.yml`) runs it instead for `mcp-server` and for the `push --prune` range of `core`
+(the whole `core` scope is about 4 hours and stays on demand): on a
+pull request that changes a mutated module, its tests or the Stryker config, in
+Stryker's incremental mode against the baseline cached from the last `main` run,
+and weekly as a full `--force` run that refreshes that baseline. Each job fails when
+the band floor (below) drops under its `fail-under` value in the workflow matrix;
+raise that value when the tests get better, never lower it to make a change pass.
+Run it by hand (or per package, e.g. `npm --workspace syncrona run test:mutation`)
+when you change logic whose tests you want to trust. Two things to know before you do:
 
 - **Never hand-inject a mutant into the real source tree.** Verifying "does my test
   kill this mutant?" by editing `src/` directly means every other suite run —

@@ -30,6 +30,9 @@ coverage
 # working tree the local secret scan walks from 37 MB / 2s to 108 MB / 13s.
 .stryker-tmp/
 **/reports/mutation/
+# Incremental-mode state (ER-14): CI caches it, locally it is a per-machine baseline.
+**/reports/stryker-incremental.json
+**/.stryker-tsbuildinfo
 
 # Grunt intermediate storage (http://gruntjs.com/creating-plugins#storing-task-files)
 .grunt

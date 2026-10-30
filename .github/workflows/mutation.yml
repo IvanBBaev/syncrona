@@ -1,0 +1,119 @@
+name: Mutation
+
+# ER-14 (QA R01): mutation testing of the code where a surviving mutant is a
+# real safety risk — the core `push --prune` path and the MCP guard policies. Line coverage says a test ran the code; the mutation score says a
+# test would notice the code being wrong.
+#
+# Pull requests run only when a mutated module or the tests that kill its
+# mutants change, in Stryker's incremental mode: the report from the last main
+# run is restored from the cache, so only mutants in changed code (or covered
+# by changed tests) are re-tested. The weekly run re-tests everything with
+# `--force`, refreshes that baseline and catches drift the incremental diff
+# cannot see (a test changed elsewhere that used to kill a mutant).
+#
+# The gate is the `fail-under` floor below, checked by
+# scripts/mutation-triage.mjs against the band's FLOOR — the score with every
+# timeout counted as a survivor. Stryker's `thresholds.break` stays null:
+# Stryker scores a timeout as a kill, so a slow runner would raise the score it
+# gates on (see CONTRIBUTING.md, "Read the timeout count before the score").
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - packages/core/src/pushPipeline.ts
+      - packages/core/src/tests/**
+      - packages/core/stryker.conf.json
+      - packages/mcp-server/src/safetyPolicy.ts
+      - packages/mcp-server/src/inputValidation.ts
+      - packages/mcp-server/src/createTablePolicy.ts
+      - packages/mcp-server/src/endpointPolicy.ts
+      - packages/mcp-server/test/**
+      - packages/mcp-server/scripts/mutation-test-run.js
+      - packages/mcp-server/stryker.conf.json
+      - .github/workflows/mutation.yml
+  schedule:
+    # Mondays 03:17 UTC — off the hour to avoid the scheduler's peak.
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: mutation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # `--concurrency` matches the 4 cores of a hosted runner: more
+          # parallel mutants than cores turns contention into timeouts.
+          #
+          # core mutates only the push --prune range here (272 mutants, 31 min
+          # on a 10-core laptop, band [68.75%, 95.22%]; the floor sits below the
+          # measured one because timeouts grow on a slower runner): the whole
+          # stryker.conf.json scope is 2093 mutants, about 4 hours, and stays
+          # an on-demand run (`npm --workspace @syncrona/core run test:mutation`).
+          - package: core
+            incremental-file: packages/core/reports/stryker-incremental.json
+            report: packages/core/reports/mutation/core.json
+            command: cd packages/core && NODE_OPTIONS=--experimental-vm-modules npx stryker run --mutate "src/pushPipeline.ts:1879-2243" --concurrency 3 --incremental --incrementalFile reports/stryker-incremental.json
+            fail-under: 60
+          # mcp-server mutates its four guard policies (1435 mutants, 36 min on
+          # a 10-core laptop, band [94.22%, 94.36%]).
+          - package: mcp-server
+            incremental-file: reports/stryker-incremental.json
+            report: reports/mutation/mcp-server.json
+            command: npx stryker run packages/mcp-server/stryker.conf.json --concurrency 4 --incremental --incrementalFile reports/stryker-incremental.json
+            fail-under: 90
+    name: mutation (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    # Full runs: see the timings next to each matrix entry; hosted runners have
+    # 4 cores, so expect them two to three times slower. Incremental PR runs
+    # re-test only the mutants a change touches.
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build workspace dependencies
+        run: npm run build:deps
+
+      # Caches are immutable, so every run saves under a fresh key and restores
+      # the newest one by prefix. A pull request can read caches saved on main
+      # but not those of other pull requests.
+      - name: Restore the incremental baseline
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ matrix.incremental-file }}
+          key: stryker-${{ matrix.package }}-${{ github.run_id }}
+          restore-keys: stryker-${{ matrix.package }}-
+
+      - name: Run mutation testing
+        run: ${{ matrix.command }}${{ github.event_name == 'schedule' && ' --force' || '' }}
+
+      # The report embeds the source next to every mutant (hundreds of MB),
+      # hence the heap.
+      - name: Gate on the band floor
+        run: node --max-old-space-size=8192 scripts/mutation-triage.mjs ${{ matrix.report }} --limit 0 --fail-under ${{ matrix.fail-under }}
+
+      - name: Upload the mutation report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mutation-report-${{ matrix.package }}
+          path: |
+            packages/core/reports/mutation/
+            reports/mutation/
+          if-no-files-found: ignore
+          retention-days: 14

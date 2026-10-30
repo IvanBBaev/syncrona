@@ -631,6 +631,44 @@ describe("pruneVolumeRefusal", () => {
     );
   });
 
+  // The exact edges, so a `>` turned into `>=` (or a moved constant) fails a test.
+  it("allows exactly the share limit and refuses one record past it", () => {
+    manyRecords(40);
+    expect(Pipeline.pruneVolumeRefusal(8)).toBeUndefined();
+    expect(Pipeline.pruneVolumeRefusal(9)).toMatch(/^9 of the 40 record\(s\).*\(23%\)/);
+  });
+
+  it("allows a whole manifest at the floor and refuses it one record above", () => {
+    manyRecords(5);
+    expect(Pipeline.pruneVolumeRefusal(5)).toBeUndefined();
+    manyRecords(6);
+    expect(Pipeline.pruneVolumeRefusal(6)).toMatch(/^6 of the 6 record\(s\).*\(100%\)/);
+  });
+
+  it("names both limits in the refusal", () => {
+    manyRecords(1000);
+    expect(Pipeline.pruneVolumeRefusal(26)).toContain(
+      "above the mass-delete limit of 25 records or 20% of the manifest."
+    );
+  });
+
+  it("counts records across every manifest table", () => {
+    const table = (prefix: string, count: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, i) => [`${prefix}${i}`, { name: `${prefix}${i}`, files: [] }])
+      );
+    manifest = {
+      scope: "x_app",
+      tables: {
+        sys_script_include: { records: table("A", 20) },
+        sys_script: { records: table("B", 20) },
+        sys_ui_page: {},
+      },
+    } as never;
+    expect(Pipeline.pruneVolumeRefusal(8)).toBeUndefined();
+    expect(Pipeline.pruneVolumeRefusal(9)).toMatch(/^9 of the 40 record\(s\)/);
+  });
+
   it("treats an empty manifest as a full share", () => {
     manifest = { scope: "x_app", tables: {} } as never;
     expect(Pipeline.pruneVolumeRefusal(6)).toMatch(/6 of the 0 record\(s\).*\(100%\)/);
