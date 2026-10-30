@@ -313,6 +313,15 @@ describe("computeRetryDelay: full jitter with a defensive Retry-After (D6)", () 
     expect(computeRetryDelay(0, "86400", { random: () => 1 })).toBe(RETRY_AFTER_MAX_MS);
   });
 
+  it("lets an interactive caller override the base, the cap and the Retry-After bound", () => {
+    const interactive = { baseMs: 120, maxMs: 800, retryAfterMaxMs: 5_000, random: () => 1 };
+    expect(computeRetryDelay(0, null, interactive)).toBe(120);
+    expect(computeRetryDelay(1, null, interactive)).toBe(240);
+    expect(computeRetryDelay(10, null, interactive)).toBe(800);
+    expect(computeRetryDelay(0, "2", interactive)).toBe(2_000);
+    expect(computeRetryDelay(0, "60", interactive)).toBe(5_000);
+  });
+
   it("falls back to the backoff for an absent, blank or unparseable header", () => {
     // M2: a default ServiceNow response carries no rate-limit headers at all,
     // so this is the path that actually runs in production.

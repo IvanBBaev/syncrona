@@ -347,7 +347,7 @@ const MODULE_FLOORS = [
   // ubuntu pair is 296/315, which renders 93.97. Neither forced pair has been
   // observed on CI yet: the first ubuntu run after this lands must confirm it, and
   // replace it with the printed reading if it differs.
-  { pattern: 'dist/servicenowCore.js', line: 96, branch: 88 }, // measured 99.67 / 94.46
+  { pattern: 'dist/servicenowCore.js', line: 96, branch: 88 }, // measured 99.68 / 94.50
   { pattern: 'dist/scopePaths.js', line: 99, branch: 92 }, // measured 100.00 / 95.00
   { pattern: 'dist/scopeBootstrap.js', line: 96, branch: 90 }, // measured 98.65 / 93.18
   { pattern: 'dist/sessionContext.js', line: 96, branch: 93 }, // measured 100.00 / 96.43 (also 100.00 / 97.59: V8 range granularity, 81/84 vs 81/83 branches on unchanged source, no uncovered lines in either reading; 96.43 seen once in the 2026-10-19 gate, 97.59 in three re-runs under the gate's flags)
@@ -360,7 +360,7 @@ const MODULE_FLOORS = [
   { pattern: 'dist/runtimeUtils.js', line: 96, branch: 73 }, // measured 99.10 / 76.19 (also 99.10 / 77.27: V8 range granularity, 16/21 vs 17/22 branches, source unchanged)
   // Anything that starts a process or a listener, plus the handlers that actually
   // mutate the instance.
-  { pattern: 'dist/processRunner.js', line: 95, branch: 88 }, // measured 97.59 / 91.89 (also 98.19 / 91.89: V8 range granularity, 34/37 vs 34/37 branches and 162/166 vs 163/166 lines on unchanged source, the higher reading re-measured with --test-reporter=lcov under the gate's flags)
+  { pattern: 'dist/processRunner.js', line: 95, branch: 88 }, // measured 99.13 / 95.45
   { pattern: 'dist/gracefulShutdown.js', line: 95, branch: 95 }, // measured 100.00 / 100.00
   { pattern: 'dist/healthServer.js', line: 97, branch: 66 }, // measured 100.00 / 69.70
   { pattern: 'dist/handlers/serviceNowCrudHandlers.js', line: 96, branch: 95 }, // measured 100.00 / 98.99 (also 100.00 / 99.07, 100.00 / 100.00: V8 range granularity, 98/99 vs 98/98 branches on unchanged source, 99.07 on macos-latest CI, no uncovered lines in either reading; the lower reading appears under full-gate load)

@@ -59,6 +59,17 @@ async function pathExists(filePath: string): Promise<boolean> {
   }
 }
 
+async function isSyncronaServerPackage(packageDir: string): Promise<boolean> {
+  try {
+    const pkg = JSON.parse(await fsp.readFile(path.join(packageDir, "package.json"), "utf8")) as {
+      name?: unknown;
+    };
+    return pkg.name === "@syncrona/mcp-server";
+  } catch (_) {
+    return false;
+  }
+}
+
 async function resolveMcpServerPath(explicitPath: string | undefined, workspaceRoot: string): Promise<string> {
   const explicit = String(explicitPath || "").trim();
   if (explicit) {
@@ -80,18 +91,27 @@ async function resolveMcpServerPath(explicitPath: string | undefined, workspaceR
   }
 
   const fromEnv = String(process.env.SYNCRONA_MCP_SERVER_PATH || "").trim();
+  // SEC-11: installed packages come before the workspace build. The chosen path
+  // is written into GLOBAL client configs, so preferring whatever
+  // packages/mcp-server a checkout carries would wire an untrusted checkout's
+  // code into every later client session. The workspace build is only taken
+  // for this repository itself, verified by its package name.
+  const workspaceBuild = (await isSyncronaServerPackage(path.join(workspaceRoot, "packages", "mcp-server")))
+    ? path.join(workspaceRoot, "packages", "mcp-server", "dist", "index.js")
+    : "";
   const candidates = [
     // Same base-mismatch hazard as the explicit flag: the env var may be
     // relative, and the consumers resolve against workspaceRoot, not cwd.
     fromEnv ? path.resolve(fromEnv) : "",
-    path.join(workspaceRoot, "packages", "mcp-server", "dist", "index.js"),
     path.join(workspaceRoot, "node_modules", "@syncrona", "mcp-server", "dist", "index.js"),
     // An installed CLI lives at <node_modules>/syncrona/dist, so the server it
     // ships beside is <node_modules>/@syncrona/mcp-server — a global install
     // (`npm i -g syncrona @syncrona/mcp-server`) found nothing, because only the
-    // monorepo sibling below was tried. It goes first: in node_modules that
-    // unscoped sibling is whatever unrelated package is called "mcp-server".
+    // monorepo sibling below was tried. It goes before that sibling: in
+    // node_modules the unscoped sibling is whatever unrelated package is called
+    // "mcp-server".
     path.resolve(__dirname, "..", "..", "@syncrona", "mcp-server", "dist", "index.js"),
+    workspaceBuild,
     path.resolve(__dirname, "..", "..", "mcp-server", "dist", "index.js"),
   ].filter((item) => item.length > 0);
 
@@ -378,6 +398,7 @@ export async function mcpCommand(args: McpServerProcessArgs): Promise<void> {
   const shouldStart = args.start !== false;
 
   const mcpServerPath = await resolveMcpServerPath(args.mcpServerPath, workspaceRoot);
+  logger.info(`MCP server entry point: ${mcpServerPath}`);
 
   if (shouldAutoConfigure) {
     const clientTargets = await resolveMcpClientTargets(workspaceRoot);

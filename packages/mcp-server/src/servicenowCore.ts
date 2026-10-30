@@ -11,6 +11,7 @@ import {
   MAX_RPS_ENV,
   resolveMaxRequestsPerSecond,
   shouldRetryStatus,
+  computeRetryDelay,
   createTokenManager,
   resolveAuthMethod,
   apiKeyHeaderName,
@@ -583,7 +584,15 @@ export type SecretsProvider = {
 };
 
 const MAX_REQUEST_ATTEMPTS = 3;
+// Interactive backoff: full jitter over [0, min(800, 120 * 2^n)] ms. The mirror's
+// defaults (1s base, 30s cap) suit a background sweep, not an agent waiting on
+// a tool call, so the MCP server passes its own bounds. (ARCH REC-01)
 const BASE_RETRY_DELAY_MS = 120;
+const MAX_RETRY_DELAY_MS = 800;
+// A server-supplied Retry-After wins over the backoff, bounded so a hostile
+// header cannot park a tool call; a wait that would outlive the caller's
+// timeout is not taken at all — the throttled response is returned instead.
+const RETRY_AFTER_MAX_MS = 10_000;
 // Per-attempt timeout floor. The deadline is shared across attempts and the
 // backoff sleeps draw from the same budget, so a later retry could otherwise be
 // handed a ~1ms timeout and abort before the request even leaves — making the
@@ -991,6 +1000,12 @@ export function instanceToBaseUrl(instance: string): string {
 
 export { shouldRetryStatus };
 
+// Read Retry-After defensively: a test double or a non-standard fetch may hand
+// back a response without a Headers object.
+function retryAfterHeader(response: { headers?: { get?: (name: string) => string | null } }): string | null {
+  return typeof response.headers?.get === "function" ? response.headers.get("retry-after") : null;
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -1065,6 +1080,14 @@ export async function snRequestWithConfig(
     return Math.max(timeoutMs - elapsed, Math.min(timeoutMs, MIN_ATTEMPT_TIMEOUT_MS));
   };
 
+  // `attempt` is one-based here; computeRetryDelay counts retries from zero.
+  const retryDelay = (attempt: number, retryAfter?: string | null): number =>
+    computeRetryDelay(attempt - 1, retryAfter, {
+      baseMs: BASE_RETRY_DELAY_MS,
+      maxMs: MAX_RETRY_DELAY_MS,
+      retryAfterMaxMs: RETRY_AFTER_MAX_MS,
+    });
+
   const buildAuthHeaders = async (): Promise<Record<string, string>> =>
     tokens
       ? {
@@ -1092,7 +1115,7 @@ export async function snRequestWithConfig(
       if (attempt >= MAX_REQUEST_ATTEMPTS || !retryTransient) {
         throw error;
       }
-      await sleep(Math.min(BASE_RETRY_DELAY_MS * 2 ** (attempt - 1), 800));
+      await sleep(retryDelay(attempt));
       continue;
     }
 
@@ -1151,9 +1174,11 @@ export async function snRequestWithConfig(
         shouldRetryStatus(response.status) &&
         isIdempotent
       ) {
-        const delay = Math.min(BASE_RETRY_DELAY_MS * 2 ** (attempt - 1), 800);
-        await sleep(delay);
-        continue;
+        const delay = retryDelay(attempt, retryAfterHeader(response));
+        if (delay < timeoutMs - (Date.now() - startedAt)) {
+          await sleep(delay);
+          continue;
+        }
       }
 
       return {
@@ -1175,8 +1200,7 @@ export async function snRequestWithConfig(
       if (attempt >= MAX_REQUEST_ATTEMPTS || !mayRetry) {
         throw error;
       }
-      const delay = Math.min(BASE_RETRY_DELAY_MS * 2 ** (attempt - 1), 800);
-      await sleep(delay);
+      await sleep(retryDelay(attempt));
     } finally {
       clearTimeout(timer);
     }

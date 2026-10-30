@@ -61,6 +61,10 @@ below.
 - **No tools appear** — check the client points at
   `<SYNCRONA_REPO>/packages/mcp-server/dist/index.js` and that `npm run mcp:build`
   ran (the `dist/` exists).
+- **`syncrona X.Y.Z … does not match @syncrona/mcp-server`** — the server runs
+  the project's installed `syncrona` CLI and requires the same major.minor
+  version; install the matching version. With no CLI installed it runs
+  `npx --no-install syncrona`, which fails instead of downloading one.
 - **Nothing on stdout** — by design: the MCP server speaks JSON-RPC on stdout;
   all human-readable logs go to stderr.
 

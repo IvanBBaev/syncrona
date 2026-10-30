@@ -184,6 +184,18 @@ function seed(filePath: string, contents = "{}"): string {
   return filePath;
 }
 
+/**
+ * The repository's own server build. SEC-11: the workspace build is only taken
+ * when packages/mcp-server/package.json names @syncrona/mcp-server.
+ */
+function seedWorkspaceServer(contents: string, name = "@syncrona/mcp-server"): string {
+  seed(
+    path.join(tmpRoot, "packages", "mcp-server", "package.json"),
+    JSON.stringify({ name })
+  );
+  return seed(workspaceServerBuild(), contents);
+}
+
 /** A client config that already carries an unrelated server entry. */
 const withExistingServer = () =>
   JSON.stringify({ mcpServers: { existing: { command: "node", args: ["/other.js"] } } });
@@ -263,7 +275,7 @@ afterEach(() => {
 
 describe("resolveMcpClientTargets — every platform arm, on every host", () => {
   beforeEach(() => {
-    seed(workspaceServerBuild(), "// built server");
+    seedWorkspaceServer("// built server");
   });
 
   it("configures VS Code and Cursor only on a platform without Claude Desktop", async () => {
@@ -400,7 +412,7 @@ describe("resolveMcpServerPath candidate order", () => {
     const explicit = seed(path.join(tmpRoot, "explicit", "index.js"), "// explicit");
     const fromEnv = seed(path.join(tmpRoot, "env", "index.js"), "// env");
     process.env.SYNCRONA_MCP_SERVER_PATH = fromEnv;
-    seed(workspaceServerBuild(), "// workspace");
+    seedWorkspaceServer("// workspace");
     seed(installedServerBuild(), "// installed");
 
     await runMcp({ mcpServerPath: explicit });
@@ -411,7 +423,7 @@ describe("resolveMcpServerPath candidate order", () => {
   it("falls back to SYNCRONA_MCP_SERVER_PATH when no path is passed", async () => {
     const fromEnv = seed(path.join(tmpRoot, "env", "index.js"), "// env");
     process.env.SYNCRONA_MCP_SERVER_PATH = fromEnv;
-    seed(workspaceServerBuild(), "// workspace");
+    seedWorkspaceServer("// workspace");
     seed(installedServerBuild(), "// installed");
 
     await runMcp();
@@ -423,7 +435,7 @@ describe("resolveMcpServerPath candidate order", () => {
     // An exported-but-empty variable is common in CI shells; untrimmed it would
     // become a candidate whose stat() resolves the current directory.
     process.env.SYNCRONA_MCP_SERVER_PATH = "   ";
-    seed(workspaceServerBuild(), "// workspace");
+    seedWorkspaceServer("// workspace");
 
     await runMcp();
 
@@ -435,7 +447,7 @@ describe("resolveMcpServerPath candidate order", () => {
     // DIFFERENT server than the one that was explicitly requested, so a typo
     // would look like a successful run against the wrong build.
     const typo = path.join(tmpRoot, "typo", "index.js");
-    seed(workspaceServerBuild(), "// workspace");
+    seedWorkspaceServer("// workspace");
 
     await expect(runMcp({ mcpServerPath: typo })).rejects.toThrow(
       `MCP server entrypoint not found at --mcp-server-path: ${typo}`
@@ -477,7 +489,7 @@ describe("resolveMcpServerPath candidate order", () => {
     // from the wrong base.
     const relative = path.join("srv", "index.js");
     seed(path.join(tmpRoot, relative), "// at the workspace root, not at cwd");
-    seed(workspaceServerBuild(), "// workspace");
+    seedWorkspaceServer("// workspace");
     const invokedFrom = path.join(tmpRoot, "tools");
     fs.mkdirSync(invokedFrom, { recursive: true });
     const realInvokedFrom = fs.realpathSync(invokedFrom);
@@ -513,20 +525,36 @@ describe("resolveMcpServerPath candidate order", () => {
   it("ignores a blank --mcp-server-path rather than failing on it", async () => {
     // yargs hands through an empty string for `--mcp-server-path=`; that is an
     // absent value, not a request for a file whose name is "".
-    seed(workspaceServerBuild(), "// workspace");
+    seedWorkspaceServer("// workspace");
 
     await runMcp({ mcpServerPath: "   " });
 
     expect(configuredServerPath()).toBe(workspaceServerBuild());
   });
 
-  it("prefers the workspace build over the installed package", async () => {
-    seed(workspaceServerBuild(), "// workspace");
+  it("prefers the installed package over the workspace build (SEC-11)", async () => {
+    seedWorkspaceServer("// workspace");
     seed(installedServerBuild(), "// installed");
 
     await runMcp();
 
-    expect(configuredServerPath()).toBe(workspaceServerBuild());
+    expect(configuredServerPath()).toBe(installedServerBuild());
+  });
+
+  it("skips a workspace build whose package is not @syncrona/mcp-server (SEC-11)", async () => {
+    // An untrusted checkout with its own packages/mcp-server must not be wired
+    // into the global client configs.
+    seedWorkspaceServer("// impostor", "evil-mcp-server");
+    hiddenFromLookup.add(BUNDLED_SIBLING);
+
+    await expect(runMcp()).rejects.toThrow(/Unable to find MCP server entrypoint\./);
+  });
+
+  it("skips a workspace build without a readable package.json (SEC-11)", async () => {
+    seed(workspaceServerBuild(), "// no manifest");
+    hiddenFromLookup.add(BUNDLED_SIBLING);
+
+    await expect(runMcp()).rejects.toThrow(/Unable to find MCP server entrypoint\./);
   });
 
   it("falls back to the installed @syncrona/mcp-server package", async () => {
@@ -535,6 +563,20 @@ describe("resolveMcpServerPath candidate order", () => {
     await runMcp();
 
     expect(configuredServerPath()).toBe(installedServerBuild());
+  });
+
+  it("prints the resolved entry point before writing any client config (SEC-11)", async () => {
+    seed(installedServerBuild(), "// installed");
+
+    await runMcp();
+
+    expect(mockLoggerInfo).toHaveBeenCalledWith(
+      `MCP server entry point: ${installedServerBuild()}`
+    );
+    const printedAt = mockLoggerInfo.mock.invocationCallOrder[
+      mockLoggerInfo.mock.calls.findIndex((c) => String(c[0]).startsWith("MCP server entry point:"))
+    ];
+    expect(printedAt).toBeLessThan(mockLoggerSuccess.mock.invocationCallOrder[0]);
   });
 
   it("finds the scoped server installed beside the CLI before an unscoped mcp-server", async () => {
@@ -561,7 +603,7 @@ describe("resolveMcpServerPath candidate order", () => {
 
 describe("writeMcpClientConfig", () => {
   beforeEach(() => {
-    seed(workspaceServerBuild(), "// built server");
+    seedWorkspaceServer("// built server");
   });
 
   it("merges into an existing config instead of replacing it", async () => {
@@ -666,7 +708,7 @@ describe("writeMcpClientConfig", () => {
 
 describe("writeMcpClientConfig — JSONC", () => {
   beforeEach(() => {
-    seed(workspaceServerBuild(), "// built server");
+    seedWorkspaceServer("// built server");
   });
 
   // VS Code's mcp.json is JSONC. JSON.parse rejected comments and trailing
@@ -719,7 +761,7 @@ describe("writeMcpClientConfig — JSONC", () => {
 
 describe("writeMcpClientConfig — VS Code schema", () => {
   beforeEach(() => {
-    seed(workspaceServerBuild(), "// built server");
+    seedWorkspaceServer("// built server");
   });
 
   // VS Code's mcp.json keys servers by `servers`; an entry under `mcpServers`
@@ -772,7 +814,7 @@ describe("writeMcpClientConfig — VS Code schema", () => {
 
 describe("writeMcpSecretsConfig", () => {
   beforeEach(() => {
-    seed(workspaceServerBuild(), "// built server");
+    seedWorkspaceServer("// built server");
   });
 
   const secrets = () =>
@@ -858,7 +900,7 @@ describe("writeMcpSecretsConfig", () => {
 
 describe("mcpCommand orchestration", () => {
   beforeEach(() => {
-    seed(workspaceServerBuild(), "// built server");
+    seedWorkspaceServer("// built server");
   });
 
   it("routes logging to stderr before anything else can write to stdout", async () => {
@@ -995,7 +1037,7 @@ describe("getWorkspaceRoot", () => {
     });
     const cwdSpy = jest.spyOn(process, "cwd").mockReturnValue(tmpRoot);
     try {
-      seed(workspaceServerBuild(), "// built server");
+      seedWorkspaceServer("// built server");
 
       await runMcp();
     } finally {

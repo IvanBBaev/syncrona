@@ -391,6 +391,15 @@ export interface RetryDelayOptions {
   random?: () => number;
   /** Defaults to `Date.now`. Only consulted for an HTTP-date `Retry-After`. */
   now?: () => number;
+  /**
+   * Backoff base in milliseconds. Defaults to `RETRY_BASE_DELAY_MS`, sized for
+   * a mirror sweep; an interactive caller (the MCP server) passes a smaller one.
+   */
+  baseMs?: number;
+  /** Ceiling of the computed backoff in milliseconds. Defaults to `RETRY_MAX_DELAY_MS`. */
+  maxMs?: number;
+  /** Ceiling applied to a `Retry-After` header. Defaults to `RETRY_AFTER_MAX_MS`. */
+  retryAfterMaxMs?: number;
 }
 
 /**
@@ -447,7 +456,7 @@ export function computeRetryDelay(
 ): number {
   const fromHeader = parseRetryAfter(retryAfterHeader, options.now ?? Date.now);
   if (fromHeader !== null) {
-    return Math.min(fromHeader, RETRY_AFTER_MAX_MS);
+    return Math.min(fromHeader, options.retryAfterMaxMs ?? RETRY_AFTER_MAX_MS);
   }
   const random = options.random ?? Math.random;
   // A negative, fractional or non-finite attempt is a caller bug; clamp rather
@@ -455,7 +464,10 @@ export function computeRetryDelay(
   const safeAttempt = Number.isFinite(attempt) && attempt > 0 ? Math.floor(attempt) : 0;
   // A large attempt makes 2**n overflow to Infinity; Math.min turns that into
   // the cap, so no separate guard on the exponent is needed.
-  const ceiling = Math.min(RETRY_MAX_DELAY_MS, RETRY_BASE_DELAY_MS * 2 ** safeAttempt);
+  const ceiling = Math.min(
+    options.maxMs ?? RETRY_MAX_DELAY_MS,
+    (options.baseMs ?? RETRY_BASE_DELAY_MS) * 2 ** safeAttempt
+  );
   return Math.round(random() * ceiling);
 }
 

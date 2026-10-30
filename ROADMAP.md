@@ -643,7 +643,7 @@ decided (ER-17).
 | ER-13 | `init` for every auth method, with no secrets written to `.env` | DX R-03 | 📋 | 4 |
 | ER-14 | Incremental mutation testing in CI; pin the 20% mass-delete boundary | QA R01, R02 | 📋 | 5 |
 | ER-15 | CLI end-to-end tests for destructive paths (push `--prune`, repair `--apply --prune`, mass-delete limits) | QA R03 | 📋 | 6 |
-| ER-16 | MCP retry honours `Retry-After`; pin the CLI version that the MCP server launches | ARCH REC-01, REC-02; SEC R-11 | 📋 | 6 |
+| ER-16 | MCP retry honours `Retry-After`; pin the CLI version that the MCP server launches | ARCH REC-01, REC-02; SEC R-11 | ✅ | 6 |
 
 ### P1 — next release enablers (169 h)
 
