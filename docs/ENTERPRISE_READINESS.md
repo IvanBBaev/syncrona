@@ -66,7 +66,9 @@ planned — reopened only when users ask for it (an issue, a pilot requirement).
 ## 2. Distribution & release (D5)
 - ✅ **npm publish** — DONE 2026-08-17: the `@syncrona` scope is claimed with 2FA
   and an automation token, released from the `Release` workflow
-  (`changeset publish`, exposed locally as `npm run release`). 0.9.1 covered the
+  (since ER-19: build → publish → tag jobs over packed, checksummed tarballs,
+  published leaves first and safe to re-run; `npm run release` refuses outside
+  GitHub Actions). 0.9.1 covered the
   14 packages that existed at the time; **1.0.0 is live for all 16**
   (`@syncrona/redaction` and `@syncrona/mirror` joined as first publishes at
   0.9.3) — `.changeset/config.json` fixes `syncrona` and `@syncrona/*` in one

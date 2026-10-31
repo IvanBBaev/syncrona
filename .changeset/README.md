@@ -21,11 +21,11 @@ It records intended version bumps and changelog entries for the publishable
    npm run version-packages   # bumps versions + writes CHANGELOG entries
    ```
 
-3. Publish (owner step — needs npm scope ownership + 2FA):
-
-   ```bash
-   npm run release            # builds, then `changeset publish`
-   ```
+3. Publish: land the bump on `main` and push the tag `v<version>`. The
+   `Release` workflow builds, packs and publishes every package leaves first,
+   then tags them. Nothing is published from a laptop — `npm run release`
+   refuses outside GitHub Actions. The runbook (recovery, dist-tags,
+   deprecation) is `packages/mcp-server/docs/release-governance.md`.
 
 ## Notes
 

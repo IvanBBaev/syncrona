@@ -65,6 +65,13 @@ not publish: a manual dispatch from any branch but `main`, a `v*` tag that does
 not name the shared package version, and a tag on a commit that is not on
 `main`. Releases are queued one at a time and never cancelled mid-publish.
 
+The workflow then splits into a read-only build job that packs checksummed
+tarballs, a publish job that publishes them leaves first and skips versions npm
+already has (a failed release is finished by re-running it), and a tag job that is
+the only one allowed to push. The runbook, with partial-publish recovery,
+dist-tags and deprecation, is
+[`release-governance.md`](packages/mcp-server/docs/release-governance.md).
+
 ## Sustainability & continuity
 
 - **Knowledge is in the repo, not a head:** architecture docs, a detailed

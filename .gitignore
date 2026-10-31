@@ -95,3 +95,6 @@ junit.xml
 .DS_Store
 # servicenow-mcp write journal and record exports (instance data; never publish via Pages)
 docs/instance/
+
+# ER-19: release job output (scripts/publish-tarballs.mjs --pack)
+release-tarballs/

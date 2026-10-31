@@ -27,11 +27,11 @@ human-facing summary of them.
 | | |
 |---|---|
 | Release target | `v1.3.0` — "Brownfield & safe-by-default" (current version `1.2.0`, published 2026-10-20) |
-| Progress | **67.3 %** — 104 h of 154.5 h earned |
-| Remaining | **50.5 h** Opus 5.5 (37.5 h workable now, 13 h blocked) |
+| Progress | **72.2 %** — 111.5 h of 154.5 h earned |
+| Remaining | **43 h** Opus 5.5 (30 h workable now, 13 h blocked) |
 | Blocked by | owner: personal PDIs on two release families (ER-28), 5 interviews and 1 pilot (ER-35), the go to tag and publish (REL) |
 | Calibration | ER estimates from the 2026-10-29 expert review; ER-01…ER-08 and ER-12…ER-16 landed 2026-10-29…10-30 roughly on estimate (one item per session, 1–10 h each) |
-| Updated | 2026-10-31 at `6a69ece` |
+| Updated | 2026-10-31 at `d5e7136` |
 
 | ID | Item | Source | Status | Est h |
 |---|---|---|---|---|
@@ -53,7 +53,7 @@ human-facing summary of them.
 | ER-16 | MCP retry honours `Retry-After`; pinned CLI version for the MCP server | ROADMAP ER table, P0 | `done` | 6 |
 | ER-17 | Define v1.3.0 and the scope tiers (Core / Supported / Experimental) | ROADMAP ER table, P1 | `done` | 4 |
 | ER-18 | One positioning message; README first screen | ROADMAP ER table, P1 | `done` | 5 |
-| ER-19 | Split release jobs, npm OIDC trusted publishing, runbook, rulesets (owner applies the npm/GitHub settings) | ROADMAP ER table, P1 | `open` | 7.5 |
+| ER-19 | Split release jobs, npm OIDC trusted publishing, runbook, rulesets (owner applies the npm/GitHub settings) | ROADMAP ER table, P1 | `done` | 7.5 |
 | ER-20 | Node 24 support and CI legs | ROADMAP ER table, P1 | `open` | 4 |
 | ER-21 | Dependabot groups, cooldown, auto-merge | ROADMAP ER table, P1 | `open` | 2 |
 | ER-24 | Consent before `init` edits MCP client configs; MCP quickstart | ROADMAP ER table, P1 | `done` | 7 |
@@ -76,6 +76,7 @@ human-facing summary of them.
 - 2026-10-31 `7915e13` — 64.1 %, 55.5 h left (+4.6 pp since last; ER-24 done: `init` asks before it edits MCP client configs, global configs only with `--mcp-clients`, `.bak` backups, a Claude Code `.mcp.json` target and an npm-based MCP quickstart)
 - 2026-10-31 `4b83032` — 66.0 %, 52.5 h left (+1.9 pp since last; ER-33 done: the Pages artifact is built from an explicit allowlist — the site and user docs only — so business and planning docs stay in the repo but off the site, and `lint:pages` fails on any unclassified file under `docs/`)
 - 2026-10-31 `6a69ece` — 67.3 %, 50.5 h left (+1.3 pp since last; ER-45 planning hygiene landed outside the target; ER-09 done: `release.yml` runs `scripts/release-guard.mjs` before install — dispatch only from main, a `v*` tag must match the lockstep version and sit on main — and queues releases with `concurrency` and job timeouts)
+- 2026-10-31 `d5e7136` — 72.2 %, 43 h left (+4.9 pp since last; ER-19 done: `release.yml` splits into a read-only build job that packs checksummed tarballs, a publish job that publishes them leaves first and skips versions already on npm, and a tag job; release runbook with partial-publish recovery, dist-tags and deprecation; `scripts/apply-repo-protection.sh` for the owner. OIDC trusted publishing stays an owner step)
 <!-- release-progress:end -->
 
 - **Current version:** `1.2.0` — tagged `v1.2.0` on 2026-10-20 and published on npm
@@ -349,7 +350,7 @@ ER-10 brought the status prose of this document up to 1.2.0. ER-17 defined the n
 |---|---|---|---|---|
 | ER-17 | Define v1.3.0 "Brownfield & safe-by-default" and the scope tiers | PM R-06, R-07 | ✅ | 4 |
 | ER-18 | One positioning message; README first screen | PM R-05, DX R-02 | ✅ | 5 |
-| ER-19 | Split release jobs, npm OIDC trusted publishing, release runbook, rulesets | OPS R-02…R-04, R-14; SEC R-05 | 📋 + owner step | 7.5 |
+| ER-19 | Split release jobs, npm OIDC trusted publishing, release runbook, rulesets | OPS R-02…R-04, R-14; SEC R-05 | ✅ (owner: npm trusted publisher + `npm-publish` environment for OIDC, run `scripts/apply-repo-protection.sh`) | 7.5 |
 | ER-20 | Node 24 support (undici-based fetch for mTLS/proxy) and matching CI legs | OPS R-05 | 📋 | 4 |
 | ER-21 | Dependabot: land the group PRs, add a cooldown and auto-merge for minor/patch | OPS R-06 | 📋 | 2 |
 | ER-22 | Single-source, strict (Zod) MCP tool definitions with `outputSchema` | ARCH REC-05; MCP R-03, R-08 | 📋 | 16 |

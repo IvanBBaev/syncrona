@@ -45,7 +45,7 @@
     "mcp:build": "npm --workspace @syncrona/mcp-server run build",
     "changeset": "changeset",
     "version-packages": "changeset version && node scripts/sync-root-version.mjs",
-    "release": "npm run build && changeset publish"
+    "release": "node scripts/publish-tarballs.mjs --publish release-tarballs"
   },
   "author": "Ivan Baev",
   "license": "GPL-3.0-or-later",
