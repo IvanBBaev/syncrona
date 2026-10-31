@@ -13,15 +13,18 @@ name: Pages
 # changes (`paths: docs/**`), so dependency bumps no longer trigger a deploy at
 # all, and (2) the `concurrency` block below serializes the deploys that remain.
 #
-# The content is served verbatim: `docs/.nojekyll` marks it as plain static
-# HTML, so `upload-pages-artifact` uploads the whole `docs/` tree unchanged —
-# identical to what the legacy build served.
+# The content is served verbatim (`docs/.nojekyll` marks it as plain static
+# HTML), but not the whole `docs/` tree: `scripts/pages-artifact.mjs` copies an
+# explicit allowlist (the site and the user documentation) into `_site`, so
+# business and planning documents stay in the repository and out of the
+# published site, and a new document is private until it is listed (D8, ER-33).
 
 on:
   push:
     branches: [main]
     paths:
       - "docs/**"
+      - "scripts/pages-artifact.mjs"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -46,10 +49,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-      - name: Upload docs/ as the Pages artifact
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 22
+      - name: Check the Pages allowlist
+        run: node scripts/pages-artifact.mjs --check
+      - name: Copy the allowlisted site and docs into _site
+        run: node scripts/pages-artifact.mjs --out _site
+      - name: Upload _site as the Pages artifact
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
-          path: docs
+          path: _site
 
   deploy:
     name: Deploy to GitHub Pages

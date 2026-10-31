@@ -27,11 +27,11 @@ human-facing summary of them.
 | | |
 |---|---|
 | Release target | `v1.3.0` — "Brownfield & safe-by-default" (current version `1.2.0`, published 2026-10-20) |
-| Progress | **64.1 %** — 99 h of 154.5 h earned |
-| Remaining | **55.5 h** Opus 5.5 (42.5 h workable now, 13 h blocked) |
+| Progress | **66.0 %** — 102 h of 154.5 h earned |
+| Remaining | **52.5 h** Opus 5.5 (39.5 h workable now, 13 h blocked) |
 | Blocked by | owner: personal PDIs on two release families (ER-28), 5 interviews and 1 pilot (ER-35), the go to tag and publish (REL) |
 | Calibration | ER estimates from the 2026-10-29 expert review; ER-01…ER-08 and ER-12…ER-16 landed 2026-10-29…10-30 roughly on estimate (one item per session, 1–10 h each) |
-| Updated | 2026-10-31 at `7915e13` |
+| Updated | 2026-10-31 at `4b83032` |
 
 | ID | Item | Source | Status | Est h |
 |---|---|---|---|---|
@@ -61,7 +61,7 @@ human-facing summary of them.
 | ER-28 | Live re-verification on personal PDIs across two release families | ROADMAP ER table, P1; D6 | `blocked-owner` | 10 |
 | ER-31 | Error UX: shared missing-credentials error; error-first usage | ROADMAP ER table, P1 | `open` | 5 |
 | ER-32 | Changelog repair | ROADMAP ER table, P1 | `open` | 2.5 |
-| ER-33 | Curate the GitHub Pages artifact | ROADMAP ER table, P1; D8 | `open` | 3 |
+| ER-33 | Curate the GitHub Pages artifact | ROADMAP ER table, P1; D8 | `done` | 3 |
 | ER-35 | Demand validation: 5 interviews and 1 pilot (the kit is engineering work; the interviews are the owner's) | ROADMAP ER table, P1; D11 | `blocked-owner` | 2 |
 | ER-37 | CAB pack: write footprint, endpoints, role matrix, readiness docs | ROADMAP ER table, P1 | `open` | 6 |
 | REL | Tag `v1.3.0` and publish through the guarded release workflow | ROADMAP "v1.3.0" section | `blocked-owner` | 1 |
@@ -74,6 +74,7 @@ human-facing summary of them.
 - 2026-10-30 `5b9a8b1` — 56.3 %, 67.5 h left (target re-set by owner decision D4 and ER-17: `v1.1.0` → `v1.3.0` "Brownfield & safe-by-default", so the percentage restarts on the new scope. `v1.1.0` shipped and `v1.2.0` followed on 2026-10-20; the `v1.1.0` rows are dropped with the old target, CLEAN among them, because D6 moves live evidence to a personal PDI and leaves the shared vendor instance. New rows: the 29 ER items of the synthesis scope with their review estimates (153.5 h) plus REL (1 h). ER-01…ER-08, ER-10, ER-12…ER-17 done)
 - 2026-10-30 `6ee45d7` — 59.5 %, 62.5 h left (+3.2 pp since last; ER-18 done: one positioning message in the README first screen, site hero and npm descriptions, plus a five-command quick start)
 - 2026-10-31 `7915e13` — 64.1 %, 55.5 h left (+4.6 pp since last; ER-24 done: `init` asks before it edits MCP client configs, global configs only with `--mcp-clients`, `.bak` backups, a Claude Code `.mcp.json` target and an npm-based MCP quickstart)
+- 2026-10-31 `4b83032` — 66.0 %, 52.5 h left (+1.9 pp since last; ER-33 done: the Pages artifact is built from an explicit allowlist — the site and user docs only — so business and planning docs stay in the repo but off the site, and `lint:pages` fails on any unclassified file under `docs/`)
 <!-- release-progress:end -->
 
 - **Current version:** `1.2.0` — tagged `v1.2.0` on 2026-10-20 and published on npm
@@ -684,7 +685,7 @@ ER-10 brought the status prose of this document up to 1.2.0. ER-17 defined the n
 | ER-30 | `@syncrona/workspace` package and a shared CI/CD domain module | ARCH REC-03, REC-15 | 🔒 2.0 | 20 |
 | ER-31 | Error UX: a shared "missing credentials" error naming `syncrona login`; error-first usage output | DX R-06, R-08 | 📋 | 5 |
 | ER-32 | Changelog repair (compare links, legacy tail) | OPS R-08 | 📋 | 2.5 |
-| ER-33 | Curate the GitHub Pages artifact (publish only site content) | DX R-07, OPS R-17 | 📋 | 3 |
+| ER-33 | Curate the GitHub Pages artifact (publish only site content) | DX R-07, OPS R-17 | ✅ | 3 |
 | ER-34 | Claude Code plugin with skills for the core workflows | MCP R-10 | 📋 | 8 |
 | ER-35 | Demand validation (5 interviews, 1 brownfield pilot) and an adoption funnel | PM R-09, R-10 | 📋 + owner step | 2 + owner |
 | ER-36 | Community and npm hygiene: CODEOWNERS, PR template, starter issues, package metadata, changeset status check | PM R-13, OPS R-13 | 📋 | 3 |
