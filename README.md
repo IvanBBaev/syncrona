@@ -142,6 +142,7 @@ Supported commands are covered by the stability promise; Experimental ones
     - [How do I Add New Scripts?](#how-do-i-add-new-scripts)
     - [How do I work with multiple instances?](#how-do-i-work-with-multiple-instances)
     - [How do I work with several scoped apps in one repo?](#how-do-i-work-with-several-scoped-apps-in-one-repo)
+    - [Does the GPL apply to my ServiceNow code?](#does-the-gpl-apply-to-my-servicenow-code)
     - [Getting unstuck](#getting-unstuck)
   - [Examples](#examples)
   - [Plugin List](#plugin-list)
@@ -1307,6 +1308,17 @@ which instance and credential source are active. Full guide:
 Treat each scope as its own project under `packages/`, run commands from the
 scope directory, and share `node_modules`/plugins at the root. Full guide:
 [docs/MONOREPO_GUIDE.md](docs/MONOREPO_GUIDE.md).
+
+### Does the GPL apply to my ServiceNow code?
+
+No. The GPL covers SyncroNow AI's own code, not the work you do with it. Using
+the CLI or the MCP server to download, edit, build, push or deploy your scoped
+applications does not put your scripts, records or update sets under the GPL —
+GPL-3.0 section 2 says output is covered only when it, given its content, is
+itself a covered work. The GPL's terms do apply when you distribute SyncroNow
+AI, a modified copy of it, or a program that incorporates its `@syncrona/*`
+packages. This is a summary, not legal advice; the [LICENSE](LICENSE) is
+authoritative.
 
 ### Getting unstuck
 

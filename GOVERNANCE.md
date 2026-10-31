@@ -85,4 +85,7 @@ dist-tags and deprecation, is
 ## Contributing
 
 See `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md`. Contributions are accepted under
-the project license (GPL-3.0-or-later).
+the project license (GPL-3.0-or-later), inbound = outbound, and every commit a
+pull request adds carries a Developer Certificate of Origin sign-off
+(`git commit -s`), checked by the `dco` CI job. There is no CLA, so relicensing would need
+every contributor's consent.

@@ -268,6 +268,21 @@ or `npm --workspace syncrona test`. Running `npx jest <file>` from the
 **repo root** falls back to Babel and fails to parse TypeScript (`as` casts);
 that's a runner-resolution quirk, not a code error.
 
+## Developer Certificate of Origin
+
+Contributions are accepted under the
+[Developer Certificate of Origin 1.1](https://developercertificate.org/) and
+the project license (GPL-3.0-or-later). By adding a `Signed-off-by:` trailer
+to a commit you certify that you wrote the change, or otherwise have the right
+to submit it under that license. There is no separate CLA.
+
+- Sign every commit with your real name and the e-mail you commit with:
+  `git commit -s` adds `Signed-off-by: Your Name <you@example.com>`.
+- Forgot it? `git rebase --signoff origin/main` signs the commits of your
+  branch; then force-push the branch.
+- The `dco` job in CI (`scripts/check-dco.mjs`) checks every commit a pull
+  request adds; merge commits and bot accounts such as Dependabot are exempt.
+
 ## Conventions
 
 - **Coverage is a ratchet.** `packages/core/jest.config.cjs` thresholds may be
