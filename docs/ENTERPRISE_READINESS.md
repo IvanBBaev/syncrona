@@ -5,7 +5,8 @@ enterprise can adopt. Companion to [BUSINESS_ANALYSIS.md](BUSINESS_ANALYSIS.md)
 (§10 enterprise gate) and the engineering `TODO`/`DONE`. Status as of 2026-08-25.
 
 Legend: ✅ done · 🟡 AI-completable (in-repo, scheduled) · 🔴 owner-gated
-(needs an account, a credential, a live instance, or a decision).
+(needs an account, a credential, a live instance, or a decision) · ⏸ not
+planned — reopened only when users ask for it (an issue, a pilot requirement).
 
 ## 1. Authentication & security
 - ✅ **OAuth 2.0 (CLI)** — password grant, Bearer + refresh, `SN_OAUTH_*`; Basic
@@ -23,8 +24,8 @@ Legend: ✅ done · 🟡 AI-completable (in-repo, scheduled) · 🔴 owner-gated
   gains a method picker + non-interactive flags; cert/JWT keys are referenced by
   path, never copied into the encrypted store. Backward-compatible: absent config
   infers Basic or OAuth-password exactly as before.
-- 🔴 **SSO / authorization-code grant** — interactive browser flow; needs product
-  decision + per-instance OAuth app config. (Non-interactive service auth is now
+- ⏸ **SSO / authorization-code grant** — interactive browser flow; needs a
+  per-instance OAuth app. Not planned (2026-10-30); reopened on demand. (Non-interactive service auth is now
   fully covered by the methods above.)
 - ✅ **At-rest credential strength (AR2)** — DONE: the store key is resolved via
   `SYNCRONA_STORE_KEY` (explicit 32-byte key for CI / secrets managers) > OS
@@ -72,9 +73,11 @@ Legend: ✅ done · 🟡 AI-completable (in-repo, scheduled) · 🔴 owner-gated
   version group, so a new package joins the lockstep without any config change.
   The 1.0.0 run (2026-08-25) is also the first where the per-package git tags
   were actually created and pushed.
-- 🔴 **Homebrew tap** — create `homebrew-tap` repo + Formula + release action.
-- 🔴 **Windows** — PowerShell install script + Windows Credential Manager (and
-  native-Windows support beyond WSL).
+- ⏸ **Homebrew tap** — the formula template and a dormant release job exist; the
+  tap repository is not planned (2026-10-30) and is reopened on demand.
+- ⏸ **Native Windows installer** — an unverified PowerShell install script
+  exists; Windows Credential Manager works through the OS keychain backend.
+  Not planned (2026-10-30); on Windows the CLI runs inside WSL2.
 - ✅ **Release automation (G6)** — DONE: Changesets wired in (`.changeset/`,
   `npm run changeset` / `version-packages` / `release`); all `@syncrona/*`
   packages version in lockstep.
@@ -135,8 +138,8 @@ Legend: ✅ done · 🟡 AI-completable (in-repo, scheduled) · 🔴 owner-gated
 4. 🔴 **IP/provenance clearance** — gates everything public.
 5. 🔴 **Decide brand + repo-public + npm scope/2FA** (one decision block).
 6. ✅ **Keychain (AR2) + G6 changesets + module boundaries (G10)** — done.
-7. 🔴 **Distribution (Homebrew/Windows) + compatibility matrix + SLA** — needs
-   accounts, live instances, and a support model.
+7. 🔴 **Compatibility matrix + SLA** — needs live instances and a support
+   model. (Homebrew and a Windows installer: ⏸ not planned.)
 8. **Cut 1.0** once the gates above are green and the `repo-standard` Definition
    of Done is met.
 

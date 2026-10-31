@@ -56,9 +56,10 @@ Versus first-party tooling SyncroNow AI still lacks **full SSO** (OAuth password
 client-credentials and JWT-bearer grants ship, plus inbound REST API key and
 mutual TLS — but not the authorization-code/SSO flow; see
 [SECURITY.md](../SECURITY.md)), a **support SLA**, and distribution beyond npm
-(`npx syncrona` works since 0.9.1; a Homebrew tap and a native Windows installer
-do not exist yet). These are the active priorities — see the roadmap in
-[BUSINESS_ANALYSIS.md](BUSINESS_ANALYSIS.md) §8.
+(`npx syncrona` works since 0.9.1; there is no Homebrew tap or native Windows
+installer — on Windows it runs inside WSL2). The SSO flow, the Homebrew tap and
+the Windows installer are not planned for now: each is reopened when users ask
+for it, so if one blocks you, open an issue.
 
 Versus the ServiceNow SDK specifically:
 

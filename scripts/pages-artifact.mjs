@@ -54,6 +54,7 @@ export const INTERNAL = [
   "VALIDATION_INTERVIEWS.md",
   "ai/",
   "design/",
+  "history/",
 ];
 
 function covers(entry, file) {
