@@ -60,6 +60,11 @@ Releases use Changesets and are **owner-gated** (npm scope ownership + 2FA, IP
 clearance) — see `.github/workflows/release.yml`. Versions move in lockstep
 across the `@syncrona/*` packages.
 
+Before anything is built, `scripts/release-guard.mjs` refuses a run that must
+not publish: a manual dispatch from any branch but `main`, a `v*` tag that does
+not name the shared package version, and a tag on a commit that is not on
+`main`. Releases are queued one at a time and never cancelled mid-publish.
+
 ## Sustainability & continuity
 
 - **Knowledge is in the repo, not a head:** architecture docs, a detailed

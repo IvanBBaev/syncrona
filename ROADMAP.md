@@ -27,11 +27,11 @@ human-facing summary of them.
 | | |
 |---|---|
 | Release target | `v1.3.0` — "Brownfield & safe-by-default" (current version `1.2.0`, published 2026-10-20) |
-| Progress | **66.0 %** — 102 h of 154.5 h earned |
-| Remaining | **52.5 h** Opus 5.5 (39.5 h workable now, 13 h blocked) |
+| Progress | **67.3 %** — 104 h of 154.5 h earned |
+| Remaining | **50.5 h** Opus 5.5 (37.5 h workable now, 13 h blocked) |
 | Blocked by | owner: personal PDIs on two release families (ER-28), 5 interviews and 1 pilot (ER-35), the go to tag and publish (REL) |
 | Calibration | ER estimates from the 2026-10-29 expert review; ER-01…ER-08 and ER-12…ER-16 landed 2026-10-29…10-30 roughly on estimate (one item per session, 1–10 h each) |
-| Updated | 2026-10-31 at `4b83032` |
+| Updated | 2026-10-31 at `6a69ece` |
 
 | ID | Item | Source | Status | Est h |
 |---|---|---|---|---|
@@ -43,7 +43,7 @@ human-facing summary of them.
 | ER-06 | Safe-by-default MCP surface (auto-pull off, scope allowlist, production refusal, `core` toolset) | ROADMAP ER table, P0 | `done` | 10 |
 | ER-07 | Optimistic concurrency and scope re-verification on push | ROADMAP ER table, P0 | `done` | 10 |
 | ER-08 | Update-set guard and the preference-race fix | ROADMAP ER table, P0 | `done` | 9 |
-| ER-09 | Release guards: tag/version/branch checks before publish | ROADMAP ER table, P0 | `open` | 2 |
+| ER-09 | Release guards: tag/version/branch checks before publish | ROADMAP ER table, P0 | `done` | 2 |
 | ER-10 | Status truth across the status docs plus a drift gate | ROADMAP ER table, P0 | `done` | 5 |
 | ER-11 | IP/provenance dossier and trademark check (engineering part; owner files the evidence bundle) | ROADMAP ER table, P0 | `open` | 4 |
 | ER-12 | Side-effect-free `--help` | ROADMAP ER table, P0 | `done` | 3 |
@@ -75,6 +75,7 @@ human-facing summary of them.
 - 2026-10-30 `6ee45d7` — 59.5 %, 62.5 h left (+3.2 pp since last; ER-18 done: one positioning message in the README first screen, site hero and npm descriptions, plus a five-command quick start)
 - 2026-10-31 `7915e13` — 64.1 %, 55.5 h left (+4.6 pp since last; ER-24 done: `init` asks before it edits MCP client configs, global configs only with `--mcp-clients`, `.bak` backups, a Claude Code `.mcp.json` target and an npm-based MCP quickstart)
 - 2026-10-31 `4b83032` — 66.0 %, 52.5 h left (+1.9 pp since last; ER-33 done: the Pages artifact is built from an explicit allowlist — the site and user docs only — so business and planning docs stay in the repo but off the site, and `lint:pages` fails on any unclassified file under `docs/`)
+- 2026-10-31 `6a69ece` — 67.3 %, 50.5 h left (+1.3 pp since last; ER-45 planning hygiene landed outside the target; ER-09 done: `release.yml` runs `scripts/release-guard.mjs` before install — dispatch only from main, a `v*` tag must match the lockstep version and sit on main — and queues releases with `concurrency` and job timeouts)
 <!-- release-progress:end -->
 
 - **Current version:** `1.2.0` — tagged `v1.2.0` on 2026-10-20 and published on npm
@@ -333,7 +334,7 @@ ER-10 brought the status prose of this document up to 1.2.0. ER-17 defined the n
 | ER-06 | Safe-by-default MCP surface: auto-pull off, scope allowlist, production refusal, background-script tools opt-in, a safe `core` toolset (follow-ups: credential-profile forwarding to the startup pull, ATF through `sn_cicd`) | SNA R06, R05, R07; MCP R-12; PM R-08 | ✅ | 10 |
 | ER-07 | Optimistic concurrency on push (detect edits made on the instance after the pull) and re-verify scope before write | SNA R01, R04 | ✅ | 10 |
 | ER-08 | Update-set guard (refuse Default and foreign-app sets) and fix the update-set preference race | SNA R03, R02 | ✅ | 9 |
-| ER-09 | Release guards: tag/version/branch checks before publish | OPS R-01 | 📋 + owner step | 2 |
+| ER-09 | Release guards: tag/version/branch checks before publish | OPS R-01 | ✅ (owner: `release` environment later, D5) | 2 |
 | ER-10 | Status truth across SECURITY / ROADMAP / PRODUCT_STATE / root `package.json`, plus a drift gate | PM R-04, OPS R-18, QA R15 | ✅ | 5 |
 | ER-11 | IP/provenance dossier, private evidence bundle of pre-squash refs, trademark check | PM R-01…R-03, R-11 | 📋 + owner step | 4 + owner |
 | ER-12 | Side-effect-free `--help` (no credential-store access) | DX R-01 | ✅ | 3 |
