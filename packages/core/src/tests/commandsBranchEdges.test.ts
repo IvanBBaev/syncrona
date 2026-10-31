@@ -123,7 +123,7 @@ jest.unstable_mockModule("../logMessages.js", () => ({
 }));
 
 jest.unstable_mockModule("../wizard.js", () => ({ startWizard: jest.fn() }));
-jest.unstable_mockModule("../mcpCommand.js", () => ({ mcpCommand: jest.fn() }));
+jest.unstable_mockModule("../mcpCommand.js", () => ({ mcpCommand: jest.fn(), initMcpStep: jest.fn() }));
 
 jest.unstable_mockModule("inquirer", () => ({
   __esModule: true,

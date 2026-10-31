@@ -43,6 +43,10 @@ export type InitCmdArgs = Sync.SharedCmdArgs & {
   scope?: string;
   /** `--vendor-prefix`: skips the instance lookup. */
   vendorPrefix?: string;
+  /** `--no-mcp`: skip the MCP client configuration step. */
+  mcp?: boolean;
+  /** `--mcp-clients`: configure these MCP clients without asking. */
+  mcpClients?: string | string[];
 };
 
 /** The `sys_app` insert body. */

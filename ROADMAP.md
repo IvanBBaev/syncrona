@@ -27,11 +27,11 @@ human-facing summary of them.
 | | |
 |---|---|
 | Release target | `v1.3.0` — "Brownfield & safe-by-default" (current version `1.2.0`, published 2026-10-20) |
-| Progress | **59.5 %** — 92 h of 154.5 h earned |
-| Remaining | **62.5 h** Opus 5.5 (49.5 h workable now, 13 h blocked) |
+| Progress | **64.1 %** — 99 h of 154.5 h earned |
+| Remaining | **55.5 h** Opus 5.5 (42.5 h workable now, 13 h blocked) |
 | Blocked by | owner: personal PDIs on two release families (ER-28), 5 interviews and 1 pilot (ER-35), the go to tag and publish (REL) |
 | Calibration | ER estimates from the 2026-10-29 expert review; ER-01…ER-08 and ER-12…ER-16 landed 2026-10-29…10-30 roughly on estimate (one item per session, 1–10 h each) |
-| Updated | 2026-10-30 at `6ee45d7` |
+| Updated | 2026-10-31 at `7915e13` |
 
 | ID | Item | Source | Status | Est h |
 |---|---|---|---|---|
@@ -56,7 +56,7 @@ human-facing summary of them.
 | ER-19 | Split release jobs, npm OIDC trusted publishing, runbook, rulesets (owner applies the npm/GitHub settings) | ROADMAP ER table, P1 | `open` | 7.5 |
 | ER-20 | Node 24 support and CI legs | ROADMAP ER table, P1 | `open` | 4 |
 | ER-21 | Dependabot groups, cooldown, auto-merge | ROADMAP ER table, P1 | `open` | 2 |
-| ER-24 | Consent before `init` edits MCP client configs; MCP quickstart | ROADMAP ER table, P1 | `open` | 7 |
+| ER-24 | Consent before `init` edits MCP client configs; MCP quickstart | ROADMAP ER table, P1 | `done` | 7 |
 | ER-25 | Credential hardening | ROADMAP ER table, P1 | `open` | 6.5 |
 | ER-28 | Live re-verification on personal PDIs across two release families | ROADMAP ER table, P1; D6 | `blocked-owner` | 10 |
 | ER-31 | Error UX: shared missing-credentials error; error-first usage | ROADMAP ER table, P1 | `open` | 5 |
@@ -73,6 +73,7 @@ human-facing summary of them.
 - 2026-10-16 `8e460d2` — 98.3 %, 2 h left (±0 pp; 51 commits since `58e3438`, all post-release and outside the `v1.1.0` target: the SDK-native parity plan (flow/action/playbook/legacy-workflow documents WP2, native Fluent compiler key conflicts WP4, native `fluent build`) and core review round 27, now 34 pending changesets (18 minor). That plan lives in local-only `docs/ai/` and the roadmap names no next release yet, so the target stays `v1.1.0`. CLEAN is still owner-blocked)
 - 2026-10-30 `5b9a8b1` — 56.3 %, 67.5 h left (target re-set by owner decision D4 and ER-17: `v1.1.0` → `v1.3.0` "Brownfield & safe-by-default", so the percentage restarts on the new scope. `v1.1.0` shipped and `v1.2.0` followed on 2026-10-20; the `v1.1.0` rows are dropped with the old target, CLEAN among them, because D6 moves live evidence to a personal PDI and leaves the shared vendor instance. New rows: the 29 ER items of the synthesis scope with their review estimates (153.5 h) plus REL (1 h). ER-01…ER-08, ER-10, ER-12…ER-17 done)
 - 2026-10-30 `6ee45d7` — 59.5 %, 62.5 h left (+3.2 pp since last; ER-18 done: one positioning message in the README first screen, site hero and npm descriptions, plus a five-command quick start)
+- 2026-10-31 `7915e13` — 64.1 %, 55.5 h left (+4.6 pp since last; ER-24 done: `init` asks before it edits MCP client configs, global configs only with `--mcp-clients`, `.bak` backups, a Claude Code `.mcp.json` target and an npm-based MCP quickstart)
 <!-- release-progress:end -->
 
 - **Current version:** `1.2.0` — tagged `v1.2.0` on 2026-10-20 and published on npm
@@ -674,7 +675,7 @@ ER-10 brought the status prose of this document up to 1.2.0. ER-17 defined the n
 | ER-21 | Dependabot: land the group PRs, add a cooldown and auto-merge for minor/patch | OPS R-06 | 📋 | 2 |
 | ER-22 | Single-source, strict (Zod) MCP tool definitions with `outputSchema` | ARCH REC-05; MCP R-03, R-08 | 📋 | 16 |
 | ER-23 | Consolidate the 63 tools to about 25 plus toolsets; rewrite tool descriptions | MCP R-06, R-07 | 📋 | 14 |
-| ER-24 | Consent before `init` edits MCP client configs; MCP quickstart around npm | DX R-04, R-05; MCP R-13 | 📋 | 7 |
+| ER-24 | Consent before `init` edits MCP client configs; MCP quickstart around npm | DX R-04, R-05; MCP R-13 | ✅ | 7 |
 | ER-25 | Credential hardening: refuse the machine-key fallback when a strong key is active, a rewrap command, https-only MCP base URL, redacted 0600 diagnostic log | SEC R-06, R-08, R-10 | 📋 | 6.5 |
 | ER-26 | MCP stdio end-to-end tests and shared test infrastructure | QA R06, R08, R09 | 📋 | 6.5 |
 | ER-27 | Record/replay contract layer, nightly live job, release-family matrix | QA R04, R13; SNA R08 | 📋 + owner step | 20 |

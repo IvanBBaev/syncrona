@@ -42,9 +42,16 @@ npm run --workspace=@syncrona/mcp-server test
 
 ## Run
 
+In a scoped app project, install it next to the CLI and let the CLI write the
+client configs (see the [MCP quickstart](../../docs/mcp-quickstart.md)):
+
 ```bash
-node packages/mcp-server/dist/index.js
+npm i -D syncrona @syncrona/mcp-server
+npx syncrona mcp --no-start      # .vscode/mcp.json + .mcp.json; --mcp-clients for others
+npx syncrona-mcp-server          # or start it directly
 ```
+
+From this repository: `node packages/mcp-server/dist/index.js`.
 
 This server communicates over stdio (MCP standard transport).
 

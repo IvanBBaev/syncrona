@@ -29,7 +29,7 @@ import {
   scopeCheck,
   logErrorHint,
 } from "./commandHelpers.js";
-import { mcpCommand } from "./mcpCommand.js";
+import { initMcpStep } from "./mcpCommand.js";
 import { initNewApp, wantsInitNew, type InitCmdArgs } from "./appCreator.js";
 
 // Re-export extracted command modules so consumers can import the full command
@@ -304,7 +304,7 @@ export async function initCommand(args: InitCmdArgs) {
   if (wantsInitNew(args)) {
     const created = await initNewApp(args);
     if (created) {
-      await mcpCommand({ ...args, autoConfigure: true, start: false });
+      await initMcpStep(args);
     }
     return;
   }
@@ -320,6 +320,9 @@ export async function initCommand(args: InitCmdArgs) {
     );
     await initAllScopesFromEnv(args);
     logger.success("Init complete: all discoverable scopes initialized. ✅");
+    if (args.dryRun !== true) {
+      await initMcpStep(args);
+    }
     return;
   }
 
@@ -347,7 +350,7 @@ export async function initCommand(args: InitCmdArgs) {
   if (!wizardCompleted) {
     return;
   }
-  await mcpCommand({ ...args, autoConfigure: true, start: false });
+  await initMcpStep(args);
 }
 
 export async function buildCommand(args: Sync.BuildCmdArgs) {

@@ -248,7 +248,7 @@ describe("startWizard reporting", () => {
     const { startWizard } = await import("../wizard.js");
     await expect(startWizard()).resolves.toBe(true);
 
-    expect(mockLoggerSuccess).toHaveBeenCalledWith("0 files ready. Open Claude and start coding.");
+    expect(mockLoggerSuccess).toHaveBeenCalledWith("0 files ready.");
   });
 
   it("counts zero files for a manifest that has no tables map at all", async () => {
@@ -259,7 +259,7 @@ describe("startWizard reporting", () => {
     const { startWizard } = await import("../wizard.js");
     await expect(startWizard()).resolves.toBe(true);
 
-    expect(mockLoggerSuccess).toHaveBeenCalledWith("0 files ready. Open Claude and start coding.");
+    expect(mockLoggerSuccess).toHaveBeenCalledWith("0 files ready.");
   });
 
   it("reports a non-Error scope-doc failure as text and still completes", async () => {

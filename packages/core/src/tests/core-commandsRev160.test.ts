@@ -118,7 +118,8 @@ jest.unstable_mockModule("../wizard.js", () => ({
 }));
 
 jest.unstable_mockModule("../mcpCommand.js", () => ({
-  mcpCommand: (...a: unknown[]) => mockMcpCommand(...a),
+  mcpCommand: jest.fn(),
+  initMcpStep: (...a: unknown[]) => mockMcpCommand(...a),
 }));
 
 jest.unstable_mockModule("inquirer", () => ({
@@ -209,15 +210,13 @@ describe("REV-161 initCommand honours the wizard outcome", () => {
     expect(mockMcpCommand).not.toHaveBeenCalled();
   });
 
-  it("auto-configures MCP when the wizard completed", async () => {
+  it("runs the MCP client step when the wizard completed", async () => {
     mockStartWizard.mockResolvedValue(true);
 
     const { initCommand } = await import("../commands.js");
     await initCommand({ logLevel: "info" });
 
-    expect(mockMcpCommand).toHaveBeenCalledWith(
-      expect.objectContaining({ autoConfigure: true, start: false })
-    );
+    expect(mockMcpCommand).toHaveBeenCalledWith(expect.objectContaining({ logLevel: "info" }));
   });
 
   it("refuses the wizard under --dry-run instead of provisioning for real", async () => {

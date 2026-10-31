@@ -228,7 +228,7 @@ module.exports = {
     // Scope resolution — a scope code reaches both a URL and a local path.
     './src/scopeManagement.ts': { lines: 96, branches: 94 }, // measured 100.00 / 100.00
     './src/commandHelpers.ts': { lines: 97, branches: 95 }, // measured 100.00 / 100.00
-    './src/commands.ts': { lines: 96, branches: 94 }, // measured 99.53 / 99.04
+    './src/commands.ts': { lines: 96, branches: 94 }, // measured 99.53 / 99.06
     // Spawns plugin processes / watches the tree / drives the interactive setup.
     './src/PluginManager.ts': { lines: 97, branches: 95 }, // measured 100.00 / 100.00
     './src/Watcher.ts': { lines: 94, branches: 91 }, // measured 98.02 / 96.66
@@ -255,7 +255,7 @@ module.exports = {
     // floor while it was the weakest file in the tree; that is what let it fail
     // the tree-wide floor on Linux by a single line (77.77 lines / 52.27
     // branches) while macOS measured 83.33 / 68.18 and shipped green.
-    './src/mcpCommand.ts': { lines: 97, branches: 93 }, // measured 100.00 / 98.03
+    './src/mcpCommand.ts': { lines: 97, branches: 93 }, // measured 100.00 / 99.25
     // The CLI registry: 25 entries, nearly all one-line delegations, so a floor
     // on LINES is what
     // catches an entry that no longer routes anywhere (it declares no branches,

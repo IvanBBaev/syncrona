@@ -152,7 +152,7 @@ export async function startWizard(): Promise<boolean> {
     // Reload so the rest of this process sees the configuration just written,
     // and only then report success.
     await ConfigManager.loadConfigs();
-    logger.success(`${filesReady} files ready. Open Claude and start coding.`);
+    logger.success(`${filesReady} files ready.`);
     logger.success("Setup complete. Run 'npx syncrona dev' to start development mode.");
     return true;
   } catch (e) {

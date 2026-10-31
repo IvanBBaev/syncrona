@@ -5,6 +5,7 @@ import os from "os";
 import path from "path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "child_process";
+import inquirer from "inquirer";
 import * as ConfigManager from "./config.js";
 import { logger } from "./Logger.js";
 import { getActiveInstance } from "./auth.js";
@@ -19,7 +20,19 @@ type McpServerProcessArgs = Sync.SharedCmdArgs & {
   autoConfigure?: boolean;
   start?: boolean;
   mcpServerPath?: string;
+  /** `--mcp-clients`: comma list of client ids; the project-scoped clients by default. */
+  mcpClients?: string | string[];
 };
+
+/** The MCP step of `init`: `--no-mcp` skips it, `--mcp-clients` configures without asking. */
+export type InitMcpArgs = Sync.SharedCmdArgs & {
+  ci?: boolean;
+  mcp?: boolean;
+  mcpClients?: string | string[];
+};
+
+export const MCP_CLIENT_IDS = ["vscode", "claude-code", "claude-desktop", "cursor"] as const;
+export type McpClientId = (typeof MCP_CLIENT_IDS)[number];
 
 type McpServerEntry = {
   type?: "stdio";
@@ -30,16 +43,26 @@ type McpServerEntry = {
 
 type McpClientConfig = Record<string, unknown>;
 
-// VS Code's mcp.json keeps its servers under `servers`; Claude Desktop and
-// Cursor use `mcpServers`. An entry under the other client's key is ignored.
+// VS Code's mcp.json keeps its servers under `servers`; Claude Code, Claude
+// Desktop and Cursor use `mcpServers`. An entry under the other client's key is ignored.
 type McpServersKey = "servers" | "mcpServers";
 
+// A project config lives in the workspace and names only this workspace. A
+// global config (Claude Desktop, Cursor) is shared by every project, so an entry
+// bound to this workspace's cwd is written there only when the client is named
+// with --mcp-clients (MCP-19).
 type McpClientTarget = {
+  id: McpClientId;
   clientName: string;
   configPath: string;
   serversKey: McpServersKey;
   restartHint: string;
-  onlyIfExists: boolean;
+  global: boolean;
+};
+
+type McpClientConfigWrite = {
+  changed: boolean;
+  backupPath?: string;
 };
 
 function getWorkspaceRoot(): string {
@@ -187,7 +210,7 @@ async function writeMcpClientConfig(
   serversKey: McpServersKey,
   mcpServerPath: string,
   workspaceRoot: string
-): Promise<string> {
+): Promise<McpClientConfigWrite> {
   await fsp.mkdir(path.dirname(mcpConfigPath), { recursive: true });
 
   let config: McpClientConfig = {};
@@ -218,9 +241,8 @@ async function writeMcpClientConfig(
     if (isMcpClientConfigDocument(parsed)) {
       config = parsed;
     } else {
-      // Self-healing is kept (the command must not abort on a corrupt file), but
-      // the rewrite is announced with the path so the user can tell which file
-      // lost its previous contents.
+      // Self-healing is kept (the command must not abort on a corrupt file); the
+      // previous contents survive in the backup written below.
       logger.warn(`Replacing malformed MCP client config: ${mcpConfigPath}`);
       config = {};
     }
@@ -232,8 +254,10 @@ async function writeMcpClientConfig(
   const existing = config[serversKey];
   const existingServers = isServerMap(existing) ? existing : {};
 
+  // The absolute path of the running Node: GUI clients start without the
+  // shell's PATH (nvm, Homebrew), so a bare `node` fails there with ENOENT.
   const entry: McpServerEntry = {
-    command: "node",
+    command: process.execPath,
     args: [mcpServerPath],
     cwd: workspaceRoot,
   };
@@ -254,74 +278,112 @@ async function writeMcpClientConfig(
     }
   }
 
-  await fsp.writeFile(mcpConfigPath, JSON.stringify(config, null, 2), "utf8");
-  return mcpConfigPath;
+  const next = JSON.stringify(config, null, 2);
+  if (existingRaw === next) {
+    return { changed: false };
+  }
+  // The file is backed up before it is replaced, so a hand-edited config (or a
+  // malformed one that is being reset) can always be restored.
+  let backupPath: string | undefined;
+  if (existingRaw !== null) {
+    backupPath = `${mcpConfigPath}.bak`;
+    await fsp.writeFile(backupPath, existingRaw, "utf8");
+  }
+  await fsp.writeFile(mcpConfigPath, next, "utf8");
+  return { changed: true, backupPath };
 }
 
-async function resolveMcpClientTargets(workspaceRoot: string): Promise<McpClientTarget[]> {
+/**
+ * Parses `--mcp-clients` (a comma list, or the array a repeated flag yields).
+ * Undefined when the flag is absent or empty; an unknown id is an error rather
+ * than a silent skip, so a typo cannot pass for "configured".
+ */
+export function parseMcpClients(value: string | string[] | undefined): McpClientId[] | undefined {
+  const raw = (Array.isArray(value) ? value : [value ?? ""])
+    .flatMap((item) => String(item).split(","))
+    .map((item) => item.trim().toLowerCase())
+    .filter((item) => item.length > 0);
+  if (raw.length === 0) {
+    return undefined;
+  }
+  const unknown = raw.filter((item) => !(MCP_CLIENT_IDS as readonly string[]).includes(item));
+  if (unknown.length > 0) {
+    throw new Error(
+      `Unknown MCP client in --mcp-clients: ${unknown.join(", ")}. Use any of: ${MCP_CLIENT_IDS.join(", ")}.`
+    );
+  }
+  return [...new Set(raw)] as McpClientId[];
+}
+
+async function resolveMcpClientTargets(
+  workspaceRoot: string,
+  requested?: readonly McpClientId[]
+): Promise<McpClientTarget[]> {
   const homeDir = os.homedir();
   const appData = process.env.APPDATA || "";
   const targets: McpClientTarget[] = [
     {
+      id: "vscode",
       clientName: "VS Code",
       configPath: path.join(workspaceRoot, ".vscode", "mcp.json"),
       serversKey: "servers",
       restartHint: "VS Code: run `Developer: Reload Window`.",
-      onlyIfExists: false,
+      global: false,
+    },
+    {
+      id: "claude-code",
+      clientName: "Claude Code",
+      configPath: path.join(workspaceRoot, ".mcp.json"),
+      serversKey: "mcpServers",
+      restartHint: "Claude Code: start it in this folder and approve the project server.",
+      global: false,
     },
   ];
 
+  const wantsClaudeDesktop = requested?.includes("claude-desktop") === true;
   if (process.platform === "darwin") {
-    targets.push(
-      {
-        clientName: "Claude Desktop",
-        configPath: path.join(homeDir, "Library", "Application Support", "Claude", "claude_desktop_config.json"),
-        serversKey: "mcpServers",
-        restartHint: "Claude Desktop: fully quit and open again.",
-        onlyIfExists: true,
-      }
+    targets.push({
+      id: "claude-desktop",
+      clientName: "Claude Desktop",
+      configPath: path.join(homeDir, "Library", "Application Support", "Claude", "claude_desktop_config.json"),
+      serversKey: "mcpServers",
+      restartHint: "Claude Desktop: fully quit and open again.",
+      global: true,
+    });
+  } else if (process.platform === "win32" && appData) {
+    targets.push({
+      id: "claude-desktop",
+      clientName: "Claude Desktop",
+      configPath: path.join(appData, "Claude", "claude_desktop_config.json"),
+      serversKey: "mcpServers",
+      restartHint: "Claude Desktop: fully quit and open again.",
+      global: true,
+    });
+  } else if (wantsClaudeDesktop) {
+    // Without %APPDATA% there is no roaming profile to derive the desktop
+    // client path from, and Linux has no Claude Desktop. Say so, or the skip is
+    // indistinguishable from a successful configuration.
+    logger.warn(
+      process.platform === "win32"
+        ? "APPDATA is not set: skipping Claude Desktop configuration on win32."
+        : `Claude Desktop has no config location on ${process.platform}: skipped.`
     );
-  }
-
-  if (process.platform === "win32") {
-    if (appData) {
-      targets.push(
-        {
-          clientName: "Claude Desktop",
-          configPath: path.join(appData, "Claude", "claude_desktop_config.json"),
-          serversKey: "mcpServers",
-          restartHint: "Claude Desktop: fully quit and open again.",
-          onlyIfExists: true,
-        }
-      );
-    } else {
-      // Without %APPDATA% there is no roaming profile to derive the desktop
-      // client paths from. Say so, or the skip is indistinguishable from "those
-      // clients are not installed".
-      logger.warn(
-        "APPDATA is not set: skipping Claude Desktop configuration on win32."
-      );
-    }
   }
 
   // Cursor keeps its global MCP config at ~/.cursor/mcp.json on every OS; the
   // %APPDATA%\Cursor path it was once looked up at on Windows never exists.
   targets.push({
+    id: "cursor",
     clientName: "Cursor",
     configPath: path.join(homeDir, ".cursor", "mcp.json"),
     serversKey: "mcpServers",
     restartHint: "Cursor: run `Developer: Reload Window`.",
-    onlyIfExists: true,
+    global: true,
   });
 
-  const resolved: McpClientTarget[] = [];
-  for (const target of targets) {
-    if (!target.onlyIfExists || await pathExists(target.configPath)) {
-      resolved.push(target);
-    }
-  }
-
-  return resolved;
+  return requested
+    ? targets.filter((target) => requested.includes(target.id))
+    : targets.filter((target) => !target.global);
 }
 
 async function writeMcpSecretsConfig(args: Sync.SharedCmdArgs, workspaceRoot: string): Promise<string | null> {
@@ -395,18 +457,26 @@ export async function mcpCommand(args: McpServerProcessArgs): Promise<void> {
 
   const workspaceRoot = getWorkspaceRoot();
   const shouldAutoConfigure = args.autoConfigure !== false;
+  const requestedClients = parseMcpClients(args.mcpClients);
   const shouldStart = args.start !== false;
 
   const mcpServerPath = await resolveMcpServerPath(args.mcpServerPath, workspaceRoot);
   logger.info(`MCP server entry point: ${mcpServerPath}`);
 
   if (shouldAutoConfigure) {
-    const clientTargets = await resolveMcpClientTargets(workspaceRoot);
+    const clientTargets = await resolveMcpClientTargets(workspaceRoot, requestedClients);
     const updatedConfigs: McpClientTarget[] = [];
     for (const target of clientTargets) {
-      await writeMcpClientConfig(target.configPath, target.serversKey, mcpServerPath, workspaceRoot);
+      const write = await writeMcpClientConfig(target.configPath, target.serversKey, mcpServerPath, workspaceRoot);
+      if (!write.changed) {
+        logger.info(`MCP client config already up to date (${target.clientName}): ${target.configPath}`);
+        continue;
+      }
       updatedConfigs.push(target);
-      logger.success(`MCP client config updated (${target.clientName}): ${target.configPath}`);
+      logger.success(
+        `MCP client config updated (${target.clientName}): ${target.configPath}` +
+          (write.backupPath ? ` (previous version: ${write.backupPath})` : "")
+      );
     }
 
     const secretsPath = await writeMcpSecretsConfig(args, workspaceRoot);
@@ -440,4 +510,46 @@ export async function mcpCommand(args: McpServerProcessArgs): Promise<void> {
     logger.error(`SyncroNow AI MCP server exited with code ${exitCode}.`);
     process.exit(exitCode);
   }
+}
+
+function isInteractiveTerminal(): boolean {
+  return Boolean(process.stdin.isTTY && process.stdout.isTTY);
+}
+
+/**
+ * The MCP step at the end of `init` (D2). `--no-mcp` skips it. `--mcp-clients`
+ * configures the named clients without asking. Otherwise a terminal session is
+ * shown every file the step would write and asked first (default yes); without
+ * a terminal, or under --ci, nothing is edited.
+ */
+export async function initMcpStep(args: InitMcpArgs): Promise<void> {
+  if (args.mcp === false) {
+    logger.info("MCP client configuration skipped (--no-mcp).");
+    return;
+  }
+  const requested = parseMcpClients(args.mcpClients);
+  if (!requested) {
+    const enableHint =
+      `Run \`syncrona mcp --no-start\` to configure them later, or pass ` +
+      `--mcp-clients ${MCP_CLIENT_IDS.join(",")} (any subset) to init.`;
+    if (args.ci === true || !isInteractiveTerminal()) {
+      logger.info(`MCP client configs left unchanged (${args.ci === true ? "--ci" : "no terminal"}). ${enableHint}`);
+      return;
+    }
+    const workspaceRoot = getWorkspaceRoot();
+    const targets = await resolveMcpClientTargets(workspaceRoot);
+    logger.info("Connecting AI assistants writes these files (an existing file is backed up to <file>.bak first):");
+    for (const target of targets) {
+      logger.info(`- ${target.clientName}: ${target.configPath}`);
+    }
+    logger.info(`- MCP secrets (instance name only): ${path.join(workspaceRoot, ".syncrona-mcp", "secrets.json")}`);
+    const answer = await inquirer.prompt<{ confirmed: boolean }>([
+      { type: "confirm", name: "confirmed", message: "Configure the MCP clients now?", default: true },
+    ]);
+    if (!answer.confirmed) {
+      logger.info(`MCP client configs left unchanged. ${enableHint}`);
+      return;
+    }
+  }
+  await mcpCommand({ ...args, autoConfigure: true, start: false, mcpClients: requested });
 }

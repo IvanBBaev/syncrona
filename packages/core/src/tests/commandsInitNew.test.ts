@@ -26,7 +26,8 @@ jest.unstable_mockModule("../appCreator.js", () => ({
 }));
 
 jest.unstable_mockModule("../mcpCommand.js", () => ({
-  mcpCommand: (...a: unknown[]) => mockMcpCommand(...a),
+  mcpCommand: jest.fn(),
+  initMcpStep: (...a: unknown[]) => mockMcpCommand(...a),
 }));
 
 jest.unstable_mockModule("../wizard.js", () => ({
@@ -41,12 +42,12 @@ describe("initCommand --new", () => {
     mockMcpCommand.mockResolvedValue(undefined);
   });
 
-  it("creates the app, then auto-configures MCP", async () => {
+  it("creates the app, then runs the MCP client step", async () => {
     mockInitNewApp.mockResolvedValueOnce(true);
     const args = { logLevel: "info", new: true, name: "Asset Tracker" };
     await initCommand(args);
     expect(mockInitNewApp).toHaveBeenCalledWith(args);
-    expect(mockMcpCommand).toHaveBeenCalledWith({ ...args, autoConfigure: true, start: false });
+    expect(mockMcpCommand).toHaveBeenCalledWith(args);
     expect(mockStartWizard).not.toHaveBeenCalled();
   });
 

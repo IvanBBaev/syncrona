@@ -31,6 +31,7 @@ const mockLoggerError = jest.fn();
 const mockLoggerWarn = jest.fn();
 const mockSpawn = jest.fn();
 const mockHomedir = jest.fn();
+const mockPrompt = jest.fn();
 
 jest.unstable_mockModule("../config.js", () => ({
   getRootDir: (...a: unknown[]) => mockGetRootDir(...a),
@@ -58,6 +59,13 @@ jest.unstable_mockModule("../auth.js", () => ({
 
 jest.unstable_mockModule("../snClient.js", () => ({
   resolveCredentials: (...a: unknown[]) => mockResolveCredentials(...a),
+}));
+
+// initMcpStep asks through inquirer; its real import chain pulls in
+// child_process members the mock below does not provide.
+jest.unstable_mockModule("inquirer", () => ({
+  __esModule: true,
+  default: { prompt: (...a: unknown[]) => mockPrompt(...a) },
 }));
 
 // Never spawn the real MCP server: it would inherit this process's stdio and
@@ -104,10 +112,11 @@ jest.unstable_mockModule("fs", () => {
 // lazily: a static import would bind the real config/auth/snClient (and the
 // real child_process) before any of the mocks above take effect.
 let mcpCommand: typeof import("../mcpCommand.js").mcpCommand;
+let initMcpStep: typeof import("../mcpCommand.js").initMcpStep;
 type McpArgs = Parameters<typeof mcpCommand>[0];
 
 beforeAll(async () => {
-  ({ mcpCommand } = await import("../mcpCommand.js"));
+  ({ mcpCommand, initMcpStep } = await import("../mcpCommand.js"));
 });
 
 // The bundled-sibling candidate, derived from THIS file's location rather than
@@ -169,6 +178,7 @@ const secretsConfig = () => path.join(tmpRoot, ".syncrona-mcp", "secrets.json");
 const homeClaudeConfig = () =>
   path.join(tmpHome, "Library", "Application Support", "Claude", "claude_desktop_config.json");
 const homeCursorConfig = () => path.join(tmpHome, ".cursor", "mcp.json");
+const claudeCodeConfig = () => path.join(tmpRoot, ".mcp.json");
 const appDataClaudeConfig = () =>
   path.join(tmpAppData, "Claude", "claude_desktop_config.json");
 const appDataCursorConfig = () => path.join(tmpAppData, "Cursor", "mcp.json");
@@ -278,7 +288,22 @@ describe("resolveMcpClientTargets — every platform arm, on every host", () => 
     seedWorkspaceServer("// built server");
   });
 
-  it("configures VS Code and Cursor only on a platform without Claude Desktop", async () => {
+  it("configures only the project clients by default, never a global config (MCP-19)", async () => {
+    // A global config is shared by every project; an entry bound to this
+    // workspace's cwd is written there only when the client is named.
+    setPlatform("darwin");
+    seed(homeClaudeConfig(), withExistingServer());
+    seed(homeCursorConfig(), withExistingServer());
+
+    await runMcp();
+
+    expect(serversIn(vsCodeConfig())).toEqual(["syncrona"]);
+    expect(serversIn(claudeCodeConfig())).toEqual(["syncrona"]);
+    expect(serversIn(homeClaudeConfig())).toEqual(["existing"]);
+    expect(serversIn(homeCursorConfig())).toEqual(["existing"]);
+  });
+
+  it("configures Cursor but never a Claude Desktop path on a platform without Claude Desktop", async () => {
     // Linux (and anything else): the Claude Desktop paths must be left alone
     // even when files happen to sit at them, because those layouts belong to
     // macOS and Windows installs. Cursor's ~/.cursor/mcp.json is the same on
@@ -289,43 +314,43 @@ describe("resolveMcpClientTargets — every platform arm, on every host", () => 
     seed(appDataClaudeConfig(), withExistingServer());
     seed(appDataCursorConfig(), withExistingServer());
 
-    await runMcp();
+    await runMcp({ mcpClients: "claude-desktop,cursor" });
 
-    expect(serversIn(vsCodeConfig())).toEqual(["syncrona"]);
     expect(serversIn(homeCursorConfig())).toEqual(["existing", "syncrona"]);
     for (const untouched of [homeClaudeConfig(), appDataClaudeConfig(), appDataCursorConfig()]) {
       expect(serversIn(untouched)).toEqual(["existing"]);
     }
+    expect(mockLoggerWarn).toHaveBeenCalledWith("Claude Desktop has no config location on linux: skipped.");
   });
 
-  it("configures Claude Desktop and Cursor under the home directory on darwin", async () => {
+  it("configures the named Claude Desktop and Cursor configs under the home directory on darwin", async () => {
     setPlatform("darwin");
     seed(homeClaudeConfig(), withExistingServer());
-    seed(homeCursorConfig(), withExistingServer());
     seed(appDataClaudeConfig(), withExistingServer());
 
-    await runMcp();
+    await runMcp({ mcpClients: ["claude-desktop", "cursor"] });
 
-    expect(serversIn(vsCodeConfig())).toEqual(["syncrona"]);
     expect(serversIn(homeClaudeConfig())).toEqual(["existing", "syncrona"]);
-    expect(serversIn(homeCursorConfig())).toEqual(["existing", "syncrona"]);
+    // A named client is created even when its config does not exist yet.
+    expect(serversIn(homeCursorConfig())).toEqual(["syncrona"]);
     // The Windows layout is not consulted on darwin, even with APPDATA set.
     expect(serversIn(appDataClaudeConfig())).toEqual(["existing"]);
+    // Only the named clients: the project configs are left alone.
+    expect(fs.existsSync(vsCodeConfig())).toBe(false);
+    expect(fs.existsSync(claudeCodeConfig())).toBe(false);
   });
 
   it("configures Claude Desktop under %APPDATA% and Cursor under the home directory on win32", async () => {
     // Cursor reads %USERPROFILE%\.cursor\mcp.json on Windows too; the
-    // %APPDATA%\Cursor path never exists, so the onlyIfExists target matched
-    // nothing and Cursor was silently never configured.
+    // %APPDATA%\Cursor path never exists.
     setPlatform("win32");
     seed(appDataClaudeConfig(), withExistingServer());
     seed(appDataCursorConfig(), withExistingServer());
     seed(homeCursorConfig(), withExistingServer());
     seed(homeClaudeConfig(), withExistingServer());
 
-    await runMcp();
+    await runMcp({ mcpClients: "claude-desktop,cursor" });
 
-    expect(serversIn(vsCodeConfig())).toEqual(["syncrona"]);
     expect(serversIn(appDataClaudeConfig())).toEqual(["existing", "syncrona"]);
     expect(serversIn(homeCursorConfig())).toEqual(["existing", "syncrona"]);
     expect(serversIn(appDataCursorConfig())).toEqual(["existing"]);
@@ -333,39 +358,27 @@ describe("resolveMcpClientTargets — every platform arm, on every host", () => 
     expect(serversIn(homeClaudeConfig())).toEqual(["existing"]);
   });
 
-  it("skips Claude Desktop but still configures Cursor on win32 when APPDATA is not set", async () => {
-    // The guard is `win32 && appData`: without the variable there is no roaming
-    // profile to derive the Claude Desktop path from, so path.join must never be
-    // reached with an empty first segment (that would resolve relative to cwd).
-    // Cursor lives under the home directory and does not need it.
+  it("skips Claude Desktop, says why, and still configures Cursor on win32 when APPDATA is not set", async () => {
+    // Without the variable there is no roaming profile to derive the Claude
+    // Desktop path from, so path.join must never be reached with an empty
+    // first segment (that would resolve relative to cwd). A silent skip would
+    // be indistinguishable from a successful configuration.
     setPlatform("win32");
     delete process.env.APPDATA;
     seed(appDataClaudeConfig(), withExistingServer());
     seed(homeCursorConfig(), withExistingServer());
 
-    await runMcp();
+    await runMcp({ mcpClients: "claude-desktop,cursor" });
 
-    expect(serversIn(vsCodeConfig())).toEqual(["syncrona"]);
     expect(serversIn(appDataClaudeConfig())).toEqual(["existing"]);
     expect(serversIn(homeCursorConfig())).toEqual(["existing", "syncrona"]);
-  });
-
-  it("says why Claude Desktop was skipped on win32 without APPDATA", async () => {
-    // Silently skipping it is indistinguishable from "Claude Desktop is not
-    // installed", which sends the user hunting in the wrong place for why the
-    // MCP server never appears.
-    setPlatform("win32");
-    delete process.env.APPDATA;
-
-    await runMcp();
-
     expect(mockLoggerWarn).toHaveBeenCalledWith(
       "APPDATA is not set: skipping Claude Desktop configuration on win32."
     );
   });
 
-  it("does not mention APPDATA on a platform that never reads it", async () => {
-    setPlatform("darwin");
+  it("says nothing about Claude Desktop when it was not asked for", async () => {
+    setPlatform("win32");
     delete process.env.APPDATA;
 
     await runMcp();
@@ -373,32 +386,24 @@ describe("resolveMcpClientTargets — every platform arm, on every host", () => 
     expect(mockLoggerWarn).not.toHaveBeenCalled();
   });
 
-  it("drops an onlyIfExists target that is not installed and keeps one that is", async () => {
-    // Writing a Claude Desktop config for a machine with no Claude Desktop
-    // would create a config directory the user never asked for; VS Code is the
-    // one target created unconditionally, because it is workspace-local.
-    setPlatform("darwin");
-    seed(homeCursorConfig(), withExistingServer());
-
-    await runMcp();
-
-    expect(fs.existsSync(homeClaudeConfig())).toBe(false);
-    expect(serversIn(homeCursorConfig())).toEqual(["existing", "syncrona"]);
-    expect(serversIn(vsCodeConfig())).toEqual(["syncrona"]);
+  it("refuses an unknown client id instead of skipping it", async () => {
+    await expect(runMcp({ mcpClients: "vscode,emacs" })).rejects.toThrow(
+      "Unknown MCP client in --mcp-clients: emacs. Use any of: vscode, claude-code, claude-desktop, cursor."
+    );
+    expect(fs.existsSync(vsCodeConfig())).toBe(false);
   });
 
   it("logs a restart hint for each client it configured", async () => {
     setPlatform("darwin");
-    seed(homeClaudeConfig());
-    seed(homeCursorConfig());
 
-    await runMcp();
+    await runMcp({ mcpClients: "vscode,claude-code,claude-desktop,cursor" });
 
     expect(mockLoggerInfo).toHaveBeenCalledWith(
       "Restart MCP clients to pick up the updated configuration:"
     );
     for (const hint of [
       "- VS Code: run `Developer: Reload Window`.",
+      "- Claude Code: start it in this folder and approve the project server.",
       "- Claude Desktop: fully quit and open again.",
       "- Cursor: run `Developer: Reload Window`.",
     ]) {
@@ -627,7 +632,8 @@ describe("writeMcpClientConfig", () => {
     expect(parsed.servers?.existing).toEqual({ command: "node", args: ["/other.js"] });
     expect(parsed.servers?.["syncrona"]).toEqual({
       type: "stdio",
-      command: "node",
+      // The running Node's absolute path: GUI clients start without nvm's PATH.
+      command: process.execPath,
       args: [workspaceServerBuild()],
       cwd: tmpRoot,
     });
@@ -703,6 +709,68 @@ describe("writeMcpClientConfig", () => {
 
     expect(serversIn(vsCodeConfig())).toEqual(["existing", "syncrona"]);
     expect(mockLoggerWarn).not.toHaveBeenCalled();
+  });
+});
+
+describe("writeMcpClientConfig — backups and change reporting", () => {
+  beforeEach(() => {
+    seedWorkspaceServer("// built server");
+  });
+
+  it("backs an existing config up to <file>.bak before replacing it and names the backup", async () => {
+    const original = withExistingVsCodeServer();
+    seed(vsCodeConfig(), original);
+
+    await runMcp();
+
+    expect(fs.readFileSync(`${vsCodeConfig()}.bak`, "utf8")).toBe(original);
+    expect(mockLoggerSuccess).toHaveBeenCalledWith(
+      `MCP client config updated (VS Code): ${vsCodeConfig()} (previous version: ${vsCodeConfig()}.bak)`
+    );
+  });
+
+  it("keeps the previous contents of a malformed config in the backup", async () => {
+    seed(vsCodeConfig(), "{ half written");
+
+    await runMcp();
+
+    expect(fs.readFileSync(`${vsCodeConfig()}.bak`, "utf8")).toBe("{ half written");
+    expect(serversIn(vsCodeConfig())).toEqual(["syncrona"]);
+  });
+
+  it("writes no backup for a config it creates", async () => {
+    await runMcp();
+
+    expect(fs.existsSync(`${vsCodeConfig()}.bak`)).toBe(false);
+    expect(mockLoggerSuccess).toHaveBeenCalledWith(`MCP client config updated (VS Code): ${vsCodeConfig()}`);
+  });
+
+  it("leaves an up-to-date config untouched and reports it as such", async () => {
+    await runMcp();
+    const first = fs.readFileSync(claudeCodeConfig(), "utf8");
+    jest.clearAllMocks();
+
+    await runMcp();
+
+    expect(fs.readFileSync(claudeCodeConfig(), "utf8")).toBe(first);
+    expect(fs.existsSync(`${claudeCodeConfig()}.bak`)).toBe(false);
+    expect(mockLoggerInfo).toHaveBeenCalledWith(
+      `MCP client config already up to date (Claude Code): ${claudeCodeConfig()}`
+    );
+    expect(mockLoggerInfo).not.toHaveBeenCalledWith("Restart MCP clients to pick up the updated configuration:");
+  });
+
+  it("writes the Claude Code entry to the project .mcp.json under mcpServers", async () => {
+    await runMcp();
+
+    const parsed = JSON.parse(fs.readFileSync(claudeCodeConfig(), "utf8")) as {
+      mcpServers?: Record<string, unknown>;
+    };
+    expect(parsed.mcpServers?.["syncrona"]).toEqual({
+      command: process.execPath,
+      args: [workspaceServerBuild()],
+      cwd: tmpRoot,
+    });
   });
 });
 
@@ -804,7 +872,7 @@ describe("writeMcpClientConfig — VS Code schema", () => {
     setPlatform("darwin");
     seed(homeCursorConfig(), withExistingServer());
 
-    await runMcp();
+    await runMcp({ mcpClients: "cursor" });
 
     const parsed = JSON.parse(fs.readFileSync(homeCursorConfig(), "utf8")) as Record<string, unknown>;
     expect(Object.keys(parsed)).toEqual(["mcpServers"]);
@@ -1024,6 +1092,87 @@ describe("mcpCommand orchestration", () => {
     } finally {
       exitSpy.mockRestore();
     }
+  });
+});
+
+describe("initMcpStep — consent before init edits MCP client configs (D2)", () => {
+  const originalStdinTty = process.stdin.isTTY;
+  const originalStdoutTty = process.stdout.isTTY;
+
+  function setTerminal(value: boolean): void {
+    Object.defineProperty(process.stdin, "isTTY", { value, configurable: true });
+    Object.defineProperty(process.stdout, "isTTY", { value, configurable: true });
+  }
+
+  beforeEach(() => {
+    seedWorkspaceServer("// built server");
+    setTerminal(true);
+  });
+
+  afterEach(() => {
+    Object.defineProperty(process.stdin, "isTTY", { value: originalStdinTty, configurable: true });
+    Object.defineProperty(process.stdout, "isTTY", { value: originalStdoutTty, configurable: true });
+  });
+
+  it("lists every file it would write, asks with a default of yes, and configures on yes", async () => {
+    mockPrompt.mockResolvedValue({ confirmed: true });
+
+    await initMcpStep({ logLevel: "info" });
+
+    expect(mockPrompt).toHaveBeenCalledWith([
+      expect.objectContaining({ type: "confirm", default: true }),
+    ]);
+    expect(mockLoggerInfo).toHaveBeenCalledWith(`- VS Code: ${vsCodeConfig()}`);
+    expect(mockLoggerInfo).toHaveBeenCalledWith(`- Claude Code: ${claudeCodeConfig()}`);
+    expect(mockLoggerInfo).toHaveBeenCalledWith(`- MCP secrets (instance name only): ${secretsConfig()}`);
+    expect(serversIn(vsCodeConfig())).toEqual(["syncrona"]);
+    expect(serversIn(claudeCodeConfig())).toEqual(["syncrona"]);
+  });
+
+  it("edits nothing when the answer is no", async () => {
+    mockPrompt.mockResolvedValue({ confirmed: false });
+
+    await initMcpStep({ logLevel: "info" });
+
+    expect(fs.existsSync(vsCodeConfig())).toBe(false);
+    expect(fs.existsSync(claudeCodeConfig())).toBe(false);
+    expect(fs.existsSync(secretsConfig())).toBe(false);
+  });
+
+  it("edits nothing and asks nothing without a terminal", async () => {
+    setTerminal(false);
+
+    await initMcpStep({ logLevel: "info" });
+
+    expect(mockPrompt).not.toHaveBeenCalled();
+    expect(fs.existsSync(vsCodeConfig())).toBe(false);
+    expect(mockLoggerInfo).toHaveBeenCalledWith(expect.stringContaining("MCP client configs left unchanged (no terminal)."));
+  });
+
+  it("edits nothing and asks nothing under --ci", async () => {
+    await initMcpStep({ logLevel: "info", ci: true });
+
+    expect(mockPrompt).not.toHaveBeenCalled();
+    expect(fs.existsSync(vsCodeConfig())).toBe(false);
+    expect(mockLoggerInfo).toHaveBeenCalledWith(expect.stringContaining("--mcp-clients vscode,claude-code,claude-desktop,cursor"));
+  });
+
+  it("configures the clients named with --mcp-clients without asking, even without a terminal", async () => {
+    setTerminal(false);
+
+    await initMcpStep({ logLevel: "info", ci: true, mcpClients: "claude-code" });
+
+    expect(mockPrompt).not.toHaveBeenCalled();
+    expect(serversIn(claudeCodeConfig())).toEqual(["syncrona"]);
+    expect(fs.existsSync(vsCodeConfig())).toBe(false);
+  });
+
+  it("skips the step entirely with --no-mcp", async () => {
+    await initMcpStep({ logLevel: "info", mcp: false, mcpClients: "vscode" });
+
+    expect(mockPrompt).not.toHaveBeenCalled();
+    expect(fs.existsSync(vsCodeConfig())).toBe(false);
+    expect(mockLoggerInfo).toHaveBeenCalledWith("MCP client configuration skipped (--no-mcp).");
   });
 });
 

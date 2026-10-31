@@ -956,7 +956,7 @@ describe("command flows", () => {
     expect(mockSpawn).not.toHaveBeenCalled();
   });
 
-  it("mcpCommand updates discovered MCP client configs without removing existing entries", async () => {
+  it("mcpCommand updates the named global MCP client configs without removing existing entries", async () => {
     const { mcpCommand } = await import("../commands.js");
     const homeDir = os.homedir();
 
@@ -1012,6 +1012,8 @@ describe("command flows", () => {
         autoConfigure: true,
         start: false,
         mcpServerPath: MCP_ENTRY,
+        // Global configs are written only when named (MCP-19).
+        mcpClients: "claude-desktop,cursor",
       });
     } finally {
       Object.defineProperty(process, "platform", {

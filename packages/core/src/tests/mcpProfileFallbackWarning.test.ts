@@ -49,6 +49,13 @@ jest.unstable_mockModule("../auth.js", () => ({
   resolveCredentialsFromStore: jest.fn(),
 }));
 
+// initMcpStep asks through inquirer; its real import chain pulls in
+// child_process members the mock below does not provide.
+jest.unstable_mockModule("inquirer", () => ({
+  __esModule: true,
+  default: { prompt: jest.fn() },
+}));
+
 // Never spawn the real MCP server; the suite runs with start: false, so the
 // mock also proves nothing tries to spawn anyway.
 jest.unstable_mockModule("child_process", () => {

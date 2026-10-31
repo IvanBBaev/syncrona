@@ -251,12 +251,23 @@ export const CLI_COMMANDS: CliCommandModule[] = [
         type: "string",
         describe: "--new: vendor prefix (company code); read from the instance by default",
       },
+      mcp: {
+        type: "boolean",
+        default: true,
+        describe: "Offer to configure MCP clients for AI assistants at the end (--no-mcp skips it)",
+      },
+      mcpClients: {
+        alias: "mcp-clients",
+        type: "string",
+        describe: "Configure these MCP clients without asking: vscode,claude-code,claude-desktop,cursor",
+      },
     },
     examples: [
       ["$0 init", "Provision a project, confirming before any folders are created"],
       ["$0 init --ci", "Initialize every scope a detected .env exposes without prompting"],
       ['$0 init --new --name "Asset Tracker"', "Create x_<prefix>_asset_tracker and bind this directory to it"],
       ['$0 init --new --name "Asset Tracker" --dry-run', "Print the sys_app body init --new would send"],
+      ["$0 init --ci --mcp-clients vscode,claude-code", "Initialize without prompts and configure two MCP clients"],
     ],
     handler: typedHandler<InitCmdArgs>((args) => initCommand(args)),
   },
@@ -524,14 +535,20 @@ export const CLI_COMMANDS: CliCommandModule[] = [
     supportsDryRun: false,
     examples: [
       ["$0 mcp", "Auto-configure local MCP client files and start the MCP server"],
-      ["$0 mcp --no-start", "Only write .vscode/mcp.json and secrets, do not start the server"],
+      ["$0 mcp --no-start", "Only write the project MCP client configs and secrets, do not start the server"],
+      ["$0 mcp --no-start --mcp-clients claude-desktop", "Configure the global Claude Desktop config for this project"],
     ],
     options: {
       autoConfigure: {
         alias: ["auto-configure", "configure"],
         type: "boolean",
         default: true,
-        describe: "Write/update .vscode/mcp.json and .syncrona-mcp/secrets.json before start",
+        describe: "Write/update the MCP client configs and .syncrona-mcp/secrets.json before start",
+      },
+      mcpClients: {
+        alias: "mcp-clients",
+        type: "string",
+        describe: "MCP clients to configure: vscode,claude-code,claude-desktop,cursor (default: vscode,claude-code)",
       },
       start: {
         type: "boolean",
@@ -545,7 +562,7 @@ export const CLI_COMMANDS: CliCommandModule[] = [
         describe: "Override MCP server entrypoint path",
       },
     },
-    handler: typedHandler<Sync.SharedCmdArgs & { autoConfigure?: boolean; start?: boolean; mcpServerPath?: string; }>((args) => mcpCommand(args)),
+    handler: typedHandler<Sync.SharedCmdArgs & { autoConfigure?: boolean; start?: boolean; mcpServerPath?: string; mcpClients?: string }>((args) => mcpCommand(args)),
   },
   {
     command: "login [instance]",

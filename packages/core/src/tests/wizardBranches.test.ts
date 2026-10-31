@@ -210,7 +210,7 @@ describe("startWizard branches", () => {
 
     expect(mockProcessManifest).not.toHaveBeenCalled();
     expect(mockGenerateScopeDocs).toHaveBeenCalled();
-    expect(mockLoggerSuccess).toHaveBeenCalledWith("1 files ready. Open Claude and start coding.");
+    expect(mockLoggerSuccess).toHaveBeenCalledWith("1 files ready.");
   });
 
   it("fails the workspace setup when downloading the app throws", async () => {
@@ -242,7 +242,7 @@ describe("startWizard branches", () => {
       "Wizard doctor: could not read the session scope (preference unreadable)."
     );
     expect(mockLoggerError).not.toHaveBeenCalled();
-    expect(mockLoggerSuccess).toHaveBeenCalledWith("1 files ready. Open Claude and start coding.");
+    expect(mockLoggerSuccess).toHaveBeenCalledWith("1 files ready.");
   });
 
   it("warns but continues when scope-doc generation fails", async () => {
@@ -257,7 +257,7 @@ describe("startWizard branches", () => {
     expect(mockLoggerWarn).toHaveBeenCalledWith(
       expect.stringContaining("Could not generate scope documentation")
     );
-    expect(mockLoggerSuccess).toHaveBeenCalledWith("1 files ready. Open Claude and start coding.");
+    expect(mockLoggerSuccess).toHaveBeenCalledWith("1 files ready.");
   });
 
   it("writes a default config when no config file is present", async () => {
@@ -337,7 +337,7 @@ describe("startWizard branches", () => {
     await startWizard();
 
     expect(mockWriteDotEnv).toHaveBeenCalled();
-    expect(mockLoggerSuccess).toHaveBeenCalledWith("1 files ready. Open Claude and start coding.");
+    expect(mockLoggerSuccess).toHaveBeenCalledWith("1 files ready.");
   });
 
   it("fails the download when the Table API manifest build throws", async () => {

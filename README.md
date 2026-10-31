@@ -27,7 +27,10 @@ branch and review. From here, `syncrona dev` pushes each saved
 file back to its record, and `syncrona push` sends a batch — refusing records
 changed on the instance since your pull. Prefer no global install?
 `npx syncrona init` works too. Adding it to an existing npm project instead? See
-[Installation](#installation).
+[Installation](#installation). At the end, `init` offers to connect your AI
+assistant (Claude Code, VS Code, Cursor, Claude Desktop) through the bundled MCP
+server and asks before it edits any client config; see the
+[MCP quickstart](docs/mcp-quickstart.md).
 
 ## Overview
 
@@ -40,7 +43,8 @@ changed on the instance since your pull. Prefer no global install?
 - **Safe by default.** A push checks each record against what you pulled, stays
   in the app scope and refuses the Default update set. The bundled MCP server for
   AI assistants refuses production and out-of-scope writes, and
-  `SYNCRONA_MCP_TOOLSET=core` narrows it to read and analysis tools.
+  `SYNCRONA_MCP_TOOLSET=core` narrows it to read and analysis tools
+  ([MCP quickstart](docs/mcp-quickstart.md)).
 - **Modern tooling when you want it.** Optional build plugins run TypeScript,
   Babel, Webpack, Sass, Prettier and ESLint on the way to the instance.
 
@@ -303,7 +307,7 @@ Every command belongs to a scope tier ([VERSIONING.md](docs/VERSIONING.md#scope-
 | ------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | `refresh`          | `r`      | Refreshes the `sync.manifest.json` file and downloads all new files created in ServiceNow since the last refresh. Does not override existing file contents. | `npx syncrona refresh`              |
 | `dev`              | `d`      | Starts development mode. Watches files for changes, then builds and pushes them to the corresponding record. Only works on files in the manifest file.      | `npx syncrona dev`                  |
-| `init`             | **none** | Walks you through creating a basic SyncroNow AI project. This is the recommended way to create a SyncroNow AI project from scratch. Use `--ci` to provision every scope the detected `.env` exposes without prompting. `--new --name "<display>"` instead creates a new scoped application on the instance (scope `x_<vendor-prefix>_<name>`, or `--scope`; `--vendor-prefix` skips the instance lookup) and binds the directory to it; `--dry-run` prints the `sys_app` body without creating anything. | `npx syncrona init`                 |
+| `init`             | **none** | Walks you through creating a basic SyncroNow AI project. This is the recommended way to create a SyncroNow AI project from scratch. Use `--ci` to provision every scope the detected `.env` exposes without prompting. `--new --name "<display>"` instead creates a new scoped application on the instance (scope `x_<vendor-prefix>_<name>`, or `--scope`; `--vendor-prefix` skips the instance lookup) and binds the directory to it; `--dry-run` prints the `sys_app` body without creating anything. On a terminal, `init` asks before it configures MCP clients for AI assistants; `--no-mcp` skips the step, and `--mcp-clients vscode,claude-code` names the clients (required without a terminal). | `npx syncrona init`                 |
 | `push`             | **none** | Builds and pushes all files in your local SyncroNow AI project to the ServiceNow instance in your `.env` file. Takes an optional path argument (`push src/sys_script/MyBusinessRule`, absolute or relative to the current directory) to push just that file or folder; the path must resolve inside the configured source or build directory, otherwise the push is refused with a warning. `--create` also creates (or adopts) records for files not in the manifest yet (`--no-create` overrides `createRecords: true` in `sync.config.js`); `--prune` deletes in-scope records whose tracked files git shows deleted (destructive, confirmed unless `--ci`; `--allow-mass-delete` lifts the volume limit). Before writing, push reads each record back and refuses one saved on the instance since the pull or one outside the app scope; `--force` overwrites the instance's change (the scope check still runs). It also refuses to capture into the application's Default update set (`--allow-default-update-set` lifts that), another application's set or a closed one. | `npx syncrona push`                 |
 | `download <scope>` | **none** | Downloads the specified scoped app, overwriting all local files in the way. **Only use this if you know what you are doing!**                               | `npx syncrona download my_test_app` |
 | `build`            | **none** | Builds the local SyncroNow AI project and stores the files locally                                                                                             | `npx syncrona build`                |
@@ -317,7 +321,7 @@ Every command belongs to a scope tier ([VERSIONING.md](docs/VERSIONING.md#scope-
 | `plugins`          | **none** | Shows configured plugin rules and reports plugin package availability (installed or missing) from the current workspace.                                  | `npx syncrona plugins`              |
 | `config <action>`  | **none** | Inspect or extend configuration. `config show-defaults` prints the built-in default includes/excludes; `config add-plugin [--plugin <name>]` lists the first-party build plugins (with install status) and prints a paste-ready `rules` snippet. | `npx syncrona config add-plugin --plugin typescript` |
 | `completion [shell]` | **none** | Prints a shell tab-completion script covering every `syncrona` command. Pass `bash` or `zsh`, or omit the argument to auto-detect the shell from `$SHELL`; append the output to your shell rc file to install it. | `npx syncrona completion`           |
-| `mcp`              | **none** | Starts standalone MCP server and can auto-configure local MCP client files (`.vscode/mcp.json`, `.syncrona-mcp/secrets.json`).                            | `npx syncrona mcp`                  |
+| `mcp`              | **none** | Starts standalone MCP server and can auto-configure MCP client files: the project's `.vscode/mcp.json` and `.mcp.json` by default, the global Claude Desktop and Cursor configs only with `--mcp-clients`; a replaced config is kept as `<file>.bak`. See the [MCP quickstart](docs/mcp-quickstart.md). | `npx syncrona mcp`                  |
 | `login [instance]` | **none** | Saves ServiceNow credentials in the encrypted global CredentialStore and optionally sets active instance.                                                  | `npx syncrona login dev123.service-now.com` |
 | `logout [instance]`| **none** | Removes stored credentials for one instance (or all with `--all`) from the global CredentialStore.                                                       | `npx syncrona logout dev123.service-now.com` |
 | `instances`        | **none** | Lists instances saved in the global CredentialStore and marks the active one.                                                                              | `npx syncrona instances`            |

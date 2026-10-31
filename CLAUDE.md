@@ -18,7 +18,8 @@ It complements README and package-level docs with implementation and quality-gat
 ## Command Reference
 - `npx syncrona init` provisions a project (`--ci` provisions every scope the detected `.env` exposes without prompting;
   `--new --name "<display>" [--scope x_<prefix>_<name>] [--vendor-prefix <p>]` creates a new scoped
-  application on the instance and binds the directory to it, and `--dry-run` only prints the `sys_app` body).
+  application on the instance and binds the directory to it, and `--dry-run` only prints the `sys_app` body;
+  on a terminal it asks before configuring MCP clients, `--no-mcp` skips that step and `--mcp-clients <ids>` names the clients without asking).
 - `npx syncrona refresh` refreshes manifest and downloads new files.
 - `npx syncrona dev` starts watch mode.
 - `npx syncrona push` pushes local files to ServiceNow (`--create` creates or adopts records for files not in the manifest yet; `createRecords: true` in `sync.config.js` sets the default, and the flag (or `--no-create`) wins; `--prune` deletes in-scope records whose tracked files git shows deleted, confirming unless `--ci`, with no config switch; `--allow-mass-delete` lifts the 25-record / 20% limit and the `--ci` scope requirement; every record is read back first and one saved on the instance since the pull, or outside the app scope, is refused; `--force` overwrites the instance's change but never skips the scope check; the push is refused when the session captures into the application's Default update set, unless `--allow-default-update-set`, and always when the set belongs to another application or is not in progress).
@@ -34,7 +35,7 @@ It complements README and package-level docs with implementation and quality-gat
 - `npx syncrona plugins` reports configured plugin rules and plugin package availability.
 - `npx syncrona config` inspects or extends configuration (e.g. `config show-defaults`, `config add-plugin`).
 - `npx syncrona completion` prints a bash or zsh tab-completion script (shell argument or auto-detect from `$SHELL`).
-- `npx syncrona mcp` starts standalone MCP server with optional local auto-configure.
+- `npx syncrona mcp` starts standalone MCP server with optional auto-configure of the project MCP client configs (`.vscode/mcp.json`, `.mcp.json`; `--mcp-clients` adds the global Claude Desktop / Cursor configs; replaced files are kept as `.bak`).
 - `npx syncrona login` saves credentials in the global credential store; a method
   picker (or `--auth-method`) selects Basic, OAuth (password / client-credentials /
   JWT-bearer), or an inbound REST API key, with optional mutual TLS.

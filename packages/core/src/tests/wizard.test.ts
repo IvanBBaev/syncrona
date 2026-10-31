@@ -418,7 +418,7 @@ describe("wizard", () => {
     expect(mockMkdir).toHaveBeenCalledWith(expect.stringContaining("custom-src"), { recursive: true });
     expect(mockLoggerInfo).toHaveBeenCalledWith("Downloading scope x_demo... 2 files");
     expect(mockLoggerInfo).toHaveBeenCalledWith(expect.stringContaining("100% (2/2)"));
-    expect(mockLoggerSuccess).toHaveBeenCalledWith("2 files ready. Open Claude and start coding.");
+    expect(mockLoggerSuccess).toHaveBeenCalledWith("2 files ready.");
   });
 
   it("builds the manifest from the Table API with the empty-manifest refusal kept on", async () => {
@@ -449,7 +449,7 @@ describe("wizard", () => {
       expect.anything(),
       { allowEmpty: false }
     );
-    expect(mockLoggerSuccess).toHaveBeenCalledWith("1 files ready. Open Claude and start coding.");
+    expect(mockLoggerSuccess).toHaveBeenCalledWith("1 files ready.");
   });
 
   it("warns but completes when the session scope cannot be read", async () => {
@@ -473,6 +473,6 @@ describe("wizard", () => {
     expect(mockLoggerWarn).toHaveBeenCalledWith(
       "Wizard doctor: could not read the session scope (preference read refused)."
     );
-    expect(mockLoggerSuccess).toHaveBeenCalledWith("1 files ready. Open Claude and start coding.");
+    expect(mockLoggerSuccess).toHaveBeenCalledWith("1 files ready.");
   });
 });
