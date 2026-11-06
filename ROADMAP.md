@@ -16,6 +16,12 @@ human-facing summary of them.
 > consolidated, prioritized plan (`ER-01`…`ER-51`, about 428 h). See
 > [Expert review 2026-10-29 — consolidated plan](#expert-review-2026-10-29--consolidated-plan)
 > and the full reports in [`reviews/2026-10-29/`](reviews/2026-10-29/README.md).
+>
+> **Holistic analysis 2026-11-01.** A read-only re-read after the P0 work landed found the
+> guards' unguarded doors and the CI/docs gaps that still block the v1.3.0 exit criteria; it adds
+> `ER-52`…`ER-59` (35.5 h, of which 23.5 h in v1.3.0). See
+> [Holistic analysis 2026-11-01 — follow-up plan](#holistic-analysis-2026-11-01--follow-up-plan)
+> and the reports in [`reviews/2026-11-01/`](reviews/2026-11-01/README.md).
 
 <!-- release-progress:begin -->
 ## Release progress (Opus 5.5 hours)
@@ -27,11 +33,11 @@ human-facing summary of them.
 | | |
 |---|---|
 | Release target | `v1.3.0` — "Brownfield & safe-by-default" (current version `1.2.0`, published 2026-10-20) |
-| Progress | **74.8 %** — 115.5 h of 154.5 h earned |
-| Remaining | **39 h** Opus 5.5 (26 h workable now, 13 h blocked) |
-| Blocked by | owner: personal PDIs on two release families (ER-28), 5 interviews and 1 pilot (ER-35), the go to tag and publish (REL) |
+| Progress | **64.9 %** — 115.5 h of 178 h earned |
+| Remaining | **62.5 h** Opus 5.5 (49 h workable now, 13.5 h blocked) |
+| Blocked by | owner: personal PDIs on two release families (ER-28), 5 interviews and 1 pilot (ER-35), the admin token to apply repository protection and the Discussions decision (ER-53), the go to tag and publish (REL) |
 | Calibration | ER estimates from the 2026-10-29 expert review; ER-01…ER-08 and ER-12…ER-16 landed 2026-10-29…10-30 roughly on estimate (one item per session, 1–10 h each) |
-| Updated | 2026-11-06 at `781fd19` |
+| Updated | 2026-11-06 at `3462922` |
 
 | ID | Item | Source | Status | Est h |
 |---|---|---|---|---|
@@ -64,6 +70,11 @@ human-facing summary of them.
 | ER-33 | Curate the GitHub Pages artifact | ROADMAP ER table, P1; D8 | `done` | 3 |
 | ER-35 | Demand validation: 5 interviews and 1 pilot (the kit is engineering work; the interviews are the owner's) | ROADMAP ER table, P1; D11 | `blocked-owner` | 2 |
 | ER-37 | CAB pack: write footprint, endpoints, role matrix, readiness docs | ROADMAP ER table, P1 | `open` | 6 |
+| ER-52 | Break the CI audit deadlock: lockfile refresh for the 8 in-range advisories; `npm audit` after build and tests in `ci.yml` and `release.yml` | Holistic analysis 2026-11-01, OPS-01 | `open` | 2 |
+| ER-53 | Apply repository protection (`scripts/apply-repo-protection.sh`: rulesets, strict checks, admins, no force-push, `v*` tags, `dco`) and decide Discussions | Holistic analysis 2026-11-01, OPS-03/04; D13 | `blocked-owner` | 0.5 |
+| ER-54 | Push-safety follow-ups: conflict-aware prune after the guard, per-tier baselines, `dev` preflight, lock before planning, unified exit 130, no hard `process.exit` | Holistic analysis 2026-11-01, CORE-01…06 | `open` | 9 |
+| ER-55 | MCP scope binding and fail-closed approval: `allowedScopes` on every write, background-script scope, production implies required approval, classify `query`/`logout`/`use`/`config`/`mirror` | Holistic analysis 2026-11-01, MCP-01…04 | `open` | 8 |
+| ER-56 | Docs truth: drift gate for unsourced test/coverage/advisory numbers; fix the thirteen stale passages; push diagram; `release.yml` header; mcp README | Holistic analysis 2026-11-01, OPS-10 | `open` | 4 |
 | REL | Tag `v1.3.0` and publish through the guarded release workflow | ROADMAP "v1.3.0" section | `blocked-owner` | 1 |
 
 ### History
@@ -79,6 +90,7 @@ human-facing summary of them.
 - 2026-10-31 `d5e7136` — 72.2 %, 43 h left (+4.9 pp since last; ER-19 done: `release.yml` splits into a read-only build job that packs checksummed tarballs, a publish job that publishes them leaves first and skips versions already on npm, and a tag job; release runbook with partial-publish recovery, dist-tags and deprecation; `scripts/apply-repo-protection.sh` for the owner. OIDC trusted publishing stays an owner step)
 - 2026-10-31 `876b62b` — 74.8 %, 39 h left (+2.6 pp since last; ER-11 engineering part done per D3: a README FAQ says using the CLI or MCP server does not put the user's ServiceNow code under the GPL, contributions take a DCO sign-off (CONTRIBUTING, GOVERNANCE) checked on pull requests by `scripts/check-dco.mjs`, and the private provenance dossier carries a dated trademark-availability check. Counsel review and the evidence bundle stay owner steps)
 - 2026-11-06 `781fd19` — 74.8 %, 39 h left (±0 pp; ER-35 kit ready: refreshed interview script with a brownfield pilot protocol, a success-story issue template, KPI baselines and targets, and `scripts/funnel-snapshot.mjs`. The row stays `blocked-owner` until the 5 interviews and the pilot have run)
+- 2026-11-06 `3462922` — 64.9 %, 62.5 h left (−9.9 pp; **scope growth, not lost work**: the holistic analysis of 2026-11-01 (`reviews/2026-11-01/`) adds five rows to the v1.3.0 scope — ER-52 (2 h), ER-53 (0.5 h, owner), ER-54 (9 h), ER-55 (8 h), ER-56 (4 h), +23.5 h — because the exit criteria depend on them: the CI audit step fails every run before the tests, so `REL` has no green `main` to publish from; `--prune` and `dev` bypass the ER-07/ER-08 guards; `allowedScopes` and human approval apply only to calls that carry a `scope` or to clients with elicitation; the status docs carry August numbers the drift gate does not see. ER-57…ER-59 (12 h) go to v1.3.1 and v1.4 and are not in this block. Earned work unchanged at 115.5 h)
 <!-- release-progress:end -->
 
 - **Current version:** `1.2.0` — tagged `v1.2.0` on 2026-10-20 and published on npm
@@ -92,7 +104,7 @@ human-facing summary of them.
 - **1.0.0 status record:** the full 1.0-era status narrative, the v0.5 and v1.0
   milestone sections and the post-1.0 backlog moved to
   [`docs/history/ROADMAP-1.0.md`](docs/history/ROADMAP-1.0.md) (ER-45).
-- **Last updated:** 2026-10-31
+- **Last updated:** 2026-11-06
 
 ## Status legend
 
@@ -353,23 +365,23 @@ ER-10 brought the status prose of this document up to 1.2.0. ER-17 defined the n
 | ER-17 | Define v1.3.0 "Brownfield & safe-by-default" and the scope tiers | PM R-06, R-07 | ✅ | 4 |
 | ER-18 | One positioning message; README first screen | PM R-05, DX R-02 | ✅ | 5 |
 | ER-19 | Split release jobs, npm OIDC trusted publishing, release runbook, rulesets | OPS R-02…R-04, R-14; SEC R-05 | ✅ (owner: npm trusted publisher + `npm-publish` environment for OIDC, run `scripts/apply-repo-protection.sh`) | 7.5 |
-| ER-20 | Node 24 support (undici-based fetch for mTLS/proxy) and matching CI legs | OPS R-05 | 📋 | 4 |
-| ER-21 | Dependabot: land the group PRs, add a cooldown and auto-merge for minor/patch | OPS R-06 | 📋 | 2 |
-| ER-22 | Single-source, strict (Zod) MCP tool definitions with `outputSchema` | ARCH REC-05; MCP R-03, R-08 | 📋 | 16 |
+| ER-20 | Node 24 support (undici-based fetch for mTLS/proxy) and matching CI legs; 2026-11-01 note: the Node 24 leg must run the mTLS/proxy tests (undici dispatcher on Node's bundled fetch) | OPS R-05 | 📋 | 4 |
+| ER-21 | Dependabot: land the group PRs, add a cooldown and auto-merge for minor/patch; 2026-11-01 note: add the cooldown and auto-merge once ER-52 lets the checks pass | OPS R-06 | 📋 | 2 |
+| ER-22 | Single-source, strict (Zod) MCP tool definitions with `outputSchema`; 2026-11-01 note: `additionalProperties: false` on every generated schema, enforced by the contract test (MCP-05) | ARCH REC-05; MCP R-03, R-08 | 📋 | 16 |
 | ER-23 | Consolidate the 63 tools to about 25 plus toolsets; rewrite tool descriptions | MCP R-06, R-07 | 📋 | 14 |
 | ER-24 | Consent before `init` edits MCP client configs; MCP quickstart around npm | DX R-04, R-05; MCP R-13 | ✅ | 7 |
-| ER-25 | Credential hardening: refuse the machine-key fallback when a strong key is active, a rewrap command, https-only MCP base URL, redacted 0600 diagnostic log | SEC R-06, R-08, R-10 | 📋 | 6.5 |
+| ER-25 | Credential hardening: refuse the machine-key fallback when a strong key is active, a rewrap command, https-only MCP base URL, redacted 0600 diagnostic log; 2026-11-01 note: `status`/`doctor` print the credential-store key source — env, keychain or machine key (CORE-07) | SEC R-06, R-08, R-10 | 📋 | 6.5 |
 | ER-26 | MCP stdio end-to-end tests and shared test infrastructure | QA R06, R08, R09 | 📋 | 6.5 |
 | ER-27 | Record/replay contract layer, nightly live job, release-family matrix | QA R04, R13; SNA R08 | 📋 + owner step | 20 |
 | ER-28 | Live re-verification of the rewritten write paths and the mocked-only areas; Xanadu/Zurich runs | QA R05; SNA R10; PM R-17 | 📋 + owner step | 10 |
-| ER-29 | Split oversized modules (manifest builder, push pipeline); keyset paging; ARCHITECTURE.md | ARCH REC-04, REC-07, REC-13 | 📋 | 17 |
+| ER-29 | Split oversized modules (manifest builder, push pipeline); keyset paging; ARCHITECTURE.md; 2026-11-01 note: `fluentNativeTypes.ts` leaves core under ER-58 (CORE-08) | ARCH REC-04, REC-07, REC-13 | 📋 | 17 |
 | ER-30 | `@syncrona/workspace` package and a shared CI/CD domain module | ARCH REC-03, REC-15 | 🔒 2.0 | 20 |
 | ER-31 | Error UX: a shared "missing credentials" error naming `syncrona login`; error-first usage output | DX R-06, R-08 | 📋 | 5 |
 | ER-32 | Changelog repair (compare links, legacy tail) | OPS R-08 | 📋 | 2.5 |
 | ER-33 | Curate the GitHub Pages artifact (publish only site content) | DX R-07, OPS R-17 | ✅ | 3 |
 | ER-34 | Claude Code plugin with skills for the core workflows | MCP R-10 | 📋 | 8 |
 | ER-35 | Demand validation (5 interviews, 1 brownfield pilot) and an adoption funnel | PM R-09, R-10 | 🔧 kit ready, owner runs 5 interviews and 1 pilot (D11) | 2 + owner |
-| ER-36 | Community and npm hygiene: CODEOWNERS, PR template, starter issues, package metadata, changeset status check | PM R-13, OPS R-13 | 📋 | 3 |
+| ER-36 | Community and npm hygiene: CODEOWNERS, PR template, starter issues, package metadata, changeset status check; 2026-11-01 note: `CODEOWNERS` and a pull-request template are still absent (OPS-09) | PM R-13, OPS R-13 | 📋 | 3 |
 | ER-37 | CAB pack: instance write footprint, endpoint list, role matrix, refreshed compatibility and readiness docs | SNA R09, PM R-16 | 📋 | 6 |
 
 ### P2 — structure and scale (114.5 h)
@@ -379,8 +391,8 @@ ER-10 brought the status prose of this document up to 1.2.0. ER-17 defined the n
 | ER-38 | `CoreContext` dependency injection | ARCH REC-08 | 📋 | 16 |
 | ER-39 | Unify the two HTTP stacks; shared `SnErrorClass` | ARCH REC-06, REC-09 | 📋 | 28 |
 | ER-40 | Windows as a required CI job, plus a WSL guide | QA R11, OPS R-11, DX R-10 | 📋 + owner step | 12 |
-| ER-41 | Supply chain: SBOM, weekly CodeQL, actionlint, gitleaks | OPS R-09, R-12, R-15; SEC R-14 | 📋 | 6 |
-| ER-42 | Throughput: adaptive concurrency on 429/503, bounded mirror table concurrency, sizing docs | SNA R13, ARCH REC-12 | 📋 | 14 |
+| ER-41 | Supply chain: SBOM, weekly CodeQL, actionlint, gitleaks; 2026-11-01 note: CodeQL still has no `schedule:` trigger (OPS-07) | OPS R-09, R-12, R-15; SEC R-14 | 📋 | 6 |
+| ER-42 | Throughput: adaptive concurrency on 429/503, bounded mirror table concurrency, sizing docs; 2026-11-01 note: name `PAGE_SIZE_DEFAULT` (1000) and `RPS_DEFAULT` (4) and the cost per 100k records in the sizing docs (FM-04) | SNA R13, ARCH REC-12 | 📋 | 14 |
 | ER-43 | Docs depth: unified JSON contract, tutorial and recipes, per-command reference, grouped help, kebab-case flags, stdin secrets for `login` | DX R-09, R-11…R-15 | 📋 | 23 |
 | ER-44 | MCP resources/prompts and an agent eval suite | MCP R-11, R-09 | 📋 | 12 |
 | ER-45 | Planning hygiene and plan cuts (Homebrew tap, Windows installer, SSO auth-code, SDK-F4) | PM R-15, R-19 | ✅ | 3.5 |
@@ -404,10 +416,12 @@ Decided 2026-10-30 (owner decisions D2, D4, D6, D7, D10; ER-17).
 already have: existing scoped apps into Git as plain files — no rewrite, nothing installed on the
 instance — and the same CLI drives your now-sdk/Fluent projects when you get there.
 
-**Scope** (about 153.5 h; the release-progress block above tracks it):
+**Scope** (about 177 h plus REL; the release-progress block above tracks it):
 
 - all P0 items, ER-01…ER-16;
-- ER-17…ER-21, ER-24, ER-25, ER-28, ER-31…ER-33, ER-35 and ER-37.
+- ER-17…ER-21, ER-24, ER-25, ER-28, ER-31…ER-33, ER-35 and ER-37;
+- ER-52…ER-56 from the [holistic analysis of 2026-11-01](#holistic-analysis-2026-11-01--follow-up-plan)
+  (added 2026-11-06, +23.5 h: they close gaps in the exit criteria below).
 
 **Out of scope for v1.3.0:** new commands, new MCP tools, work on the native Fluent engine, the
 Homebrew tap, a native Windows installer, the SSO auth-code grant and SDK-F4 (D10).
@@ -438,6 +452,34 @@ Homebrew tap, a native Windows installer, the SSO auth-code grant and SDK-F4 (D1
 - validation interviews: 5;
 - design-partner pilots: 1;
 - time-to-first-push on a cold PDI: ≤ 10 min.
+
+## Holistic analysis 2026-11-01 — follow-up plan
+
+A single-maintainer, read-only re-read of 1.2.0 at `781fd19` (re-checked 2026-11-06 at `3462922`),
+one month after the expert review and after ER-01…ER-19, ER-24, ER-33 and ER-45 landed. Reports and
+the implementation plan are in [`reviews/2026-11-01/`](reviews/2026-11-01/README.md); the items
+below use its finding IDs (CORE-, MCP-, FM-, OPS-). Estimates are Opus 5.5 hours. Owner decisions
+D12…D15 are listed in the plan.
+
+| ID | Item | Sources | Status | Est h |
+|---|---|---|---|---|
+| ER-52 | Break the CI audit deadlock: refresh the lockfile for the 8 in-range advisories; move both `npm audit` steps after build and tests in `ci.yml` and mirror the order in `release.yml`; keep them required | OPS-01, OPS-02 | 📋 | 2 |
+| ER-53 | Apply repository protection: run `scripts/apply-repo-protection.sh` (rulesets, strict checks, admins included, no force-push, `v*` tag protection, `dco` required) and decide Discussions (enable, or re-route `GOVERNANCE.md` to Issues) | OPS-03, OPS-04; D13 | 🔒 | 0.5 |
+| ER-54 | Push-safety follow-ups to ER-07/ER-08: conflict-aware prune that runs after the guard preflight; per-tier baseline persistence with a failure-path save; `dev` preflight (update-set guard, collaboration lock, connection check); lock before planning; unified exit 130 for every declined prompt; replace the six hard `process.exit()` calls | CORE-01…CORE-06; D15 | 📋 | 9 |
+| ER-55 | MCP scope binding and fail-closed approval: `allowedScopes` applied to every write (read-before-write for record tools, required `scope` for scope-level tools); background-script scope from argument or guardrail with `global` gated; `instanceRole: production` implies required human approval and refuses without elicitation; `requireHumanApproval` guardrail key; classify `query` (with a credential-table denylist), `logout`, `use`, `config` and `mirror` in the trusted-CLI path | MCP-01…MCP-04; D14 | 📋 | 8 |
+| ER-56 | Docs truth: extend `check-status-drift.js` to forbid unsourced literal test, coverage and advisory numbers in the status documents; fix the thirteen stale passages (`04-devops-docs.md` §4); redraw the push diagram in `docs/ARCHITECTURE.md`; rewrite the `release.yml` header and the mcp-server README safety sections; align `SECURITY.md` with ER-55 | OPS-10, CORE-09, MCP-06 | 📋 | 4 |
+| ER-57 | Staged CI: `timeout-minutes` on every `ci.yml` job; build → typecheck/lint/audit → tests so cheap failures fail fast with evidence; upload mcp-server coverage to Codecov under its own flag | OPS-05, OPS-06, MCP-07 | 📋 | 3 |
+| ER-58 | Native Fluent engine maintenance (v1.4, D10): `packages/fluent/scripts/regen-goldens.mjs` with version stamps; weekly informational SDK-drift canary workflow; move `packages/core/src/fluentNativeTypes.ts` into `@syncrona/fluent` | FM-01…FM-03, CORE-08 | 📋 | 6 |
+| ER-59 | README diet: keep install, first push and the command table in `README.md`; move reference material to `docs/` and link it; docs-drift checker stays green | DX (2026-10-29), OPS R-09 | 📋 | 3 |
+
+**Release assignment.** ER-52…ER-56 join v1.3.0 (23.5 h; the release-progress block tracks them).
+ER-57 and ER-59 go to v1.3.1 (6 h). ER-58 waits for v1.4 because D10 keeps native-engine work out
+of v1.3 (6 h). Notes without new hours were added to ER-20, ER-21, ER-22, ER-25, ER-29, ER-36,
+ER-41 and ER-42 in the consolidated plan above.
+
+**Sequencing.** Wave 1: ER-52, then the owner pushes `main` and runs ER-53. Wave 2: ER-55, then
+ER-54. Wave 3: ER-56 (depends on ER-55 for the security wording). Wave 4: ER-57 and ER-59 in
+parallel; ER-58 after v1.3.0.
 
 ---
 
