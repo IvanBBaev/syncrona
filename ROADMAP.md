@@ -31,7 +31,7 @@ human-facing summary of them.
 | Remaining | **39 h** Opus 5.5 (26 h workable now, 13 h blocked) |
 | Blocked by | owner: personal PDIs on two release families (ER-28), 5 interviews and 1 pilot (ER-35), the go to tag and publish (REL) |
 | Calibration | ER estimates from the 2026-10-29 expert review; ER-01…ER-08 and ER-12…ER-16 landed 2026-10-29…10-30 roughly on estimate (one item per session, 1–10 h each) |
-| Updated | 2026-10-31 at `876b62b` |
+| Updated | 2026-11-06 at `781fd19` |
 
 | ID | Item | Source | Status | Est h |
 |---|---|---|---|---|
@@ -78,6 +78,7 @@ human-facing summary of them.
 - 2026-10-31 `6a69ece` — 67.3 %, 50.5 h left (+1.3 pp since last; ER-45 planning hygiene landed outside the target; ER-09 done: `release.yml` runs `scripts/release-guard.mjs` before install — dispatch only from main, a `v*` tag must match the lockstep version and sit on main — and queues releases with `concurrency` and job timeouts)
 - 2026-10-31 `d5e7136` — 72.2 %, 43 h left (+4.9 pp since last; ER-19 done: `release.yml` splits into a read-only build job that packs checksummed tarballs, a publish job that publishes them leaves first and skips versions already on npm, and a tag job; release runbook with partial-publish recovery, dist-tags and deprecation; `scripts/apply-repo-protection.sh` for the owner. OIDC trusted publishing stays an owner step)
 - 2026-10-31 `876b62b` — 74.8 %, 39 h left (+2.6 pp since last; ER-11 engineering part done per D3: a README FAQ says using the CLI or MCP server does not put the user's ServiceNow code under the GPL, contributions take a DCO sign-off (CONTRIBUTING, GOVERNANCE) checked on pull requests by `scripts/check-dco.mjs`, and the private provenance dossier carries a dated trademark-availability check. Counsel review and the evidence bundle stay owner steps)
+- 2026-11-06 `781fd19` — 74.8 %, 39 h left (±0 pp; ER-35 kit ready: refreshed interview script with a brownfield pilot protocol, a success-story issue template, KPI baselines and targets, and `scripts/funnel-snapshot.mjs`. The row stays `blocked-owner` until the 5 interviews and the pilot have run)
 <!-- release-progress:end -->
 
 - **Current version:** `1.2.0` — tagged `v1.2.0` on 2026-10-20 and published on npm
@@ -367,7 +368,7 @@ ER-10 brought the status prose of this document up to 1.2.0. ER-17 defined the n
 | ER-32 | Changelog repair (compare links, legacy tail) | OPS R-08 | 📋 | 2.5 |
 | ER-33 | Curate the GitHub Pages artifact (publish only site content) | DX R-07, OPS R-17 | ✅ | 3 |
 | ER-34 | Claude Code plugin with skills for the core workflows | MCP R-10 | 📋 | 8 |
-| ER-35 | Demand validation (5 interviews, 1 brownfield pilot) and an adoption funnel | PM R-09, R-10 | 📋 + owner step | 2 + owner |
+| ER-35 | Demand validation (5 interviews, 1 brownfield pilot) and an adoption funnel | PM R-09, R-10 | 🔧 kit ready, owner runs 5 interviews and 1 pilot (D11) | 2 + owner |
 | ER-36 | Community and npm hygiene: CODEOWNERS, PR template, starter issues, package metadata, changeset status check | PM R-13, OPS R-13 | 📋 | 3 |
 | ER-37 | CAB pack: instance write footprint, endpoint list, role matrix, refreshed compatibility and readiness docs | SNA R09, PM R-16 | 📋 | 6 |
 
