@@ -42,11 +42,11 @@ human-facing summary of them.
 | | |
 |---|---|
 | Release target | `v1.3.0` — "Brownfield & safe-by-default" (current version `1.2.0`, published 2026-10-20) |
-| Progress | **71.5 %** — 134.5 h of 188 h earned |
-| Remaining | **53.5 h** Opus 5.5 (40 h workable now, 13.5 h blocked) |
+| Progress | **73.7 %** — 138.5 h of 188 h earned |
+| Remaining | **49.5 h** Opus 5.5 (36 h workable now, 13.5 h blocked) |
 | Blocked by | owner: personal PDIs on two release families (ER-28), 5 interviews and 1 pilot (ER-35), the admin token to apply repository protection and the Discussions decision (ER-53), the go to tag and publish (REL) |
 | Calibration | ER estimates from the 2026-10-29 expert review; ER-01…ER-08 and ER-12…ER-16 landed 2026-10-29…10-30 roughly on estimate (one item per session, 1–10 h each) |
-| Updated | 2026-11-08 at `0d9a9f1` |
+| Updated | 2026-11-08 at `2530052` |
 
 | ID | Item | Source | Status | Est h |
 |---|---|---|---|---|
@@ -69,7 +69,7 @@ human-facing summary of them.
 | ER-17 | Define v1.3.0 and the scope tiers (Core / Supported / Experimental) | ROADMAP ER table, P1 | `done` | 4 |
 | ER-18 | One positioning message; README first screen | ROADMAP ER table, P1 | `done` | 5 |
 | ER-19 | Split release jobs, npm OIDC trusted publishing, runbook, rulesets (owner applies the npm/GitHub settings) | ROADMAP ER table, P1 | `done` | 7.5 |
-| ER-20 | Node 24 support and CI legs | ROADMAP ER table, P1 | `open` | 4 |
+| ER-20 | Node 24 support and CI legs | ROADMAP ER table, P1 | `done` | 4 |
 | ER-21 | Dependabot groups, cooldown, auto-merge | ROADMAP ER table, P1 | `open` | 2 |
 | ER-24 | Consent before `init` edits MCP client configs; MCP quickstart | ROADMAP ER table, P1 | `done` | 7 |
 | ER-25 | Credential hardening | ROADMAP ER table, P1 | `open` | 6.5 |
@@ -109,6 +109,7 @@ human-facing summary of them.
 - 2026-11-08 `0639fcf` — 62.5 %, 70.5 h left (+1.1 pp since last; ER-52 done: the lockfile is regenerated from the registry — every entry carries `integrity` again and all 12 `@napi-rs/keyring` bindings are listed — with `undici` 6.29.1, a `@hono/node-server ^2.1.3` override and raised override floors, so the production audit and the full-tree `high` audit both pass; in `ci.yml` the two blocking audits run after build and tests with `if: !cancelled()`, `release.yml` already audited after the full gate, and `workflowAuditOrder.test.js` pins both orders; the eviction-claim tests in `collaborationLock.test.ts` read the clock per test instead of at collection time, which failed under load)
 - 2026-11-08 `9a45dab` — 66.8 %, 62.5 h left (+4.3 pp since last; ER-55 done: `allowedScopes` binds every mutating tool — a completeness test maps each one to how its scope is found; record and session targets are read from the instance before the write and fail closed; global-scope script needs `"global"` or `allowGlobalScripts`; `sync_set_scope` and `sync_run_atf_tests` must name a scope; `requireHumanApproval` guardrail key, on by default for production; tool-keyed approval for the scope/update-set/session/refresh tools and `sync_fluent_build` as exec; payload sha256 in the approval prompt and the audit; push-flag warnings; fenced error results; `logout`/`use`/`config`/writing `mirror` need confirmation and credential-table `query` is refused; `.syncrona-mcp/`, `secrets.json` and `SYNCRONA_SECRETS_FILE` on the path denylist)
 - 2026-11-08 `0d9a9f1` — 71.5 %, 53.5 h left (+4.7 pp since last; ER-54 done: `push --prune` runs after the conflict guard and a refused record holds back every deletion of the run, the collaboration lock is taken before planning, record baselines are saved per tier and on the failure path, `dev` checks the connection first and gates each batch of saves with the lock and the update-set check, every declined prompt exits 130, and the auth and MCP commands set the exit code instead of calling `process.exit`)
+- 2026-11-08 `2530052` — 73.7 %, 49.5 h left (+2.2 pp since last; ER-20 done: requests that carry an undici dispatcher — mutual TLS, custom CA, `HTTP(S)_PROXY` — go through the fetch of the undici package that built it instead of Node's bundled fetch, so the MCP transport works on Node 22, 24 and 26; a `node-24` CI job runs build, lint and every suite including the mTLS and proxy round trips, and `apply-repo-protection.sh` lists it as required; one Node floor, `>= 22.18.0`, in `.nvmrc`, `.node-version`, every `engines`, VERSIONING, COMPATIBILITY and `check-env`)
 <!-- release-progress:end -->
 
 - **Current version:** `1.2.0` — tagged `v1.2.0` on 2026-10-20 and published on npm
@@ -383,7 +384,7 @@ ER-10 brought the status prose of this document up to 1.2.0. ER-17 defined the n
 | ER-17 | Define v1.3.0 "Brownfield & safe-by-default" and the scope tiers | PM R-06, R-07 | ✅ | 4 |
 | ER-18 | One positioning message; README first screen | PM R-05, DX R-02 | ✅ | 5 |
 | ER-19 | Split release jobs, npm OIDC trusted publishing, release runbook, rulesets | OPS R-02…R-04, R-14; SEC R-05 | ✅ (owner: npm trusted publisher + `npm-publish` environment for OIDC, run `scripts/apply-repo-protection.sh`) | 7.5 |
-| ER-20 | Node 24 support (undici-based fetch for mTLS/proxy) and matching CI legs; 2026-11-01 note: the Node 24 leg must run the mTLS/proxy tests (undici dispatcher on Node's bundled fetch); 2026-11-07 note: one Node floor in `.nvmrc`, `.node-version`, every `engines`, `docs/VERSIONING.md:119` and `docs/COMPATIBILITY.md:14` (today 22.23.2 / 22 / 22.12 and 22.0 / "22"); the `@babel/*` 8.x closure already requires `^22.18.0`, so 22.18 is the floor to write (DEP-07; D23) | OPS R-05 | 📋 | 4 |
+| ER-20 | Node 24 support (undici-based fetch for mTLS/proxy) and matching CI legs; 2026-11-01 note: the Node 24 leg must run the mTLS/proxy tests (undici dispatcher on Node's bundled fetch); 2026-11-07 note: one Node floor in `.nvmrc`, `.node-version`, every `engines`, `docs/VERSIONING.md:119` and `docs/COMPATIBILITY.md:14` (today 22.23.2 / 22 / 22.12 and 22.0 / "22"); the `@babel/*` 8.x closure already requires `^22.18.0`, so 22.18 is the floor to write (DEP-07; D23) | OPS R-05 | ✅ | 4 |
 | ER-21 | Dependabot: land the group PRs, add a cooldown and auto-merge for minor/patch; 2026-11-01 note: add the cooldown and auto-merge once ER-52 lets the checks pass | OPS R-06 | 📋 | 2 |
 | ER-22 | Single-source, strict (Zod) MCP tool definitions with `outputSchema`; 2026-11-01 note: `additionalProperties: false` on every generated schema, enforced by the contract test (MCP-05); 2026-11-07 note: every tool also carries an `outputSchema`; the contract test keeps an explicit, shrinking allowlist of exceptions (QA2 R-06) | ARCH REC-05; MCP R-03, R-08 | 📋 | 16 |
 | ER-23 | Consolidate the 63 tools to about 25 plus toolsets; rewrite tool descriptions | MCP R-06, R-07 | 📋 | 14 |
