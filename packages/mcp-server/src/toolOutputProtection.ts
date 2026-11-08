@@ -150,14 +150,16 @@ function redactBlockText(text: string): string {
 }
 
 /**
- * Apply redaction and, unless the tool is trusted or the result is an error,
- * the untrusted-data fence. The input response is not mutated.
+ * Apply redaction and, unless the tool is trusted, the untrusted-data fence. An
+ * error result is fenced too (ER-55, SEC2-07): its text often quotes the
+ * instance's own error message or a record value, which is instance data like any
+ * other. The input response is not mutated.
  */
 export function protectToolResponse(toolName: string, response: ToolResponse): ToolResponse {
   if (!Array.isArray(response.content)) {
     return response;
   }
-  const fence = response.isError !== true && !TRUSTED_OUTPUT_TOOLS.has(toolName);
+  const fence = !TRUSTED_OUTPUT_TOOLS.has(toolName);
   const content = response.content.map((block) => {
     if (!block || block.type !== "text" || typeof block.text !== "string") {
       return block;

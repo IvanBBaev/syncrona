@@ -289,9 +289,9 @@ test('summarizeCall: names the target, previews scripts and clips long summaries
   );
   const long = 'x'.repeat(250);
   const summary = summarizeCall('sn_execute_background_script', { script: long, code: '  ' });
-  assert.match(summary, /script \(250 chars\): x{200}…$/);
+  assert.match(summary, /script: x{200}… \[script sha256=[0-9a-f]{64} \(250 bytes\)\]$/);
   const short = summarizeCall('run_node_code', { code: 'console.log(1)' });
-  assert.equal(short, 'run_node_code — code (14 chars): console.log(1)');
+  assert.match(short, /^run_node_code — code: console\.log\(1\) \[code sha256=[0-9a-f]{64} \(14 bytes\)\]$/);
   const clipped = summarizeCall('sync_push', { task: 'y'.repeat(600) });
   assert.ok(clipped.endsWith('…'));
   assert.ok(clipped.length < 450);

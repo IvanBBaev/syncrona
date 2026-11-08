@@ -46,6 +46,9 @@ const BLOCKED_SHELL_TOKENS = ["&&", "||", ";", "|", "`", "$(", ">", "<"];
 // the CLI twin of sync_cicd_run and must not run unconfirmed where that tool asks.
 // `dev` is watch mode, which pushes every local change to the instance; `refresh`
 // downloads new files into the workspace, the same overwrite case as `download`.
+// ER-55 (MCP-01): `logout` deletes stored credentials, `use` switches the instance
+// every later call targets and `config` (add-plugin) rewrites sync.config.js — none
+// touches the instance, but each changes what the next write does, so each confirms.
 const DESTRUCTIVE_CLI_SUBCOMMANDS = new Set([
   "push",
   "deploy",
@@ -53,6 +56,9 @@ const DESTRUCTIVE_CLI_SUBCOMMANDS = new Set([
   "cicd",
   "dev",
   "refresh",
+  "logout",
+  "use",
+  "config",
 ]);
 // CLI subcommands that mutate only when a flag selects their writing form: a bare
 // `init` provisions a local project, `init --new` creates a sys_app on the instance;
@@ -76,6 +82,20 @@ const FLAG_GATED_CLI_SUBCOMMANDS = new Map<string, string>([
 // script — arbitrary code) and dependencies (with --table adds dependencies to
 // now.config.json; its bare form is an alias of `types`, which stays available).
 const FLUENT_READONLY_ACTIONS = new Set(["status", "explain", "types"]);
+// ER-55 (MCP-01): `mirror <action>` is decided per action the same way: status
+// compares the tree against the instance, verify checks it offline and report
+// re-prints the last sweep. init and sync write the tree (sync --reconcile also
+// deletes), and an action the CLI adds later confirms by default.
+const MIRROR_READONLY_ACTIONS = new Set(["status", "verify", "report"]);
+// ER-55 (MCP-01): `query` stays read-only, but these tables hold credentials, so
+// run_workspace_command refuses to read them at all (see isCredentialTableQuery).
+const CREDENTIAL_TABLE_PREFIXES = ["oauth_", "sys_auth_profile", "discovery_credentials"];
+const CREDENTIAL_TABLES = new Set(["sys_certificate"]);
+// Readable only with an explicit --fields list that leaves the secret out.
+const FIELD_GUARDED_TABLES = new Map<string, RegExp>([
+  ["sys_user", /pass|token|secret|hash|salt|mfa|otp/i],
+  ["sys_properties", /^value$|\.value$/i],
+]);
 const FLUENT_TYPES_OUTPUT_FLAG = "--out";
 // npm identifiers that resolve to the CLI (see packages/core/package.json).
 const CLI_PACKAGE_NAMES = new Set(["syncrona"]);
@@ -341,15 +361,79 @@ function hasCliFlag(tokens: string[], flag: string): boolean {
  * token there is a flag, not a read-only action, and the call confirms.
  */
 function isFluentWrite(tokens: string[]): boolean {
+  return isActionWrite(tokens, "fluent", FLUENT_READONLY_ACTIONS, (action) =>
+    action === "types" && hasCliFlag(tokens, FLUENT_TYPES_OUTPUT_FLAG)
+  );
+}
+
+/**
+ * True when any `verb` token is followed by an action outside `readonlyActions`
+ * (or by nothing), or `writes(action)` says the read-only action's form writes.
+ * Shared by the per-action, default-deny rules for `fluent` and `mirror`.
+ */
+function isActionWrite(
+  tokens: string[],
+  verb: string,
+  readonlyActions: ReadonlySet<string>,
+  writes: (action: string) => boolean = () => false
+): boolean {
   for (let i = 0; i < tokens.length; i += 1) {
-    if ((tokens[i] as string).toLowerCase() !== "fluent") {
+    if ((tokens[i] as string).toLowerCase() !== verb) {
       continue;
     }
     const action = tokens[i + 1]?.toLowerCase();
-    if (action === undefined || !FLUENT_READONLY_ACTIONS.has(action)) {
+    if (action === undefined || !readonlyActions.has(action) || writes(action)) {
       return true;
     }
-    if (action === "types" && hasCliFlag(tokens, FLUENT_TYPES_OUTPUT_FLAG)) {
+  }
+  return false;
+}
+
+/** Values of `flag` (`flag v`, `flag=v`) and of its short `alias`, lowercased. */
+function cliFlagValues(tokens: string[], flag: string, alias?: string): string[] {
+  const values: string[] = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const lowered = (tokens[i] as string).toLowerCase();
+    if (lowered === flag || (alias !== undefined && lowered === alias)) {
+      const next = tokens[i + 1];
+      if (next !== undefined) {
+        values.push(next.toLowerCase());
+      }
+    } else if (lowered.startsWith(`${flag}=`)) {
+      values.push(lowered.slice(flag.length + 1));
+    }
+  }
+  return values;
+}
+
+/**
+ * ER-55 (MCP-01): true when a `syncrona query` invocation would read a table that
+ * holds credentials. Every operand is checked (the same default-deny reasoning as
+ * {@link isDestructiveWorkspaceCommand}): OAuth, auth-profile, certificate and
+ * discovery-credential tables are refused outright; sys_user and sys_properties
+ * only without an explicit --fields list that leaves the secret columns out, or
+ * with --view, which picks the columns itself.
+ */
+export function isCredentialTableQuery(command: string, args: string[]): boolean {
+  const tokens = cliTokens(command, args);
+  if (tokens === null) {
+    return false;
+  }
+  const operands = operandsOf(tokens);
+  if (!operands.includes("query")) {
+    return false;
+  }
+  const fieldValues = cliFlagValues(tokens, "--fields", "-f");
+  const fields = fieldValues.flatMap((value) =>
+    value.split(",").map((field) => field.trim()).filter((field) => field.length > 0)
+  );
+  const hasView = cliFlagValues(tokens, "--view").length > 0 || hasCliFlag(tokens, "--view");
+  for (const operand of operands) {
+    if (CREDENTIAL_TABLES.has(operand) || CREDENTIAL_TABLE_PREFIXES.some((p) => operand.startsWith(p))) {
+      return true;
+    }
+    const secret = FIELD_GUARDED_TABLES.get(operand);
+    if (secret && (hasView || fields.length === 0 || fields.some((field) => secret.test(field)))) {
       return true;
     }
   }
@@ -413,7 +497,7 @@ export function isDestructiveWorkspaceCommand(command: string, args: string[]): 
       return true;
     }
   }
-  return isFluentWrite(tokens);
+  return isFluentWrite(tokens) || isActionWrite(tokens, "mirror", MIRROR_READONLY_ACTIONS);
 }
 
 // REV-83 (SEC-2): read-only command allowlist for run_workspace_command.
@@ -870,7 +954,7 @@ export function isUnsafeWorkspaceCommand(command: string, args: string[]): boole
     }
   }
 
-  return false;
+  return isCredentialTableQuery(command, args);
 }
 
 export function riskLevelFromScore(score: number): RiskLevel {

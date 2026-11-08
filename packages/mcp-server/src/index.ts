@@ -22,6 +22,7 @@ import { dispatchToolPipeline } from "./toolDispatch";
 import { buildToolHandlerPipeline } from "./toolModules";
 import { protectToolResponse } from "./toolOutputProtection";
 import { evaluateToolPolicy } from "./policyConfig";
+import { evaluateRecordScopePolicy, tableApiScopeReader } from "./scopeGuard";
 import { APPROVAL_REQUEST_SCHEMA, evaluateHumanApproval, type ApprovalPort } from "./humanApproval";
 import {
   describeToolExposure,
@@ -177,6 +178,30 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const policyCheck = evaluateToolPolicy(guardrailConfig, toolName, args, dryRun);
   if (!policyCheck.allowed) {
     const err = new McpError(policyCheck.reason, {
+      code: "POLICY_VIOLATION",
+      details: {
+        toolName,
+        correlationId,
+      },
+    });
+    recordToolMetric(toolName, true, startedAt, correlationId);
+    return formatStructuredToolError(err.message, {
+      code: err.code,
+      details: err.details,
+    });
+  }
+
+  // ER-55 (MCP-01): a write that names a record, or writes into the session's
+  // application, must land inside allowedScopes; the target's scope is read first.
+  const scopeCheck = await evaluateRecordScopePolicy({
+    config: guardrailConfig,
+    toolName,
+    args,
+    reader: tableApiScopeReader,
+    timeoutMs,
+  });
+  if (!scopeCheck.allowed) {
+    const err = new McpError(scopeCheck.reason, {
       code: "POLICY_VIOLATION",
       details: {
         toolName,

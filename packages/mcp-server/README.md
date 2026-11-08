@@ -102,7 +102,7 @@ The server reads the following environment variables (all optional):
 | `SYNCRONA_MCP_TOOLS` | Comma-separated allowlist of tool names, applied on top of the toolset and mode. |
 | `SYNCRONA_MCP_CREATE_TABLE_ALLOWLIST` | Comma-separated list of extra tables that `sn_create_record` may write to, on top of the default allowlist of scoped-app artifact tables. High-risk system tables (`sys_user`, `sys_user_has_role`, `sys_user_role`, `sys_user_group`, `sys_properties`, `cmdb_ci`) stay denied even if listed. |
 | `SYNCRONA_MCP_ENABLE_EXEC` | Set to `1` to enable the instance-exec tools: `sn_execute_background_script` and the apply mode of `sn_autonomous_remediation_workflow` and `sync_unified_change_workflow`. Off by default; the guardrail `allowExecTools` is the config-file equivalent. See [Human approval and exec opt-in](#human-approval-and-exec-opt-in). |
-| `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL` | Set to `1` to refuse every destructive or exec call when the MCP client does not support elicitation, instead of falling back to the `confirmDestructive` argument alone. |
+| `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL` | Set to `1` to refuse every destructive or exec call when the MCP client does not support elicitation, instead of falling back to the `confirmDestructive` argument alone. The guardrail `requireHumanApproval` is the config-file equivalent, and it is on by default for `instanceRole: "production"`. |
 | `SYNCRONA_SECRETS_FILE` | Absolute path to the MCP secrets JSON file, overriding the default `.syncrona-mcp/secrets.json` lookup in the project directory.        |
 | `SYNCRONA_HEALTH_HTTP_PORT` | Port for the optional HTTP health endpoint. Setting it is what enables the endpoint; unset means no HTTP listener.                  |
 | `SYNCRONA_HEALTH_HTTP_HOST` | Bind address for the health endpoint (default `127.0.0.1`). Only read when the port is set.                                        |
@@ -328,13 +328,18 @@ agreed. Two server-side gates sit on top of it, and the model can satisfy neithe
 - **Human approval through elicitation.** When the client supports MCP
   elicitation, every call that is about to run past `confirmDestructive=true` —
   any mutating tool, background scripts and host code execution — first asks the
-  user to approve it, with a summary of the target and a preview of the script.
-  Only an explicit approval runs the call; a decline or cancel refuses it
+  user to approve it, with a summary of the target, a preview of the script and
+  the script's sha256 digest and byte length (also recorded in the audit log), and
+  a warning naming any `--prune`, `--force`, `--allow-mass-delete` or
+  `--allow-default-update-set` flag. `sync_set_scope`, `sync_set_update_set`,
+  `sync_prepare_session` and `sync_refresh` are put to the user like any other
+  write, and `sync_fluent_build` as code execution. Only an explicit approval runs the call; a decline or cancel refuses it
   (`APPROVAL_DECLINED`), and a failed or timed-out request (five minutes) refuses it
   too (`APPROVAL_UNAVAILABLE`). Dry runs and read-only calls are never put to the
   user. A client without elicitation keeps the `confirmDestructive` gate alone,
-  unless `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL=1` makes the server refuse
-  (`APPROVAL_REQUIRED`).
+  unless `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL=1` or the guardrail
+  `requireHumanApproval: true` (top level or per environment; on by default for
+  `instanceRole: "production"`) makes the server refuse (`APPROVAL_REQUIRED`).
 
 ### Tool surface
 
@@ -381,10 +386,19 @@ Three more fields bound where a call that changes the instance may land:
 - `allowProductionWrites: true` (top level or per environment) lifts that refusal,
   deliberately. It is never honoured under an unreadable config or an unknown
   active environment.
-- `allowedScopes: ["x_acme_app", ...]` refuses an instance write whose `scope`
-  argument is not on the list, makes `sync_preflight_check` fail when the session
-  scope is not on it, and limits the startup scope pull. `sync_cicd_run` must then
-  name the application by `scope`, not `appSysId`. An empty list allows every scope.
+- `allowedScopes: ["x_acme_app", ...]` binds every instance write to the list.
+  A write whose `scope` argument (`expectedScope` for `sync_prepare_session`) is
+  not on it is refused, and `sync_set_scope` and `sync_run_atf_tests` must name a
+  scope. A write that names a record (`sn_update_metadata_record`,
+  `sn_create_record`) or lands in the session's current application (`sync_push`,
+  `sync_set_update_set`, the script-include tools) first reads the target scope
+  from the instance and is refused when it is not on the list, when the record
+  cannot be found, or when the read fails. Global-scope script
+  (`sn_execute_background_script`, the remediation and unified-change workflows) is
+  refused unless `"global"` is on the list or `allowGlobalScripts: true` is set.
+  The list also makes `sync_preflight_check` fail when the session scope is not on
+  it and limits the startup scope pull. `sync_cicd_run` must then name the
+  application by `scope`, not `appSysId`. An empty list allows every scope.
 
 A non-array `allowedScopes` or a non-string `instanceRole` makes the config
 unreadable, which refuses every tool.

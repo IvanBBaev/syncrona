@@ -531,7 +531,13 @@ function sanitizeAuditValue(value: unknown, depth: number): unknown {
     if (isSensitiveKey(k)) {
       setAuditField(out, k, "<redacted>");
     } else if (k.toLowerCase() === "script" && typeof v === "string") {
-      setAuditField(out, k, `<script:${v.length} chars>`);
+      // ER-55 (SEC2-03): the digest lets a reviewer match the audited call to
+      // the exact script that ran, which a length alone never could.
+      setAuditField(
+        out,
+        k,
+        `<script:${v.length} chars sha256:${createHash("sha256").update(v, "utf8").digest("hex")}>`
+      );
     } else if (typeof v === "string" && looksLikeSecretValue(v)) {
       setAuditField(out, k, "<redacted>");
     } else {

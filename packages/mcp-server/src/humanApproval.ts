@@ -10,8 +10,9 @@
 //     cancelled or failed elicitation refuses the call.
 // It is pure apart from the injected elicitation port, so the decision table is
 // unit-testable without a live MCP session.
+import { createHash } from "node:crypto";
 import type { GuardrailConfig } from "./policyConfig";
-import { getEffectiveAllowExecTools } from "./policyConfig";
+import { getEffectiveAllowExecTools, getEffectiveRequireHumanApproval } from "./policyConfig";
 import {
   isEffectiveDryRun,
   isMutatingTool,
@@ -32,12 +33,31 @@ export const REQUIRE_HUMAN_APPROVAL_ENV = "SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL";
 export const APPROVAL_TIMEOUT_MS = 5 * 60 * 1000;
 
 // Tools that execute caller-supplied script on the instance whenever they apply.
-const INSTANCE_EXEC_TOOLS = new Set(["sn_execute_background_script"]);
+// ER-55 (SEC2-04): sync_fluent_build runs the project's adapter and build-time code
+// in-process with the server's environment, so it takes the exec opt-in as well.
+const INSTANCE_EXEC_TOOLS = new Set(["sn_execute_background_script", "sync_fluent_build"]);
 // Tools that execute on the instance only in apply mode.
 const INSTANCE_EXEC_APPLY_TOOLS = new Set([
   "sn_autonomous_remediation_workflow",
   "sync_unified_change_workflow",
 ]);
+
+// ER-55 (SEC2-04): tools that change the session or the workspace without a
+// confirmDestructive argument. They are classified by name, so the approval prompt
+// does not depend on an argument the model may simply leave out.
+const TOOL_KEYED_DESTRUCTIVE_TOOLS = new Set([
+  "sync_set_scope",
+  "sync_set_update_set",
+  "sync_prepare_session",
+  "sync_refresh",
+]);
+// Tools classified by name whatever confirmDestructive says.
+const TOOL_KEYED_EXEC_TOOLS = new Set(["sync_fluent_build"]);
+
+// ER-55 (SEC2-03): the push flags that widen what a push may do; the approval
+// prompt names each one that is set.
+const PUSH_RISK_FLAGS = ["--prune", "--force", "--allow-mass-delete", "--allow-default-update-set"];
+const PAYLOAD_KEYS = ["script", "code", "remoteScript"];
 
 const SUMMARY_KEYS = [
   "table",
@@ -72,10 +92,16 @@ export function classifyApproval(
   toolName: string,
   args: Record<string, unknown>
 ): ApprovalClass | null {
-  if (args.confirmDestructive !== true) {
+  if (isEffectiveDryRun(toolName, args)) {
     return null;
   }
-  if (isEffectiveDryRun(toolName, args)) {
+  if (TOOL_KEYED_EXEC_TOOLS.has(toolName)) {
+    return "exec";
+  }
+  if (TOOL_KEYED_DESTRUCTIVE_TOOLS.has(toolName)) {
+    return "destructive";
+  }
+  if (args.confirmDestructive !== true) {
     return null;
   }
   if (toolName === "run_node_code") {
@@ -117,9 +143,53 @@ export function isExecOptInEnabled(
   return isTruthyEnv(env[EXEC_OPT_IN_ENV]) || getEffectiveAllowExecTools(config);
 }
 
+/**
+ * ER-55 (SEC2-03): sha256 digest and UTF-8 byte length of a payload. The prompt
+ * shows only a preview of a long script, so the digest lets the user (and the
+ * audit trail) tie the approval to the exact bytes that ran.
+ */
+export function describePayload(value: string): { sha256: string; bytes: number } {
+  return {
+    sha256: createHash("sha256").update(value, "utf8").digest("hex"),
+    bytes: Buffer.byteLength(value, "utf8"),
+  };
+}
+
+/** ER-55 (SEC2-03): the widening push flags a run_workspace_command push carries. */
+function pushRiskFlags(args: Record<string, unknown>): string[] {
+  const { commandArgs } = readCommand(args);
+  const lowered = commandArgs.map((token) => token.trim().toLowerCase());
+  if (!lowered.includes("push")) {
+    return [];
+  }
+  return PUSH_RISK_FLAGS.filter((flag) =>
+    lowered.some((token) => token === flag || token.startsWith(`${flag}=`))
+  );
+}
+
+/**
+ * ER-55 (MCP-03): whether a call that needs approval must be refused when the
+ * client cannot ask the user. The env switch forces it on; otherwise the guardrail
+ * requireHumanApproval decides, and it defaults to on for a production instance.
+ */
+export function isHumanApprovalRequired(
+  config: GuardrailConfig,
+  env: NodeJS.ProcessEnv = process.env
+): boolean {
+  if (isTruthyEnv(env[REQUIRE_HUMAN_APPROVAL_ENV])) {
+    return true;
+  }
+  return getEffectiveRequireHumanApproval(config);
+}
+
 /** Short, human-readable summary of what the call will do, for the approval prompt. */
 export function summarizeCall(toolName: string, args: Record<string, unknown>): string {
   const parts: string[] = [];
+  // Flags first, so clipping the summary can never hide them.
+  const flags = pushRiskFlags(args);
+  if (flags.length > 0) {
+    parts.push(`WARNING push flags: ${flags.join(" ")}`);
+  }
   for (const key of SUMMARY_KEYS) {
     const value = args[key];
     if (value === undefined || value === null || value === "") {
@@ -127,18 +197,24 @@ export function summarizeCall(toolName: string, args: Record<string, unknown>): 
     }
     parts.push(`${key}=${typeof value === "string" ? value : JSON.stringify(value)}`);
   }
-  for (const key of ["script", "code", "remoteScript"]) {
+  const payloads: string[] = [];
+  for (const key of PAYLOAD_KEYS) {
     const value = args[key];
     if (typeof value === "string" && value.trim()) {
+      const { sha256, bytes } = describePayload(value);
       const preview = value.trim().slice(0, SCRIPT_PREVIEW_CHARS);
       const suffix = value.trim().length > SCRIPT_PREVIEW_CHARS ? "…" : "";
-      parts.push(`${key} (${value.length} chars): ${preview}${suffix}`);
+      // The digest stays outside the clipped summary: it is the part that proves
+      // which payload was approved.
+      payloads.push(`${key} sha256=${sha256} (${bytes} bytes)`);
+      parts.push(`${key}: ${preview}${suffix}`);
     }
   }
   const summary = parts.join("; ");
   const clipped =
     summary.length > SUMMARY_MAX_CHARS ? `${summary.slice(0, SUMMARY_MAX_CHARS)}…` : summary;
-  return clipped ? `${toolName} — ${clipped}` : toolName;
+  const head = clipped ? `${toolName} — ${clipped}` : toolName;
+  return payloads.length > 0 ? `${head} [${payloads.join("; ")}]` : head;
 }
 
 export type ElicitationOutcome = {
@@ -205,15 +281,16 @@ export async function evaluateHumanApproval(input: {
   }
 
   if (!port.supportsElicitation()) {
-    if (isTruthyEnv(env[REQUIRE_HUMAN_APPROVAL_ENV])) {
+    if (isHumanApprovalRequired(config, env)) {
       return {
         allowed: false,
         code: "APPROVAL_REQUIRED",
         approvalClass,
         reason:
-          `${toolName} needs human approval, and ${REQUIRE_HUMAN_APPROVAL_ENV} is set, but this ` +
-          "MCP client does not support elicitation. Use a client that supports elicitation or " +
-          `unset ${REQUIRE_HUMAN_APPROVAL_ENV}.`,
+          `${toolName} needs human approval, which is required here (${REQUIRE_HUMAN_APPROVAL_ENV}, ` +
+          'the guardrail requireHumanApproval, or instanceRole "production"), but this MCP client ' +
+          "does not support elicitation. Use a client that supports elicitation, or set " +
+          "requireHumanApproval: false in the guardrail configuration.",
       };
     }
     return { allowed: true, approval: "client-unsupported", approvalClass };

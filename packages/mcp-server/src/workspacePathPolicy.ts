@@ -18,6 +18,8 @@ const SECRET_DIRECTORIES = new Set([
   ".kube",
   ".docker",
   ".syncrona",
+  // ER-55 (SEC2-01): the MCP server's own state (audit log, approvals, tokens).
+  ".syncrona-mcp",
 ]);
 
 // Exact file names (lowercased) that hold credentials.
@@ -31,6 +33,8 @@ const SECRET_FILE_NAMES = new Set([
   ".git-credentials",
   "credentials",
   "credentials.json",
+  // ER-55 (SEC2-01): the credential store's file backend.
+  "secrets.json",
   "id_rsa",
   "id_dsa",
   "id_ecdsa",
@@ -64,6 +68,11 @@ function isSecretFileName(name: string): boolean {
 
 /** True when any segment of `value` names a secret directory or file. */
 export function isSecretPath(value: string): boolean {
+  // ER-55 (SEC2-01): the credential store's file may be moved anywhere.
+  const secretsFile = process.env.SYNCRONA_SECRETS_FILE?.trim();
+  if (secretsFile && path.resolve(value) === path.resolve(secretsFile)) {
+    return true;
+  }
   const segments = value.replace(/\\/g, "/").split("/").filter((segment) => segment.length > 0);
   if (segments.some((segment) => SECRET_DIRECTORIES.has(segment.toLowerCase()))) {
     return true;

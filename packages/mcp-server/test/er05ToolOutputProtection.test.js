@@ -98,10 +98,11 @@ test('a trusted result stays plain JSON and keeps structuredContent equal to it'
   assert.deepEqual(out.structuredContent, payload);
 });
 
-test('an error result is redacted but not fenced', () => {
+// ER-55 (SEC2-07): an error often quotes instance data, so it is fenced too.
+test('an error result is redacted and fenced', () => {
   const out = protectToolResponse('sn_query_records', jsonResponse({ error: `token ${JWT}` }, true));
   const text = textOf(out);
-  assert.equal(text.includes(OPEN), false);
+  assert.ok(text.startsWith(OPEN));
   assert.equal(text.includes(JWT), false);
   assert.match(text, MARKER);
 });

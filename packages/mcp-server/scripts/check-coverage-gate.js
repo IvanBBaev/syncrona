@@ -245,12 +245,11 @@ const PER_FILE_BRANCH_FLOOR = 45;
 const MODULE_FLOORS = [
   // Guardrail evaluation and the mutating-tool policy: the fail-closed paths here
   // are the difference between a blocked and an executed write.
-  // ER-06: a single reading re-measured with --test-reporter=lcov under the gate's
-  // flags (285/288 branches, 1000/1002 lines, uncovered 202-203). The ER-01 pair
-  // (98.94 / 98.95) was declared without its fractions, so it is not evidence the
-  // annotation contract can check; if the flicker reappears, re-declare it from a
-  // fresh pair of lcov readings.
-  { pattern: 'dist/safetyPolicy.js', line: 97, branch: 96 }, // measured 99.80 / 98.96
+  // ER-55: re-measured after the CLI-verb, mirror-action and credential-table
+  // branches landed (uncovered 223-224). The ER-01 pair (98.94 / 98.95) was declared
+  // without its fractions, so it is not evidence the annotation contract can check;
+  // if the flicker reappears, re-declare it from a fresh pair of lcov readings.
+  { pattern: 'dist/safetyPolicy.js', line: 97, branch: 96 }, // measured 99.81 / 99.05
   { pattern: 'dist/policyConfig.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
   { pattern: 'dist/createTablePolicy.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
   { pattern: 'dist/endpointPolicy.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
@@ -377,7 +376,7 @@ const MODULE_FLOORS = [
   { pattern: 'dist/processRunner.js', line: 95, branch: 88 }, // measured 99.13 / 95.45
   { pattern: 'dist/gracefulShutdown.js', line: 95, branch: 95 }, // measured 100.00 / 100.00
   { pattern: 'dist/healthServer.js', line: 97, branch: 66 }, // measured 100.00 / 69.70
-  { pattern: 'dist/handlers/serviceNowCrudHandlers.js', line: 96, branch: 95 }, // measured 100.00 / 98.99 (also 100.00 / 99.07, 100.00 / 100.00: V8 range granularity, 98/99 vs 98/98 branches on unchanged source, 99.07 on macos-latest CI, no uncovered lines in either reading; the lower reading appears under full-gate load)
+  { pattern: 'dist/handlers/serviceNowCrudHandlers.js', line: 96, branch: 95 }, // measured 100.00 / 98.99 (also 100.00 / 99.07, 100.00 / 99.11, 100.00 / 100.00: V8 range granularity, 98/99 vs 98/98 branches on unchanged source, 99.07 on macos-latest CI, no uncovered lines in either reading; the lower reading appears under full-gate load)
   // SDK-F6: the Fluent build resolves a caller-supplied project path against the
   // workspace (symlinks included) and swaps the process console while it runs.
   { pattern: 'dist/handlers/fluentHandlers.js', line: 97, branch: 91 }, // measured 100.00 / 93.75

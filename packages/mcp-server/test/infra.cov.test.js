@@ -296,7 +296,7 @@ test('sanitizeForAudit redacts sensitive keys, script length, and recurses array
   assert.equal(out.apiKey, '<redacted>');
   assert.equal(out.secret, '<redacted>');
   assert.equal(out.key, '<redacted>');
-  assert.equal(out.script, '<script:10 chars>');
+  assert.match(out.script, /^<script:10 chars sha256:[0-9a-f]{64}>$/);
   assert.equal(out.nested.authorization, '<redacted>');
   assert.equal(out.nested.ok, 'fine');
   assert.equal(out.list[0].password, '<redacted>');

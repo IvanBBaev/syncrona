@@ -28,6 +28,8 @@ type EnvironmentPolicy = {
   // switch; when silent it inherits the top-level values.
   instanceRole?: string;
   allowProductionWrites?: boolean;
+  // ER-55: set only when the environment states it.
+  requireHumanApproval?: boolean;
 };
 
 type GuardrailPolicy = {
@@ -54,6 +56,13 @@ export type GuardrailConfig = {
   // list are refused, the preflight requires the session scope to be listed, and
   // the startup auto-pull downloads only these scopes.
   allowedScopes: string[];
+  // ER-55 (MCP-01): a background script in the global scope is refused while
+  // allowedScopes is non-empty unless this is true.
+  allowGlobalScripts: boolean;
+  // ER-55 (MCP-03): whether a call that needs human approval is refused when the
+  // client cannot elicit. Absent when the config is silent, so the default can
+  // depend on the instance role (on for production, off otherwise).
+  requireHumanApproval?: boolean;
   policy: GuardrailPolicy;
   // SEC-3 (REV-84) fail-closed marker. Set to `true` ONLY when the guardrail
   // config could not be trusted (unreadable file, or a malformed field such as a
@@ -74,6 +83,7 @@ export const DEFAULT_GUARDRAIL_CONFIG: GuardrailConfig = {
   instanceRole: "",
   allowProductionWrites: false,
   allowedScopes: [],
+  allowGlobalScripts: false,
   policy: {
     activeEnvironment: "default",
     environments: {},
@@ -270,7 +280,19 @@ export function parseGuardrailConfig(value: unknown): GuardrailConfig {
       ...(typeof envRule.allowProductionWrites === "boolean"
         ? { allowProductionWrites: envRule.allowProductionWrites }
         : {}),
+      ...(typeof envRule.requireHumanApproval === "boolean"
+        ? { requireHumanApproval: envRule.requireHumanApproval }
+        : {}),
     };
+    // ER-55: a non-boolean requireHumanApproval would silently fall back to the
+    // role default, which is off outside production.
+    if (
+      Object.prototype.hasOwnProperty.call(envRule, "requireHumanApproval") &&
+      typeof envRule.requireHumanApproval !== "boolean"
+    ) {
+      malformedReason =
+        malformedReason ?? `environment "${envName}" has a non-boolean requireHumanApproval`;
+    }
     // ER-06: a non-string role would silently drop the production refusal.
     if (
       Object.prototype.hasOwnProperty.call(envRule, "instanceRole") &&
@@ -295,6 +317,12 @@ export function parseGuardrailConfig(value: unknown): GuardrailConfig {
   ) {
     malformedReason = malformedReason ?? "guardrail config has a non-string instanceRole";
   }
+  if (
+    Object.prototype.hasOwnProperty.call(parsed, "requireHumanApproval") &&
+    typeof parsed.requireHumanApproval !== "boolean"
+  ) {
+    malformedReason = malformedReason ?? "guardrail config has a non-boolean requireHumanApproval";
+  }
 
   const config: GuardrailConfig = {
     enforcePreflightForMutations: parsed.enforcePreflightForMutations === true,
@@ -308,6 +336,10 @@ export function parseGuardrailConfig(value: unknown): GuardrailConfig {
     instanceRole: normalizeInstanceRole(parsed.instanceRole),
     allowProductionWrites: parsed.allowProductionWrites === true,
     allowedScopes: normalizeStringArray(parsed.allowedScopes),
+    allowGlobalScripts: parsed.allowGlobalScripts === true,
+    ...(typeof parsed.requireHumanApproval === "boolean"
+      ? { requireHumanApproval: parsed.requireHumanApproval }
+      : {}),
     policy: {
       activeEnvironment:
         typeof policyRaw.activeEnvironment === "string" && policyRaw.activeEnvironment.trim().length > 0
@@ -412,6 +444,22 @@ export function getEffectiveAllowProductionWrites(config: GuardrailConfig): bool
   return config.allowProductionWrites === true;
 }
 
+/**
+ * ER-55 (MCP-03): whether a call that needs human approval is refused when the
+ * client cannot elicit. An environment's own value wins over the top-level one;
+ * when both are silent it is on for a production instance and off otherwise.
+ */
+export function getEffectiveRequireHumanApproval(config: GuardrailConfig): boolean {
+  const envPolicy = getEnvironmentPolicy(config);
+  if (typeof envPolicy.requireHumanApproval === "boolean") {
+    return envPolicy.requireHumanApproval;
+  }
+  if (typeof config.requireHumanApproval === "boolean") {
+    return config.requireHumanApproval;
+  }
+  return isProductionInstance(config);
+}
+
 /** ER-06: whether `scope` passes the allowedScopes list (an empty list allows every scope). */
 export function isScopeAllowed(config: GuardrailConfig, scope: string): boolean {
   return config.allowedScopes.length === 0 || config.allowedScopes.includes(scope.trim());
@@ -461,11 +509,20 @@ function evaluateInstanceTargetPolicy(
   if (config.allowedScopes.length === 0) {
     return { allowed: true };
   }
-  const scope = typeof args.scope === "string" ? args.scope.trim() : "";
+  const allowedList = config.allowedScopes.join(", ");
+  // ER-55 (MCP-01): these run their script in the global scope.
+  if (GLOBAL_SCRIPT_TOOLS.has(toolName) && !isGlobalScriptAllowed(config)) {
+    return {
+      allowed: false,
+      reason: `Tool ${toolName} runs its script in the global scope, which is not in the guardrail allowedScopes (${allowedList}) — refusing. Set allowGlobalScripts: true (or add "global" to allowedScopes) to allow it.`,
+    };
+  }
+  const scopeArg = toolName === "sync_prepare_session" ? args.expectedScope : args.scope;
+  const scope = typeof scopeArg === "string" ? scopeArg.trim() : "";
   if (scope && !isScopeAllowed(config, scope)) {
     return {
       allowed: false,
-      reason: `Scope ${scope} is not in the guardrail allowedScopes (${config.allowedScopes.join(", ")}) — refusing ${toolName}.`,
+      reason: `Scope ${scope} is not in the guardrail allowedScopes (${allowedList}) — refusing ${toolName}.`,
     };
   }
   // sync_cicd_run can name the application by sys_id instead of scope; the
@@ -476,7 +533,30 @@ function evaluateInstanceTargetPolicy(
       reason: `Tool ${toolName} names the application by appSysId while guardrail allowedScopes is set — pass scope instead so the allowlist can be checked.`,
     };
   }
+  // ER-55 (MCP-01): a tool whose scope argument is optional or blank must name
+  // the scope under allowedScopes; without it the write's target is unchecked.
+  if (!scope && SCOPE_REQUIRED_TOOLS.has(toolName)) {
+    return {
+      allowed: false,
+      reason: `Tool ${toolName} does not name a scope while guardrail allowedScopes is set (${allowedList}) — pass scope so the allowlist can be checked.`,
+    };
+  }
   return { allowed: true };
+}
+
+/** ER-55: tools that run caller or generated script in the global scope. */
+const GLOBAL_SCRIPT_TOOLS: ReadonlySet<string> = new Set([
+  "sn_execute_background_script",
+  "sn_autonomous_remediation_workflow",
+  "sync_unified_change_workflow",
+]);
+
+/** ER-55: tools whose target scope is their `scope` argument. */
+const SCOPE_REQUIRED_TOOLS: ReadonlySet<string> = new Set(["sync_set_scope", "sync_run_atf_tests"]);
+
+/** ER-55: global-scope script passes allowedScopes only by explicit opt-in. */
+export function isGlobalScriptAllowed(config: GuardrailConfig): boolean {
+  return config.allowGlobalScripts === true || isScopeAllowed(config, "global");
 }
 
 export function shouldEnforcePreflight(config: GuardrailConfig, toolName: string): boolean {

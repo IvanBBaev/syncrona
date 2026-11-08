@@ -207,12 +207,15 @@ top of it that the model cannot satisfy:
 
 - **Out-of-band approval.** When the MCP client supports elicitation, every
   destructive or code-execution call that is about to run asks the user to
-  approve it first, with a summary of its target and a preview of any script.
-  Only an explicit approval proceeds; a decline, a cancel, an error or a
+  approve it first, with a summary of its target, a preview of any script plus
+  its sha256 digest (the audit log records the same digest), and a warning naming
+  dangerous push flags such as `--prune` and `--force`. Only an explicit approval proceeds; a decline, a cancel, an error or a
   five-minute timeout refuses the call (fail closed). Dry runs and read-only
   calls are not put to the user. A client without elicitation falls back to
   `confirmDestructive` alone unless the operator sets
-  `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL=1`, which refuses those calls instead.
+  `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL=1` or the guardrail
+  `requireHumanApproval: true`, which refuse those calls instead; a production
+  instance (`instanceRole: "production"`) requires approval by default.
 - **Exec opt-in.** `sn_execute_background_script` and the apply mode of
   `sn_autonomous_remediation_workflow` and `sync_unified_change_workflow` run
   arbitrary script on the instance and are disabled until the operator sets
@@ -221,6 +224,10 @@ top of it that the model cannot satisfy:
 - **Target bounds.** The guardrail `instanceRole: "production"` refuses every call
   that would change the instance unless `allowProductionWrites: true` is set
   deliberately, and `allowedScopes` refuses a write to a scope outside the list.
+  The bound covers every mutating tool: a write that names a record or lands in
+  the session's current application reads the target scope from the instance
+  first and fails closed, and global-scope script needs `"global"` on the list or
+  `allowGlobalScripts: true`.
   The startup scope pull is off unless `SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES=1`, and
   never runs against production.
 - **Reduced surface.** `SYNCRONA_MCP_TOOLSET=core`, `SYNCRONA_MCP_MODE=readonly` and
@@ -235,14 +242,19 @@ top of it that the model cannot satisfy:
   `pwd` — run without confirmation, but only while every path operand resolves
   (symlinks followed) inside the workspace and names no secret file: `.env` and
   `.env.*` (templates such as `.env.example` excepted), `.npmrc`, `.netrc`,
-  `.git-credentials`, private keys and keystores, and anything under `.ssh`,
-  `.aws`, `.azure`, `.gnupg`, `.kube`, `.docker` or `.syncrona`. A `git show
+  `.git-credentials`, `secrets.json` and the `SYNCRONA_SECRETS_FILE` path, private
+  keys and keystores, and anything under `.ssh`, `.aws`, `.azure`, `.gnupg`,
+  `.kube`, `.docker`, `.syncrona` or `.syncrona-mcp`. A `git show
   <rev>:<path>` operand is judged by its path. `git ls-remote` is not read-only
   here: it contacts whatever remote it is given.
 - **syncrona CLI** — a bare `syncrona`, or `npx` / `npm exec` / `pnpm dlx` /
   `yarn dlx` / `bunx` resolving the `syncrona` package — follows the CLI's own
   rules: commands that change the instance or the workspace need
-  `confirmDestructive=true`.
+  `confirmDestructive=true` — including `logout`, `use`, `config` and the
+  writing `mirror` actions (`init`, `sync`). A `query` of a credential table
+  (`oauth_*`, `sys_auth_profile*`, `discovery_credentials*`, `sys_certificate`),
+  or of `sys_user` / `sys_properties` without a field list that leaves out the
+  secret columns, is refused.
 - **Everything else is code execution or host file access** — interpreters
   (`node`, `python3`, …), other package runners, `npx -p <pkg>`, `npm run`,
   path-qualified binaries, `syncrona fluent run`, and any path outside the

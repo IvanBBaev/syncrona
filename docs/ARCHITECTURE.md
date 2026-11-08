@@ -227,7 +227,7 @@ The pipeline dispatch itself is a pure, unit-tested function
 | Layer | What it is | What it is NOT |
 |---|---|---|
 | `safetyPolicy` deny-list | UX guardrail against obvious foot-guns (`rm`, `sudo`, `bash -c`, shell tokens) | a security boundary — bypassable via `node -e`, `npx`, etc. |
-| Guardrail config + preflight | scope/update-set expectations enforced before mutations; `instanceRole: "production"` refuses instance writes, `allowedScopes` bounds their scope | instance-side ACL |
+| Guardrail config + preflight | scope/update-set expectations enforced before mutations; `instanceRole: "production"` refuses instance writes, `allowedScopes` bounds the scope of every write (argument checked offline; record and session targets read from the instance first, fail-closed) | instance-side ACL |
 | Tool exposure (`SYNCRONA_MCP_TOOLSET` / `_MODE` / `_TOOLS`) | narrows `tools/list` and refuses hidden tools by name | a per-user permission model |
 | `dryRun` + audit log | planned-action preview; append-only redacted JSONL with rotation + integrity quarantine | tamper-proof audit |
 | Approval metadata | recorded for traceability | verified approvals |
