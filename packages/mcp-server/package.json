@@ -24,7 +24,7 @@
   "author": "Ivan Baev",
   "license": "GPL-3.0-or-later",
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.18.0"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",

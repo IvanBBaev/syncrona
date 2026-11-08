@@ -47,8 +47,8 @@ if [ -z "$REPO" ]; then
   REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 fi
 
-# The check-run names CI reports (ci.yml matrix and secret scan, codeql.yml).
-CHECKS='"check (ubuntu-latest)", "check (macos-latest)", "secret-scan", "Analyze (javascript-typescript)"'
+# The check-run names CI reports (ci.yml matrix, Node 24 leg and secret scan, codeql.yml).
+CHECKS='"check (ubuntu-latest)", "check (macos-latest)", "node-24", "secret-scan", "Analyze (javascript-typescript)"'
 if [ "$REQUIRE_WINDOWS" = 1 ]; then
   CHECKS="$CHECKS, \"windows\""
 fi

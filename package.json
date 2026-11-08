@@ -4,7 +4,7 @@
   "private": true,
   "description": "SyncroNow AI monorepo — the syncrona CLI, the @syncrona/mcp-server MCP runtime, and the @syncrona/* build plugins and shared libraries for ServiceNow scoped applications.",
   "engines": {
-    "node": ">=22.0.0",
+    "node": ">=22.18.0",
     "npm": ">=10.0.0"
   },
   "scripts": {

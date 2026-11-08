@@ -7,7 +7,7 @@
     "test": "echo \"No runtime tests for @syncrona/types\""
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.18.0"
   },
   "author": "Ivan Baev",
   "license": "GPL-3.0-or-later",

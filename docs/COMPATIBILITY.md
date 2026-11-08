@@ -11,7 +11,7 @@ has not been tested against a live instance, it says so.
 
 | Component | Requirement | Status |
 |---|---|---|
-| Node.js | **>= 22** (see `.nvmrc`) | ✅ CI on 22 |
+| Node.js | **>= 22.18** (see `.nvmrc`) | ✅ CI on 22.18 (ubuntu + macOS) and 24 (ubuntu, full test suites incl. the mTLS and proxy round trips) |
 | npm | **>= 10** | ✅ |
 | OS — macOS | supported | ✅ CI (macos-latest) |
 | OS — Linux | supported | ✅ CI (ubuntu-latest) |

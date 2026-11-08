@@ -762,7 +762,7 @@ describe("checkEnvCommand", () => {
     const oldExit = process.exitCode;
     process.exitCode = 0;
     const originalVersions = Object.getOwnPropertyDescriptor(process, "versions");
-    // Report an old major so the >= 22 gate fails without touching the real runtime.
+    // Report an old major so the >= 22.18 gate fails without touching the real runtime.
     Object.defineProperty(process, "versions", {
       value: { ...process.versions, node: "18.19.0" },
       configurable: true,
@@ -777,6 +777,42 @@ describe("checkEnvCommand", () => {
       expect(node?.details).toContain("18.19.0");
       expect(result.ok).toBe(false);
       expect(process.exitCode).toBe(1);
+    } finally {
+      if (originalVersions) Object.defineProperty(process, "versions", originalVersions);
+      process.exitCode = oldExit;
+    }
+  });
+
+  it("compares a runtime version against the 22.18 floor (ER-20, D23)", async () => {
+    const { meetsNodeFloor, NODE_FLOOR } = await import("../diagnosticsCommands.js");
+    expect(NODE_FLOOR).toBe("22.18.0");
+    expect(meetsNodeFloor("22.18.0")).toBe(true);
+    expect(meetsNodeFloor("22.23.2")).toBe(true);
+    expect(meetsNodeFloor("24.0.0")).toBe(true);
+    expect(meetsNodeFloor("26.13.0")).toBe(true);
+    expect(meetsNodeFloor("22.17.9")).toBe(false);
+    expect(meetsNodeFloor("22.12.0")).toBe(false);
+    expect(meetsNodeFloor("21.99.0")).toBe(false);
+    expect(meetsNodeFloor("22.18")).toBe(false);
+    expect(meetsNodeFloor("v22.18.0")).toBe(false);
+  });
+
+  it("flags a Node 22 runtime below the 22.18 floor (ER-20)", async () => {
+    const oldExit = process.exitCode;
+    process.exitCode = 0;
+    const originalVersions = Object.getOwnPropertyDescriptor(process, "versions");
+    Object.defineProperty(process, "versions", {
+      value: { ...process.versions, node: "22.12.0" },
+      configurable: true,
+    });
+    mockExecFileSync.mockReturnValue("git version 2.42.0\n");
+    try {
+      const { checkEnvCommand } = await import("../diagnosticsCommands.js");
+      const result = checkEnvCommand({ logLevel: "info" } as never);
+      const node = result.checks.find((c) => c.name === "node");
+      expect(node?.ok).toBe(false);
+      expect(node?.details).toContain("requires Node 22.18.0+");
+      expect(result.ok).toBe(false);
     } finally {
       if (originalVersions) Object.defineProperty(process, "versions", originalVersions);
       process.exitCode = oldExit;

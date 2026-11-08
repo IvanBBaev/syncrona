@@ -15,7 +15,7 @@ projects when you get there.
 ## Quick start — an existing scoped app into Git
 
 ```bash
-npm i -g syncrona                  # Node.js 22+; on Windows, run inside WSL2
+npm i -g syncrona                  # Node.js 22.18+; on Windows, run inside WSL2
 syncrona login                     # instance URL + credentials, kept in an encrypted store
 mkdir my-app && cd my-app && git init
 syncrona init                      # pick the scope; its files download as plain files

@@ -94,7 +94,7 @@ the rest of the list still applies — the build no longer aborts over one bad e
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| Client shows the server as failed right after start | Node.js older than 22, or the client launches the server in the wrong directory. | `node --version` must report >= 22 (`syncrona check-env` verifies this). Launch via `syncrona mcp --auto-configure`, which writes correct client config for the current project. |
+| Client shows the server as failed right after start | Node.js older than 22.18, or the client launches the server in the wrong directory. | `node --version` must report >= 22.18 (`syncrona check-env` verifies this). Launch via `syncrona mcp --auto-configure`, which writes correct client config for the current project. |
 | Server runs but has no/wrong credentials | Credential resolution order: process env → `.syncrona-mcp/secrets.json` (or `SYNCRONA_SECRETS_FILE`) → project `.env` → global store; results are cached ~30 s per project directory. | Make sure the client's `cwd`/env matches the project you expect; consult the [MCP server README](../packages/mcp-server/README.md) for the exact order. |
 | No log output anywhere | By design: stdio transport means stdout carries only the protocol — all logs go to **stderr**. | Read the client's stderr capture; set `SYNCRONA_LOG_LEVEL=debug` to surface normally-swallowed diagnostics (failed secrets/`.env` loading, audit-log write failures). |
 | Startup floods the project with downloads | Auto-pull was enabled (`SYNCRONA_MCP_AUTO_PULL_ALL_SCOPES=1`) and downloads every `x_*` scope into `packages/<scope>/` in the background after connect. | Unset it (it is off by default), or limit it with `SYNCRONA_MCP_AUTO_PULL_SCOPES=<scope,scope>`. See [mcp-quickstart.md](mcp-quickstart.md). |
@@ -112,7 +112,7 @@ and [operator runbook](../packages/mcp-server/docs/operator-runbook.md).
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | Anything on native Windows | Native Windows is Experimental (best effort). | Run inside WSL (Ubuntu) — `syncrona check-env` confirms the setup; see the README "Windows users" section. |
-| Version-related install/build errors | Runtime below the support window. | Node.js >= 22 and npm >= 10 are required (see [VERSIONING.md](VERSIONING.md)); `nvm use` picks up the repo's `.nvmrc`. |
+| Version-related install/build errors | Runtime below the support window. | Node.js >= 22.18 and npm >= 10 are required (see [VERSIONING.md](VERSIONING.md)); `nvm use` picks up the repo's `.nvmrc`. |
 
 Still stuck? Check [SUPPORT.md](../SUPPORT.md) for where to ask, and include
 the output of `syncrona status` and the failing command with

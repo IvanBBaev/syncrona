@@ -45,6 +45,7 @@ import {
   EnvHttpProxyAgent,
   type Dispatcher,
   type buildConnector,
+  fetch as undiciFetch,
 } from "undici";
 import { logger } from "./logger";
 import {
@@ -59,6 +60,30 @@ import {
 // (an Agent, or an EnvHttpProxyAgent when HTTP(S)_PROXY is set) without
 // resorting to an `any` cast.
 type FetchInit = NonNullable<Parameters<typeof fetch>[1]> & { dispatcher?: Dispatcher };
+
+// ER-20: a dispatcher must be driven by the fetch of the same undici. Node's
+// global fetch is the undici bundled with the runtime (6.x on Node 22, 7.x on
+// Node 24, newer after that), and the dispatcher handler API changed between
+// those majors: Node 26 already rejects an undici 6 Agent with "invalid onError
+// method". So a request that carries a dispatcher goes through the package's
+// own `fetch`, which matches the Agent / EnvHttpProxyAgent built below on every
+// Node version. The global fetch is still used when it has been replaced since
+// this module loaded (test stubs, APM instrumentation), and for every request
+// without a dispatcher, where nothing undici-specific is involved.
+const runtimeFetch = globalThis.fetch;
+
+/** Exported as a test seam: the fetch implementation a request init selects. */
+export function selectFetch(init: FetchInit): typeof fetch {
+  const current = globalThis.fetch;
+  if (init.dispatcher && current === runtimeFetch) {
+    return undiciFetch as unknown as typeof fetch;
+  }
+  return current;
+}
+
+function transportFetch(url: string, init: FetchInit): Promise<Response> {
+  return selectFetch(init)(url, init);
+}
 
 type SNConfig = {
   instance: string;
@@ -545,7 +570,7 @@ function getTokenManager(config: SNConfig, baseUrl: string): TokenManager {
     if (dispatcher) {
       init.dispatcher = dispatcher;
     }
-    const res = await fetch(`${baseUrl}${tokenPath}`, init);
+    const res = await transportFetch(`${baseUrl}${tokenPath}`, init);
     const text = await res.text();
     if (!res.ok) {
       // The token endpoint returns 4xx/5xx with an error body (often HTML on a
@@ -1136,7 +1161,7 @@ export async function snRequestWithConfig(
       if (dispatcher) {
         requestInit.dispatcher = dispatcher;
       }
-      const response = await fetch(
+      const response = await transportFetch(
         `${baseUrl}${endpoint.replace(/^\//, "")}`,
         requestInit
       );
@@ -1336,7 +1361,7 @@ class UiSession {
     if (this.dispatcher) {
       init.dispatcher = this.dispatcher;
     }
-    const response = await fetch(`${this.baseUrl}${pathName}`, init);
+    const response = await transportFetch(`${this.baseUrl}${pathName}`, init);
     const responseHeaders = response.headers as Headers | undefined;
     const setCookies =
       responseHeaders && typeof responseHeaders.getSetCookie === "function"

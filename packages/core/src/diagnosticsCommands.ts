@@ -603,7 +603,25 @@ function detectWsl(): boolean {
   }
 }
 
-// DX1: verify the machine meets SyncroNow AI's prerequisites (Node 22+, supported
+// ER-20 (D23): the one Node floor, written in every `engines`, `.nvmrc` and
+// `.node-version`. 22.18 because the `@babel/*` 8.x closure of the babel plugins
+// requires `^22.18.0 || >=24.11.0`.
+export const NODE_FLOOR = "22.18.0";
+
+/** True when a `process.versions.node` string is at or above NODE_FLOOR. */
+export function meetsNodeFloor(version: string): boolean {
+  const parse = (v: string): number[] => v.split(".").map((part) => Number.parseInt(part, 10));
+  const have = parse(version);
+  const need = parse(NODE_FLOOR);
+  for (const [i, want] of need.entries()) {
+    const part = have[i];
+    if (part === undefined || !Number.isFinite(part)) return false;
+    if (part !== want) return part > want;
+  }
+  return true;
+}
+
+// DX1: verify the machine meets SyncroNow AI's prerequisites (Node 22.18+, supported
 // platform/WSL, Git) and print actionable next steps — needs no instance.
 export function checkEnvCommand(
   args: Sync.SharedCmdArgs
@@ -611,14 +629,13 @@ export function checkEnvCommand(
   setLogLevel(args);
   const checks: EnvCheck[] = [];
 
-  const nodeMajor = Number(process.versions.node.split(".")[0]);
+  const nodeOk = meetsNodeFloor(process.versions.node);
   checks.push({
     name: "node",
-    ok: Number.isFinite(nodeMajor) && nodeMajor >= 22,
-    details:
-      nodeMajor >= 22
-        ? `Node.js ${process.versions.node} (>= 22 required)`
-        : `Node.js ${process.versions.node} is too old — SyncroNow AI requires Node 22+. Install via nvm: 'nvm install 22 && nvm use 22'.`,
+    ok: nodeOk,
+    details: nodeOk
+      ? `Node.js ${process.versions.node} (>= ${NODE_FLOOR} required)`
+      : `Node.js ${process.versions.node} is too old — SyncroNow AI requires Node ${NODE_FLOOR}+. Install via nvm: 'nvm install 22 && nvm use 22'.`,
   });
 
   if (process.platform === "win32") {

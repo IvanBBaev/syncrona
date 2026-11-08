@@ -16,7 +16,7 @@ MCP server package for automating SyncroNow AI + ServiceNow operational tasks fr
 
 ## Requirements
 
-- Node 22
+- Node.js 22.18+ (22 or 24)
 - ServiceNow credentials (`SN_INSTANCE`, `SN_USER`, `SN_PASSWORD`) from any of
   the supported sources, resolved in this order (first non-empty value wins,
   mirroring the core CLI where project-local sources beat the global store):

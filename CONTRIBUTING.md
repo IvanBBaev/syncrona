@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Node.js **22** and npm **10+** (see `.nvmrc` / `.node-version`)
+- Node.js **22.18+** (22 or 24) and npm **10+** (see `.nvmrc` / `.node-version`)
 - `npm install` at the repository root (npm workspaces; per-package lockfiles
   are intentionally absent — only the root `package-lock.json` is canonical)
 

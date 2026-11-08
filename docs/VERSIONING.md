@@ -116,9 +116,15 @@ installer is not planned.
 
 | Component | Requirement |
 | --- | --- |
-| Repository baseline | Node.js **>= 22**, npm **>= 10** (root `engines`; `.nvmrc` pins `22`) |
-| `syncrona` (core CLI) | Node.js **>= 22.12** |
-| All other `@syncrona/*` packages | Node.js **>= 22** |
+| Repository baseline | Node.js **>= 22.18**, npm **>= 10** (root `engines`; `.nvmrc` and `.node-version` pin `22.18.0`) |
+| `syncrona` (core CLI) | Node.js **>= 22.18** |
+| All other `@syncrona/*` packages | Node.js **>= 22.18** |
+| Verified majors | Node.js **22** (the floor, every CI leg) and **24** (the `node-24` CI job) |
+
+One floor is written in every `engines`, `.nvmrc` and `.node-version`. It is 22.18
+because the `@babel/*` 8.x packages under the babel plugins already require
+`^22.18.0 || >=24.11.0`; 1.3.0 states that floor instead of the 22.0 / 22.12 the
+manifests used to declare.
 
 The support floor moves forward only in a **major** release.
 `syncrona check-env` verifies the local runtime against these requirements.

@@ -13,7 +13,7 @@
     "test:mutation": "NODE_OPTIONS=--experimental-vm-modules stryker run"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.18.0"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
