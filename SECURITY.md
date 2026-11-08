@@ -293,6 +293,10 @@ One scoped override remains: `typed-rest-client > qs`, because the
 `typed-rest-client` that `@stryker-mutator/core@10` pulls in pins `qs` to a
 version below the patched 6.16. Scoped to that parent, it leaves every other
 `qs` in the tree alone. Re-check it whenever Stryker is upgraded.
+A global `@hono/node-server` override (`^2.1.3`, added 2026-11-08) lifts the
+copy `@modelcontextprotocol/sdk` brings in past GHSA-rmxm-3fg6-px4f, which
+affects every 1.x from 1.19.10; the SDK already accepts `^2.0.5`. Drop it once
+the SDK's own range starts at a patched version.
 
 Advisories in a dependency we ship are handled through the reporting process at
 the top of this document, the same as a vulnerability in our own code.

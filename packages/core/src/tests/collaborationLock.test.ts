@@ -314,8 +314,10 @@ describe("collaboration lock (#18) — real filesystem", () => {
       // abandoned is exactly what puts two evictors on the same lock. Every
       // unjudgeable shape below therefore has to fall back to the file's own
       // mtime, which a claim being written right now cannot fake.
-      const FRESH = Date.now();
-      const ANCIENT = Date.now() - 10 * EVICT_MAX_AGE_MS;
+      // Read the clock inside each test: a constant taken at collection time ages
+      // past EVICT_MAX_AGE_MS on a loaded machine before the test even runs.
+      const fresh = () => Date.now();
+      const ancient = () => Date.now() - 10 * EVICT_MAX_AGE_MS;
 
       it.each([
         ["half-written (invalid JSON)", "{ \"pid\": 12"],
@@ -325,8 +327,8 @@ describe("collaboration lock (#18) — real filesystem", () => {
         ["object whose pid is not a number", JSON.stringify({ pid: "12", createdAt: new Date().toISOString() })],
         ["object whose createdAt is unparseable", JSON.stringify({ pid: 12, createdAt: "whenever" })],
       ])("falls back to mtime for a claim it cannot judge: %s", (_label, raw) => {
-        expect(isEvictionClaimAbandoned(raw, FRESH)).toBe(false);
-        expect(isEvictionClaimAbandoned(raw, ANCIENT)).toBe(true);
+        expect(isEvictionClaimAbandoned(raw, fresh())).toBe(false);
+        expect(isEvictionClaimAbandoned(raw, ancient())).toBe(true);
       });
 
       it("treats a claim with no usable mtime as live, never as abandoned", () => {
@@ -337,12 +339,12 @@ describe("collaboration lock (#18) — real filesystem", () => {
       });
 
       it("abandons a claim whose holder is gone, however young the claim is", () => {
-        expect(isEvictionClaimAbandoned(claimBytes(DEAD_PID), FRESH)).toBe(true);
+        expect(isEvictionClaimAbandoned(claimBytes(DEAD_PID), fresh())).toBe(true);
       });
 
       it("keeps a live holder's fresh claim and steps over its aged one", () => {
-        expect(isEvictionClaimAbandoned(claimBytes(process.pid), FRESH)).toBe(false);
-        expect(isEvictionClaimAbandoned(claimBytes(process.pid, 6 * EVICT_MAX_AGE_MS), FRESH)).toBe(
+        expect(isEvictionClaimAbandoned(claimBytes(process.pid), fresh())).toBe(false);
+        expect(isEvictionClaimAbandoned(claimBytes(process.pid, 6 * EVICT_MAX_AGE_MS), fresh())).toBe(
           true
         );
       });

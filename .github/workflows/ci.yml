@@ -39,6 +39,35 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # `npm run build` compiles every workspace with `tsc` (each package's
+      # `prepack`), which type-checks the whole tree — so a separate `typecheck`
+      # step (byte-identical to `build`) was pure duplication and was dropped
+      # (gap-analysis #24).
+      - name: Build all workspaces (also type-checks via tsc)
+        run: npm run build
+
+      - name: Lint core + mcp-server (zero warnings)
+        run: npm run lint
+
+      - name: Test syncrona
+        run: npm run test:core
+
+      - name: Test @syncrona/mcp-server
+        run: npm run test:mcp
+
+      - name: Test shared packages (@syncrona/jira + credential-store)
+        run: npm run test:shared
+
+      - name: Test build plugin packages
+        run: npm run test:plugins
+
+      # ER-52: the audit steps run AFTER build and tests. Before 2026-11-08 they ran
+      # right after `npm ci`, so one new advisory turned every run red before a single
+      # test executed — and the Dependabot PR that fixed the advisory failed on the same
+      # step, a deadlock with no test evidence on either side. They stay required, and
+      # `!cancelled()` lets them report even when an earlier step failed, so a red run
+      # shows both the test result and the advisory state.
+      #
       # G16: supply-chain gate — fail on any moderate-or-worse advisory in
       # production dependencies. The threshold was `high` until 2026-08-21, which
       # let a MODERATE prod advisory sit in the tree unflagged for as long as it
@@ -52,6 +81,7 @@ jobs:
       # Production tree measured at 0 vulnerabilities on 2026-08-21 — it then
       # passed even at `--audit-level=low`, so `moderate` has real headroom.
       - name: Security audit (production dependencies)
+        if: ${{ !cancelled() }}
         run: npm audit --omit=dev --audit-level=moderate
 
       # Dev-dependency gate. Until 2026-08-25 `--omit=dev` above was the ONLY
@@ -89,6 +119,7 @@ jobs:
       # under `permissions: contents: read`, and issue-filing needs `issues: write`.
       # Widening the token to report on dev advisories is a bad trade.
       - name: Security audit (dev + production dependencies)
+        if: ${{ !cancelled() }}
         run: npm audit --audit-level=high
 
       # Visibility for what the gate above deliberately does not block on. Prints
@@ -99,28 +130,6 @@ jobs:
         if: always()
         continue-on-error: true
         run: npm audit --audit-level=low
-
-      # `npm run build` compiles every workspace with `tsc` (each package's
-      # `prepack`), which type-checks the whole tree — so a separate `typecheck`
-      # step (byte-identical to `build`) was pure duplication and was dropped
-      # (gap-analysis #24).
-      - name: Build all workspaces (also type-checks via tsc)
-        run: npm run build
-
-      - name: Lint core + mcp-server (zero warnings)
-        run: npm run lint
-
-      - name: Test syncrona
-        run: npm run test:core
-
-      - name: Test @syncrona/mcp-server
-        run: npm run test:mcp
-
-      - name: Test shared packages (@syncrona/jira + credential-store)
-        run: npm run test:shared
-
-      - name: Test build plugin packages
-        run: npm run test:plugins
 
       - name: Coverage gates (core jest thresholds 95/88/95/95, mcp lines>=90% branches>=80%)
         run: npm run test:coverage:gates
