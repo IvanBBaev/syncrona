@@ -193,7 +193,10 @@ describe("loginCommand — auth-method selection and field prompts", () => {
   it("names every valid method and exits 1 on an unknown --auth-method before prompting", async () => {
     await expect(
       loginCommand({ ...BASE_ARGS, instance: HOST, authMethod: "kerberos" })
-    ).rejects.toThrow("process.exit(1)");
+    ).resolves.toBeUndefined();
+    // R-04: the command sets the exit code and returns; it never calls process.exit.
+    expect(process.exitCode).toBe(1);
+    expect(exitSpy).not.toHaveBeenCalled();
 
     expect(mockLoggerError).toHaveBeenCalledWith(
       'Unknown auth method "kerberos". Valid values: basic, oauth-password, ' +
@@ -206,7 +209,10 @@ describe("loginCommand — auth-method selection and field prompts", () => {
   it("refuses --auth-method bearer, which is environment-only, before prompting", async () => {
     await expect(
       loginCommand({ ...BASE_ARGS, instance: HOST, authMethod: " Bearer " })
-    ).rejects.toThrow("process.exit(1)");
+    ).resolves.toBeUndefined();
+    // R-04: the command sets the exit code and returns; it never calls process.exit.
+    expect(process.exitCode).toBe(1);
+    expect(exitSpy).not.toHaveBeenCalled();
 
     expect(mockLoggerError).toHaveBeenCalledWith(
       "A bearer token is not stored: set SN_AUTH_METHOD=bearer and SN_BEARER_TOKEN in the environment instead."
@@ -220,7 +226,10 @@ describe("loginCommand — auth-method selection and field prompts", () => {
     async (alias) => {
       await expect(
         loginCommand({ ...BASE_ARGS, instance: HOST, authMethod: alias })
-      ).rejects.toThrow("process.exit(1)");
+      ).resolves.toBeUndefined();
+      // R-04: the command sets the exit code and returns; it never calls process.exit.
+      expect(process.exitCode).toBe(1);
+      expect(exitSpy).not.toHaveBeenCalled();
 
       expect(mockLoggerError).toHaveBeenCalledWith(
         "A bearer token is not stored: set SN_AUTH_METHOD=bearer and SN_BEARER_TOKEN in the environment instead."
@@ -658,7 +667,10 @@ describe("logoutCommand — branch edges", () => {
   });
 
   it("exits 1 with a usage example when neither an instance nor --all is given", async () => {
-    await expect(logoutCommand({ ...BASE_ARGS })).rejects.toThrow("process.exit(1)");
+    await expect(logoutCommand({ ...BASE_ARGS })).resolves.toBeUndefined();
+    // R-04: the command sets the exit code and returns; it never calls process.exit.
+    expect(process.exitCode).toBe(1);
+    expect(exitSpy).not.toHaveBeenCalled();
 
     expect(mockLoggerInfo).toHaveBeenCalledWith(
       "Example: syncrona logout dev12345.service-now.com"
@@ -686,7 +698,10 @@ describe("instancesCommand / useCommand — branch edges", () => {
 
     await expect(
       useCommand({ ...BASE_ARGS, instance: ` https://${HOST}/ ` })
-    ).rejects.toThrow("process.exit(1)");
+    ).resolves.toBeUndefined();
+    // R-04: the command sets the exit code and returns; it never calls process.exit.
+    expect(process.exitCode).toBe(1);
+    expect(exitSpy).not.toHaveBeenCalled();
 
     expect(mockLoggerError).toHaveBeenCalledWith(
       `No saved credentials for "${HOST}". Run: syncrona login ${HOST}`

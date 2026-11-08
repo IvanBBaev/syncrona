@@ -524,7 +524,7 @@ describe("snClient request wrappers", () => {
   });
 
   // R2, `push --prune`: the scope read before a DELETE, and the DELETE itself.
-  it("getRecordScope reads only sys_id and sys_scope from the encoded record URL", async () => {
+  it("getRecordScope reads the scope and the baseline columns from the encoded record URL", async () => {
     const client = await makeClient();
     mockGet.mockResolvedValueOnce(okResult({ sys_id: "abc", sys_scope: "scope-1" }));
     await expect(client.getRecordScope("sys_script", "a/b")).resolves.toEqual({
@@ -533,7 +533,7 @@ describe("snClient request wrappers", () => {
     });
     expect(mockGet).toHaveBeenCalledWith("api/now/table/sys_script/a%2Fb", {
       params: {
-        sysparm_fields: "sys_id,sys_scope",
+        sysparm_fields: "sys_id,sys_scope,sys_mod_count,sys_updated_on,sys_updated_by",
         sysparm_exclude_reference_link: "true",
       },
     });
@@ -555,6 +555,27 @@ describe("snClient request wrappers", () => {
     await expect(client.getRecordScope("t", "id-3")).resolves.toEqual({
       sys_id: "id-3",
       sys_scope: "",
+    });
+  });
+
+  // ER-54: the baseline columns `push --prune` compares, as text; a column of
+  // another shape is dropped rather than guessed at.
+  it("getRecordScope carries the baseline columns the instance returned", async () => {
+    const client = await makeClient();
+    mockGet.mockResolvedValueOnce(
+      okResult({
+        sys_id: "abc",
+        sys_scope: "scope-1",
+        sys_mod_count: 4,
+        sys_updated_on: "2026-11-08 10:00:00",
+        sys_updated_by: { value: "x" },
+      })
+    );
+    await expect(client.getRecordScope("t", "abc")).resolves.toEqual({
+      sys_id: "abc",
+      sys_scope: "scope-1",
+      sys_mod_count: "4",
+      sys_updated_on: "2026-11-08 10:00:00",
     });
   });
 

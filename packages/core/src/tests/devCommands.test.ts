@@ -14,6 +14,15 @@ const mockLoggerSuccess = jest.fn();
 const mockLoggerDebug = jest.fn();
 const mockLoggerSetLogLevel = jest.fn();
 const mockLoggerGetLogLevel = jest.fn((..._a: unknown[]) => "info");
+const mockLoggerError = jest.fn();
+const mockLogErrorHint = jest.fn();
+// ER-54: dev checks the connection before watching and hands the watcher a gate.
+const mockCheckConnection = jest.fn(async (..._a: unknown[]) => undefined);
+const mockDefaultClient = jest.fn((..._a: unknown[]) => ({
+  checkConnection: (...a: unknown[]) => mockCheckConnection(...a),
+}));
+const fakeGate = { enter: jest.fn(), leave: jest.fn() };
+const mockCreateDevPushGate = jest.fn((..._a: unknown[]) => fakeGate);
 
 jest.unstable_mockModule("../Watcher.js", () => ({
   startWatching: (...a: unknown[]) => mockStartWatching(...a),
@@ -22,6 +31,14 @@ jest.unstable_mockModule("../Watcher.js", () => ({
 
 jest.unstable_mockModule("../appUtils.js", () => ({
   syncManifest: (...a: unknown[]) => mockSyncManifest(...a),
+}));
+
+jest.unstable_mockModule("../snClient.js", () => ({
+  defaultClient: (...a: unknown[]) => mockDefaultClient(...a),
+}));
+
+jest.unstable_mockModule("../devPushGate.js", () => ({
+  createDevPushGate: (...a: unknown[]) => mockCreateDevPushGate(...a),
 }));
 
 jest.unstable_mockModule("../logMessages.js", () => ({
@@ -42,6 +59,7 @@ const mockScopeCheck = jest.fn(passThroughScopeCheck);
 jest.unstable_mockModule("../commandHelpers.js", () => ({
   setLogLevel: (...a: unknown[]) => mockSetLogLevel(...a),
   scopeCheck: (fn: () => unknown) => mockScopeCheck(fn),
+  logErrorHint: (...a: unknown[]) => mockLogErrorHint(...a),
 }));
 
 jest.unstable_mockModule("../Logger.js", () => ({
@@ -49,6 +67,7 @@ jest.unstable_mockModule("../Logger.js", () => ({
     info: (...a: unknown[]) => mockLoggerInfo(...a),
     success: (...a: unknown[]) => mockLoggerSuccess(...a),
     debug: (...a: unknown[]) => mockLoggerDebug(...a),
+    error: (...a: unknown[]) => mockLoggerError(...a),
     setLogLevel: (...a: unknown[]) => mockLoggerSetLogLevel(...a),
     getLogLevel: (...a: unknown[]) => mockLoggerGetLogLevel(...a),
   },
@@ -144,6 +163,33 @@ describe("devCommands", () => {
   });
 
   describe("devCommand", () => {
+    it("ER-54: does not start watching when the instance is unreachable", async () => {
+      const failure = new Error("ECONNREFUSED");
+      mockCheckConnection.mockRejectedValueOnce(failure);
+      await devCommand({ logLevel: "info", refreshInterval: 0, instanceProfile: "dev" } as never);
+      expect(mockDefaultClient).toHaveBeenCalledWith("dev");
+      expect(mockLoggerError).toHaveBeenCalledWith(
+        "Unable to reach the ServiceNow instance; dev mode was not started."
+      );
+      expect(mockLogErrorHint).toHaveBeenCalledWith(failure);
+      expect(mockStartWatching).not.toHaveBeenCalled();
+      expect(process.exitCode).toBe(1);
+    });
+
+    it("ER-54: hands the watcher a push gate built from the CLI flags", async () => {
+      await devCommand({
+        logLevel: "info",
+        refreshInterval: 0,
+        instanceProfile: "dev",
+        allowDefaultUpdateSet: true,
+      } as never);
+      expect(mockCreateDevPushGate).toHaveBeenCalledWith({
+        allowDefaultUpdateSet: true,
+        instanceProfile: "dev",
+      });
+      expect(mockStartWatching).toHaveBeenCalledWith(undefined, { gate: fakeGate });
+    });
+
     it("starts the watcher without a refresh timer when the interval is 0", async () => {
       await devCommand({ logLevel: "info", refreshInterval: 0 } as never);
       expect(mockStartWatching).toHaveBeenCalled();

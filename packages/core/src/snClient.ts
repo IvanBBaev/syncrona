@@ -300,6 +300,18 @@ export type TableAPIGetExtra = {
  */
 export type ApiKeyAuth = { header: string; value: string };
 
+/**
+ * One record's scope as getRecordScope reads it, with the conflict baseline
+ * columns the instance returned (absent when the table or an ACL omits them).
+ */
+export type RecordScope = {
+  sys_id: string;
+  sys_scope: string;
+  sys_mod_count?: string;
+  sys_updated_on?: string;
+  sys_updated_by?: string;
+};
+
 /** What the OAuth wiring needs to reach the token endpoint the data client uses. */
 type TokenLeg = {
   instanceUrl: string;
@@ -576,15 +588,17 @@ export const snClient = (
   const getRecordScope = async (
     table: string,
     sysId: string
-  ): Promise<{ sys_id: string; sys_scope: string } | undefined> => {
-    type ScopeOf = { sys_id?: unknown; sys_scope?: unknown };
+  ): Promise<RecordScope | undefined> => {
+    type ScopeOf = Record<string, unknown>;
     let resp: AxiosResponse<Sync.SNAPIResponse<ScopeOf>>;
     try {
       resp = await client.get<Sync.SNAPIResponse<ScopeOf>>(
         recordEndpoint(table, sysId),
         {
           params: {
-            sysparm_fields: "sys_id,sys_scope",
+            // ER-54: the conflict baseline columns ride along, so `push --prune`
+            // can refuse a record saved on the instance since the pull.
+            sysparm_fields: "sys_id,sys_scope,sys_mod_count,sys_updated_on,sys_updated_by",
             sysparm_exclude_reference_link: "true",
           },
         }
@@ -604,7 +618,12 @@ export const snClient = (
           ? (rawScope as { value: string }).value
           : "";
     const id = typeof record?.sys_id === "string" ? record.sys_id : sysId;
-    return { sys_id: id, sys_scope: scope };
+    const result: RecordScope = { sys_id: id, sys_scope: scope };
+    for (const column of ["sys_mod_count", "sys_updated_on", "sys_updated_by"] as const) {
+      const value = record?.[column];
+      if (typeof value === "string" || typeof value === "number") result[column] = String(value);
+    }
+    return result;
   };
 
   /**

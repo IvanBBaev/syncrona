@@ -148,6 +148,31 @@ export const holdPrunesAfterFailedCreates = (
 };
 
 /**
+ * ER-54 (CORE-01): turn every `delete` of a prune plan into a refusal when the
+ * push guard refused any record of the same run. The guard's refusals mean the
+ * local tree and the instance disagree; deleting records on top of that
+ * disagreement can remove the only copy of a change, so nothing is deleted
+ * until the push goes through cleanly.
+ */
+export const holdPrunesAfterGuardRefusals = (plan: PrunePlan, refused: number): PrunePlan => {
+  if (refused === 0) return plan;
+  return {
+    ...plan,
+    plans: plan.plans.map((planned) =>
+      planned.action === "delete"
+        ? {
+            ...planned,
+            action: "error",
+            message:
+              `held back: the push refused ${refused} record(s) in this run, so nothing was ` +
+              "deleted. Resolve the refusals, then re-run the push.",
+          }
+        : planned
+    ),
+  };
+};
+
+/**
  * Turn every `delete` of a prune plan whose sys_id the creation plan of the
  * same run matched into a refusal. That is a record renamed on the instance
  * whose local files were renamed to match: deleting it would remove the very
@@ -618,7 +643,7 @@ async function sweepEvictionClaims(): Promise<void> {
   );
 }
 
-async function acquireCollaborationLock(
+export async function acquireCollaborationLock(
   command: string,
   instanceProfile?: string
 ): Promise<{ acquired: boolean; reason?: string }> {
@@ -692,7 +717,7 @@ async function acquireCollaborationLock(
 // left in place, and once this process exits its pid stops answering
 // process.kill(pid, 0), so isCollaborationLockStale reclaims it immediately —
 // nobody is blocked for the age window by our restraint.
-async function releaseCollaborationLock(): Promise<void> {
+export async function releaseCollaborationLock(): Promise<void> {
   const owner = heldLockOwner;
   if (owner === null) {
     // We hold no lock (never acquired, or already released). Notably this is
@@ -953,6 +978,27 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
         }
       }
 
+      // ER-54 (CORE-04): a real run takes the collaboration lock once the local
+      // checks passed and before it reads the checkpoint or plans anything, so
+      // the creation and prune plans, the resume decision and the writes all
+      // see the same instance state; a concurrent push can no longer slip in
+      // between planning and writing.
+      // A dry run writes nothing and takes no lock.
+      if (!dryRun) {
+        const lock = await acquireCollaborationLock("push", args.instanceProfile);
+        if (!lock.acquired) {
+          logger.warn(`Push aborted due to collaboration lock conflict. ${lock.reason || ""}`.trim());
+          logger.warn(
+            "If this lock is stale, delete sync.collaboration.lock.json or wait for the active push to complete."
+          );
+          // A lock conflict pushed nothing, so it must fail the shell like every
+          // other non-success abort; exiting 0 reports a no-op deploy as green.
+          process.exitCode = 1;
+          return;
+        }
+        lockAcquired = true;
+      }
+
       // A dry run is a read-only preview, so it returns before any checkpoint
       // state is read, resumed or cleared: previewing must never consume or
       // destroy the resume state a later real push depends on. It also previews
@@ -978,7 +1024,10 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
           pruneCandidates.length > 0
             ? holdPrunesAfterFailedCreates(
                 holdPrunesMatchedByCreation(
-                  await AppUtils.planRecordPrune(pruneCandidates, { persistScopeId: false }),
+                  await AppUtils.planRecordPrune(pruneCandidates, {
+                    persistScopeId: false,
+                    force: args.force === true,
+                  }),
                   creation
                 ),
                 tablesWithPlannedErrors(creation)
@@ -1137,20 +1186,13 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
         );
       }
 
-      const lock = await acquireCollaborationLock("push", args.instanceProfile);
-      if (!lock.acquired) {
-        logger.warn(`Push aborted due to collaboration lock conflict. ${lock.reason || ""}`.trim());
-        logger.warn(
-          "If this lock is stale, delete sync.collaboration.lock.json or wait for the active push to complete."
-        );
-        // A lock conflict pushed nothing, so it must fail the shell like every
-        // other non-success abort; exiting 0 reports a no-op deploy as green.
-        process.exitCode = 1;
+      if (!skipPrompt && !(await askYesNo(OVERWRITE_QUESTION))) {
+        // ER-54 (R-04): a declined confirmation is a cancellation, reported
+        // like Ctrl-C at a prompt, so a script never reads it as a push.
+        logger.warn("Push cancelled: nothing was pushed.");
+        process.exitCode = 130;
         return;
       }
-      lockAcquired = true;
-
-      if (!skipPrompt && !(await askYesNo(OVERWRITE_QUESTION))) return;
 
       // R2: plan the prune (GETs only) before anything is written, then ask a
       // separate confirmation that names the exact number of records the DELETEs
@@ -1159,7 +1201,10 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
       // nothing.
       let prunePlan: PrunePlan | undefined;
       if (pruneCandidates.length > 0) {
-        prunePlan = await AppUtils.planRecordPrune(pruneCandidates, { persistScopeId: false });
+        prunePlan = await AppUtils.planRecordPrune(pruneCandidates, {
+          persistScopeId: false,
+          force: args.force === true,
+        });
         for (const plan of prunePlan.plans) {
           if (plan.action === "error" || plan.action === "unverified") {
             const { table, recordName } = plan.candidate;
@@ -1185,7 +1230,11 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
           (await askYesNo(
             `A new Update Set "${updateSet}" will be created for these pushed changes. Do you want to proceed?`
           ));
-        if (!proceed) return;
+        if (!proceed) {
+          logger.warn("Push cancelled: nothing was pushed.");
+          process.exitCode = 130;
+          return;
+        }
         const created = await AppUtils.createAndAssignUpdateSet(updateSet, { scoped: true });
         logger.debug(`New Update Set Created(${created.name}) sys_id:${created.id}`);
       }
@@ -1268,21 +1317,32 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
       // Batch 4 item 3: a rename is a delete plus a create, so a deletion on a
       // table whose creation failed in this run is held back — deleting the
       // old record when its replacement never landed would lose it.
+      // ER-07: read every record back first; one saved on the instance since the
+      // pull, or outside the application's scope, is refused (--force skips the
+      // conflict check only). ER-54 (CORE-01): the read-back runs before the
+      // DELETEs, so a push that refuses a record deletes nothing — a rename
+      // whose new record is refused must not lose the old one.
+      const guard = { force: args.force === true };
+      const guardRefusals =
+        fileList.length > 0 ? await AppUtils.preflightPushGuard(fileList, guard) : new Map();
       const pruneResults = prunePlan
         ? await AppUtils.pruneRecords(
-            holdPrunesAfterFailedCreates(
-              holdPrunesMatchedByCreation(prunePlan, creation),
-              createFailedTables
+            holdPrunesAfterGuardRefusals(
+              holdPrunesAfterFailedCreates(
+                holdPrunesMatchedByCreation(prunePlan, creation),
+                createFailedTables
+              ),
+              guardRefusals.size
             )
           )
         : [];
 
-      // ER-07: read every record back first; one saved on the instance since the
-      // pull, or outside the application's scope, is refused (--force skips the
-      // conflict check only).
-      const pushResults = await AppUtils.pushFiles(fileList, args.pushConcurrency, {
-        force: args.force === true,
-      });
+      const pushResults = await AppUtils.pushFiles(
+        fileList,
+        args.pushConcurrency,
+        guard,
+        guardRefusals
+      );
 
       const succeeded = pushResults
         .map((res, index) => ({ res, key: attempted[index] }))

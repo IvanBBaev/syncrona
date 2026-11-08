@@ -1035,12 +1035,14 @@ describe("mcpCommand orchestration", () => {
       throw new Error("process.exit");
     });
     try {
-      await expect(runMcp({ autoConfigure: false, start: true })).rejects.toThrow("process.exit");
+      await expect(runMcp({ autoConfigure: false, start: true })).resolves.toBeUndefined();
 
       expect(mockLoggerError).toHaveBeenCalledWith(
         "SyncroNow AI MCP server exited with code 3."
       );
-      expect(exitSpy).toHaveBeenCalledWith(3);
+      // R-04: the exit code reaches the shell without process.exit cutting stdout short.
+      expect(process.exitCode).toBe(3);
+      expect(exitSpy).not.toHaveBeenCalled();
     } finally {
       exitSpy.mockRestore();
     }

@@ -84,6 +84,8 @@ jest.unstable_mockModule("../appUtils.js", () => ({
   checkScope: (...args: unknown[]) => mockCheckScope(...args),
   getAppFileList: (...args: unknown[]) => mockGetAppFileList(...args),
   pushFiles: (...args: unknown[]) => mockPushFiles(...args),
+  // ER-54: the push guard read-back runs before the DELETEs; no refusal here.
+  preflightPushGuard: async () => new Map(),
   buildFiles: (...args: unknown[]) => mockBuildFiles(...args),
   buildFilePaths: jest.fn(() => []),
 }));
@@ -292,7 +294,7 @@ describe("command flows", () => {
 
     expect(mockSetLogLevel).toHaveBeenCalledWith("info");
     expect(mockCheckScope).toHaveBeenCalledWith(false);
-    expect(mockStartWatching).toHaveBeenCalledWith("/tmp/src");
+    expect(mockStartWatching).toHaveBeenCalledWith("/tmp/src", { gate: expect.any(Object) });
     expect(mockDevModeLog).toHaveBeenCalledTimes(1);
   });
 
@@ -319,7 +321,7 @@ describe("command flows", () => {
     expect(mockCheckScope).toHaveBeenCalledWith(false);
     expect(mockCheckConnection).toHaveBeenCalledWith(5000);
     expect(mockGetAppFileList).toHaveBeenCalledWith("encoded:/tmp/a.js");
-    expect(mockPushFiles).toHaveBeenCalledWith(appFileList, undefined, { force: false });
+    expect(mockPushFiles).toHaveBeenCalledWith(appFileList, undefined, { force: false }, new Map());
     expect(mockLogPushResults).toHaveBeenCalledWith(pushResults);
     // Counting raw writeFile calls would now measure how the lock is published
     // (staging file + link) rather than what the flow did, so assert the logical
@@ -538,7 +540,8 @@ describe("command flows", () => {
     expect(mockPushFiles).toHaveBeenCalledWith(
       [{ table: "sys_script", sysId: "2", fields: { script: { filePath: "/tmp/b.js" } } }],
       undefined,
-      { force: false }
+      { force: false },
+      new Map()
     );
 
     process.env.SN_INSTANCE = oldInstance;

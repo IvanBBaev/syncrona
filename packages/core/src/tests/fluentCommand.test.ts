@@ -1047,9 +1047,10 @@ describe("fluentCommand: install consent", () => {
     expect(infos).toContain("Rollback context: rb");
   });
 
-  it("does nothing and exits 0 when the prompt is declined", async () => {
+  it("does nothing and exits 130 when the prompt is declined", async () => {
     const { rec, deps } = harness({ confirm: false });
-    expect(await run({ action: "install" }, deps)).toBe(0);
+    // ER-54 (R-04): a declined confirmation is a cancellation, as in push.
+    expect(await run({ action: "install" }, deps)).toBe(130);
     expect(rec.calls).toEqual([]);
     expect(infos).toContain("fluent install cancelled.");
   });
@@ -1939,9 +1940,9 @@ describe("fluentCommand: move-to-app", () => {
     expect(infos).toContain("Moved records into the application; 1 Fluent file(s) changed.");
   });
 
-  it("does nothing when the prompt is declined", async () => {
+  it("does nothing and exits 130 when the prompt is declined", async () => {
     const { rec, deps } = harness({ files: GLOBAL_CONFIG, confirm: false });
-    expect(await run({ action: "move-to-app", ids: ID_A }, deps)).toBe(0);
+    expect(await run({ action: "move-to-app", ids: ID_A }, deps)).toBe(130);
     expect(rec.prompts).toHaveLength(1);
     expect(rec.calls).toEqual([]);
     expect(infos).toContain("fluent move-to-app cancelled.");

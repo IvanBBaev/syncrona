@@ -470,8 +470,15 @@ export const syncManifest = async (): Promise<boolean> => {
     }
 
     // ER-07: files already on disk are not re-downloaded, so the records they
-    // belong to keep the baseline they were pulled at.
-    newManifest = carryRecordBaselines(curManifest, newManifest);
+    // belong to keep the baseline they were pulled at. ER-54: a record that had
+    // none takes this refresh's, so its later edits are detected.
+    newManifest = carryRecordBaselines(curManifest, newManifest, (count) =>
+      logger.info(
+        `Recorded a conflict baseline for ${count} record(s) that had none. ` +
+          "An instance edit saved before this refresh is not detected for them; " +
+          "run `syncrona download` first if one may exist."
+      )
+    );
 
     if (bindsEmptyScope && Object.keys(newManifest.tables ?? {}).length === 0) {
       logger.info(`Scope "${newManifest.scope}" owns no records yet — keeping the empty manifest.`);

@@ -30,6 +30,8 @@ const mockGetConfig = jest.fn();
 
 // ER-08: the application's current update set, open and of this application.
 const OPEN_SET = { sysId: "us-open", name: "Open", state: "in progress", isDefault: false, application: "app-1" };
+// ER-54: the push guard read-back runs before the DELETEs; no refusal by default.
+const mockPreflightPushGuard = jest.fn(async (..._args: unknown[]) => new Map<string, unknown>());
 jest.unstable_mockModule("../appUtils.js", () => ({
   checkPushUpdateSet: async () => ({ scopeSysId: "app-1", set: OPEN_SET }),
   readPushUpdateSet: async () => OPEN_SET,
@@ -40,6 +42,7 @@ jest.unstable_mockModule("../appUtils.js", () => ({
   checkCreationBodies: (...args: unknown[]) => mockCheckCreationBodies(...args),
   createRecords: (...args: unknown[]) => mockCreateRecords(...args),
   pushFiles: (...args: unknown[]) => mockPushFiles(...args),
+  preflightPushGuard: (...args: unknown[]) => mockPreflightPushGuard(...args),
   createAndAssignUpdateSet: (...args: unknown[]) => mockCreateAndAssignUpdateSet(...args),
 }));
 

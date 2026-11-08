@@ -302,6 +302,49 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
       expect(fake.modCount(TABLE, sysIdOf(1))).toBe(3);
     }, 90000);
 
+    // ER-54 (CORE-02): a prune reads the record back like a PATCH does, so a
+    // record someone saved since the pull is not deleted under them.
+    it("refuses to prune a record saved on the instance since the pull; --force deletes it", async () => {
+      const dir = project(3);
+      const fake = await instance(3);
+      pulledFrom(dir, fake);
+      fake.editOnInstance(TABLE, sysIdOf(2));
+      commitDeletion(dir, [2]);
+
+      const refused = await runCli(["push", "--prune", "--ci", "--diff", "HEAD~1"], dir);
+
+      expect(refused.code).not.toBe(0);
+      expect(refused.output).toContain("refusing to delete");
+      expect(fake.writes()).toEqual([]);
+      expect(manifestSysIds(dir)).toContain(sysIdOf(2));
+
+      const forced = await runCli(["push", "--prune", "--ci", "--diff", "HEAD~1", "--force"], dir);
+
+      expect(forced.code).toBe(0);
+      expect(fake.writes()).toEqual([`DELETE ${TABLE}/${sysIdOf(2)}`]);
+      expect(manifestSysIds(dir)).not.toContain(sysIdOf(2));
+    }, 120000);
+
+    // ER-54 (CORE-01): the read-back of the PATCHes runs before the DELETEs, and
+    // a push that refuses a record deletes nothing in the same run.
+    it("holds every delete back when the same push refuses a record", async () => {
+      const dir = project(3);
+      const fake = await instance(3);
+      pulledFrom(dir, fake);
+      fake.editOnInstance(TABLE, sysIdOf(1));
+      fs.writeFileSync(scriptPath(dir, 1), `// ${nameOf(1)} edited\n`);
+      deleteRecords(dir, [3]);
+      commitAll(dir, "edit one record and delete another");
+
+      const res = await runCli(["push", "--prune", "--ci", "--diff", "HEAD~1"], dir);
+
+      expect(res.code).not.toBe(0);
+      expect(res.output).toContain("refusing to overwrite");
+      expect(res.output).toContain("held back: the push refused 1 record(s)");
+      expect(fake.writes().filter((w) => w.startsWith("DELETE"))).toEqual([]);
+      expect(manifestSysIds(dir)).toContain(sysIdOf(3));
+    }, 90000);
+
     it("never writes a record that moved to another scope, even with --force", async () => {
       const dir = project(2);
       const fake = await instance(2, { 2: OTHER_SCOPE_ID });

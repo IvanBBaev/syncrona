@@ -139,7 +139,9 @@ const missingMap = (entries: [string, string, SN.File[]][]) => {
   return out;
 };
 
-type ScopeReply = { sys_id: string; sys_scope: string } | undefined;
+type ScopeReply =
+  | { sys_id: string; sys_scope: string; sys_mod_count?: string; sys_updated_on?: string; sys_updated_by?: string }
+  | undefined;
 const makeClient = (scopes: Record<string, ScopeReply | Error> = {}) => {
   const calls: { method: string; url: string }[] = [];
   const getRecordScope = jest.fn(async (table: string, sysId: string) => {
@@ -479,6 +481,66 @@ describe("planRecordPrune", () => {
     );
     expect(client.calls.every((c) => c.method === "GET")).toBe(true);
     expect(mockWriteManifestFile).not.toHaveBeenCalled();
+  });
+
+  describe("ER-54: a record saved on the instance since the pull", () => {
+    const HOST = "dev1.service-now.com";
+    const saved = { sys_id: SYS_A, sys_scope: SCOPE, sys_mod_count: "5", sys_updated_on: "2026-11-08 10:00:00", sys_updated_by: "alice" };
+    const withBaseline = () => {
+      manifest.baselineInstance = HOST;
+      (manifest.tables.sys_script_include.records.Both as { sys_mod_count?: number }).sys_mod_count = 3;
+    };
+    const hosted = (c: FakeClient, host = HOST) =>
+      Object.assign(c, { instanceHost: host }) as unknown as import("../snClient.js").SNClient;
+
+    it("refuses to delete it, naming who saved it and when, and sends no DELETE", async () => {
+      withBaseline();
+      const client = makeClient({ [SYS_A]: saved });
+      const plan = await Pipeline.planRecordPrune([candidate("sys_script_include", "Both", SYS_A)], {
+        persistScopeId: false,
+        client: hosted(client),
+      });
+      expect(plan.plans[0]).toMatchObject({ action: "error" });
+      expect(plan.plans[0].message).toMatch(/saved on the instance on 2026-11-08 10:00:00 by alice/);
+      expect(plan.plans[0].message).toContain("sys_mod_count 3 → 5");
+      expect(plan.plans[0].message).toContain("--force");
+      await Pipeline.pruneRecords(plan, { client: hosted(client) });
+      expect(client.deleteRecord).not.toHaveBeenCalled();
+    });
+
+    it("deletes it with force, or when the count still matches", async () => {
+      withBaseline();
+      const forced = await Pipeline.planRecordPrune([candidate("sys_script_include", "Both", SYS_A)], {
+        persistScopeId: false,
+        client: hosted(makeClient({ [SYS_A]: saved })),
+        force: true,
+      });
+      expect(forced.plans[0].action).toBe("delete");
+      const same = await Pipeline.planRecordPrune([candidate("sys_script_include", "Both", SYS_A)], {
+        persistScopeId: false,
+        client: hosted(makeClient({ [SYS_A]: { ...saved, sys_mod_count: "3" } })),
+      });
+      expect(same.plans[0].action).toBe("delete");
+    });
+
+    it("cannot judge without a baseline: another instance, no local count, or no remote count", async () => {
+      withBaseline();
+      const plan = (client: import("../snClient.js").SNClient, key = "Both") =>
+        Pipeline.planRecordPrune([candidate("sys_script_include", key, SYS_A)], {
+          persistScopeId: false,
+          client,
+        });
+      expect((await plan(hosted(makeClient({ [SYS_A]: saved }), "other.service-now.com"))).plans[0].action).toBe(
+        "delete"
+      );
+      expect((await plan(hosted(makeClient({ [SYS_A]: { sys_id: SYS_A, sys_scope: SCOPE } })))).plans[0].action).toBe(
+        "delete"
+      );
+      expect((await plan(hosted(makeClient({ [SYS_A]: saved })), "Unknown")).plans[0].action).toBe("delete");
+      const bare = await plan(hosted(makeClient({ [SYS_A]: { sys_id: SYS_A, sys_scope: SCOPE, sys_mod_count: "5" } })));
+      expect(bare.plans[0].action).toBe("error");
+      expect(bare.plans[0].message).toContain("saved on the instance after the local copy");
+    });
   });
 });
 

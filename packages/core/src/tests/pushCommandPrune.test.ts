@@ -41,6 +41,8 @@ const mockAccess = jest.fn();
 
 // ER-08: the application's current update set, open and of this application.
 const OPEN_SET = { sysId: "us-open", name: "Open", state: "in progress", isDefault: false, application: "app-1" };
+// ER-54: the push guard read-back runs before the DELETEs; no refusal by default.
+const mockPreflightPushGuard = jest.fn(async (..._args: unknown[]) => new Map<string, unknown>());
 jest.unstable_mockModule("../appUtils.js", () => ({
   checkPushUpdateSet: async () => ({ scopeSysId: "app-1", set: OPEN_SET }),
   readPushUpdateSet: async () => OPEN_SET,
@@ -51,6 +53,7 @@ jest.unstable_mockModule("../appUtils.js", () => ({
   checkCreationBodies: async (creation: unknown) => creation,
   createRecords: (...args: unknown[]) => mockCreateRecords(...args),
   pushFiles: (...args: unknown[]) => mockPushFiles(...args),
+  preflightPushGuard: (...args: unknown[]) => mockPreflightPushGuard(...args),
   createAndAssignUpdateSet: (...args: unknown[]) => mockCreateAndAssignUpdateSet(...args),
   findPruneCandidates: (...args: unknown[]) => mockFindPruneCandidates(...args),
   planRecordPrune: (...args: unknown[]) => mockPlanRecordPrune(...args),
@@ -442,7 +445,10 @@ describe("pushCommand --prune", () => {
       ])
     );
     await runPush({ dryRun: true, diff: "main" });
-    expect(mockPlanRecordPrune).toHaveBeenCalledWith(expect.any(Array), { persistScopeId: false });
+    expect(mockPlanRecordPrune).toHaveBeenCalledWith(expect.any(Array), {
+      persistScopeId: false,
+      force: false,
+    });
     expect(mockPersistScopeId).not.toHaveBeenCalled();
     expect(mockPruneRecords).not.toHaveBeenCalled();
     expect(mockPushFiles).not.toHaveBeenCalled();
@@ -512,7 +518,10 @@ describe("pushCommand --prune", () => {
   it("--ci skips the delete prompt, persists the scope, and logs prune results with the push", async () => {
     await runPush({ diff: "main" });
     expect(mockPrompt).not.toHaveBeenCalled();
-    expect(mockPlanRecordPrune).toHaveBeenCalledWith(expect.any(Array), { persistScopeId: false });
+    expect(mockPlanRecordPrune).toHaveBeenCalledWith(expect.any(Array), {
+      persistScopeId: false,
+      force: false,
+    });
     expect(mockPersistScopeId).toHaveBeenCalledWith("scope-1");
     expect(mockPruneRecords).toHaveBeenCalledTimes(1);
     expect(mockLoggerInfo).toHaveBeenCalledWith(
@@ -523,6 +532,35 @@ describe("pushCommand --prune", () => {
       `sys_script_include > Gone : deleted (${SYS_GONE}).`,
       "ok",
     ]);
+  });
+
+  // ER-54 (CORE-01): the push guard reads every record back before the DELETEs.
+  // A push that refuses a record deletes nothing in the same run, and the
+  // refusals it found are handed to pushFiles rather than read a second time.
+  it("ER-54: holds every delete when the push guard refuses a record, and reuses the refusals", async () => {
+    const refusals = new Map([["sys_script|1", { message: "saved on the instance since the pull" }]]);
+    mockPreflightPushGuard.mockResolvedValueOnce(refusals);
+    await runPush({ diff: "main" });
+    expect(mockPreflightPushGuard).toHaveBeenCalledWith([rec("1")], { force: false });
+    const held = mockPruneRecords.mock.calls[0][0] as { plans: { action: string; message?: string }[] };
+    expect(held.plans).toEqual([
+      expect.objectContaining({
+        action: "error",
+        message: expect.stringContaining("held back: the push refused 1 record(s) in this run"),
+      }),
+    ]);
+    expect(mockPushFiles).toHaveBeenCalledWith([rec("1")], undefined, { force: false }, refusals);
+  });
+
+  it("ER-54: deletes as planned when the push guard refuses nothing, and passes --force through", async () => {
+    await runPush({ diff: "main", force: true });
+    expect(mockPlanRecordPrune).toHaveBeenCalledWith(expect.any(Array), {
+      persistScopeId: false,
+      force: true,
+    });
+    expect(mockPreflightPushGuard).toHaveBeenCalledWith([rec("1")], { force: true });
+    const plan = mockPruneRecords.mock.calls[0][0] as { plans: { action: string }[] };
+    expect(plan.plans.map((p) => p.action)).toEqual(["delete"]);
   });
 
   it("a failed delete fails the shell", async () => {

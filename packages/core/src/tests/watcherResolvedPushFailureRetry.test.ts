@@ -38,6 +38,7 @@ const changeHandler = (path: string) => handlers["change"]!(path);
 // ER-07: the pre-push read-back is pushGuard.test.ts's subject; here every
 // record passes it, so the retry ladder sees the PATCH outcomes alone.
 jest.unstable_mockModule("../pushGuard.js", () => ({
+  baselinesApply: () => false,
   guardKey: (table: string, sysId: string) => `${table}/${sysId}`,
   guardRecords: async () => new Map(),
   recordPushedBaselines: () => undefined,

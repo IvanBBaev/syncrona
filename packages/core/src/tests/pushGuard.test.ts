@@ -1,6 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import type { SN } from "@syncrona/types";
 import type { SNClient } from "../snClient.js";
+import { logger } from "../Logger.js";
 import {
   GUARD_READ_CHUNK,
   GUARD_READ_FIELDS,
@@ -155,6 +156,30 @@ describe("guardRecords", () => {
     expect(foreign.size).toBe(0);
   });
 
+  it("ER-54: warns once about the records it cannot check, but not under --force or for another instance", async () => {
+    const warn = jest.spyOn(logger, "warn").mockImplementation(() => logger);
+    try {
+      const { client } = fakeClient([row(ID_1), row(ID_2)]);
+      const both = [target(ID_1), target(ID_2)];
+      await guardRecords(client, manifest({ A: { sys_id: ID_1 }, B: { sys_id: ID_2, sys_mod_count: 4 } }), both, SCOPE, {
+        force: false,
+      });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toMatch(/^1 record\(s\) have no conflict baseline[\s\S]*syncrona refresh/);
+      warn.mockClear();
+      await guardRecords(client, manifest({}, ""), both, SCOPE, { force: false });
+      expect(String(warn.mock.calls[0][0])).toMatch(/^2 record\(s\)/);
+      warn.mockClear();
+      await guardRecords(client, manifest({}), both, SCOPE, { force: true });
+      expect(warn).not.toHaveBeenCalled();
+      await guardRecords(client, manifest({}, "prod.service-now.com"), both, SCOPE, { force: false });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toContain("were read from prod.service-now.com");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("reads one table in chunks of GUARD_READ_CHUNK sys_ids", async () => {
     const ids = Array.from({ length: GUARD_READ_CHUNK + 1 }, (_, i) => i.toString(16).padStart(32, "0"));
     const { client, tableAPIGet } = fakeClient(ids.map((id) => row(id)));
@@ -212,14 +237,32 @@ describe("record baselines", () => {
     expect(carried.tables.sys_script_include.records.B.sys_mod_count).toBe(2);
   });
 
-  it("gives a tracked record no baseline when it had none or it came from another instance", () => {
+  it("ER-54: seeds a tracked record that had no baseline, and reports how many", () => {
+    const next = manifest({ A: { sys_id: ID_1, sys_mod_count: 7 }, B: { sys_id: ID_2 } });
+    const onSeeded = jest.fn();
+    const same = carryRecordBaselines(manifest({ A: { sys_id: ID_1 }, B: { sys_id: ID_2 } }), next, onSeeded);
+    expect(same.tables.sys_script_include.records.A.sys_mod_count).toBe(7);
+    expect(onSeeded).toHaveBeenCalledWith(1);
+    const legacy = carryRecordBaselines(manifest({ A: { sys_id: ID_1 } }, ""), next);
+    expect(legacy.tables.sys_script_include.records.A.sys_mod_count).toBe(7);
+    const quiet = jest.fn();
+    carryRecordBaselines(manifest({ A: { sys_id: ID_1, sys_mod_count: 4 } }), next, quiet);
+    expect(quiet).not.toHaveBeenCalled();
+  });
+
+  it("gives a tracked record no baseline when it came from another instance, or the refresh names none", () => {
     const next = manifest({ A: { sys_id: ID_1, sys_mod_count: 7 } });
-    const legacy = carryRecordBaselines(manifest({ A: { sys_id: ID_1 } }), next);
-    expect(legacy.tables.sys_script_include.records.A.sys_mod_count).toBeUndefined();
     const foreign = carryRecordBaselines(
       manifest({ A: { sys_id: ID_1, sys_mod_count: 4 } }, "prod.service-now.com"),
       next
     );
     expect(foreign.tables.sys_script_include.records.A.sys_mod_count).toBeUndefined();
+    const foreignLegacy = carryRecordBaselines(manifest({ A: { sys_id: ID_1 } }, "prod.service-now.com"), next);
+    expect(foreignLegacy.tables.sys_script_include.records.A.sys_mod_count).toBeUndefined();
+    const unnamed = carryRecordBaselines(
+      manifest({ A: { sys_id: ID_1 } }, ""),
+      manifest({ A: { sys_id: ID_1, sys_mod_count: 7 } }, "")
+    );
+    expect(unnamed.tables.sys_script_include.records.A.sys_mod_count).toBeUndefined();
   });
 });

@@ -21,8 +21,8 @@ It complements README and package-level docs with implementation and quality-gat
   application on the instance and binds the directory to it, and `--dry-run` only prints the `sys_app` body;
   on a terminal it asks before configuring MCP clients, `--no-mcp` skips that step and `--mcp-clients <ids>` names the clients without asking).
 - `npx syncrona refresh` refreshes manifest and downloads new files.
-- `npx syncrona dev` starts watch mode.
-- `npx syncrona push` pushes local files to ServiceNow (`--create` creates or adopts records for files not in the manifest yet; `createRecords: true` in `sync.config.js` sets the default, and the flag (or `--no-create`) wins; `--prune` deletes in-scope records whose tracked files git shows deleted, confirming unless `--ci`, with no config switch; `--allow-mass-delete` lifts the 25-record / 20% limit and the `--ci` scope requirement; every record is read back first and one saved on the instance since the pull, or outside the app scope, is refused; `--force` overwrites the instance's change but never skips the scope check; the push is refused when the session captures into the application's Default update set, unless `--allow-default-update-set`, and always when the set belongs to another application or is not in progress).
+- `npx syncrona dev` starts watch mode (checks the connection first; each batch of saves takes the collaboration lock and runs the push update-set check, `--allow-default-update-set` lifting the Default-set refusal).
+- `npx syncrona push` pushes local files to ServiceNow (`--create` creates or adopts records for files not in the manifest yet; `createRecords: true` in `sync.config.js` sets the default, and the flag (or `--no-create`) wins; `--prune` deletes in-scope records whose tracked files git shows deleted, confirming unless `--ci`, with no config switch; `--allow-mass-delete` lifts the 25-record / 20% limit and the `--ci` scope requirement; every record is read back first and one saved on the instance since the pull, or outside the app scope, is refused (before any `--prune` DELETE too, and a refusal holds back every deletion of the run); `--force` overwrites the instance's change but never skips the scope check; the push is refused when the session captures into the application's Default update set, unless `--allow-default-update-set`, and always when the set belongs to another application or is not in progress).
 - `npx syncrona download` downloads scoped application files.
 - `npx syncrona build` builds local artifacts.
 - `npx syncrona deploy` deploys built files (`--ci` skips the interactive prompts: it deploys the diff manifest when `build --diff` produced one, and the full build scope otherwise).
@@ -66,7 +66,7 @@ It complements README and package-level docs with implementation and quality-gat
   also run on the adapter's native engine, without the SDK: the default uses the SDK when it is
   installed and falls back to native otherwise, and `--engine sdk|native` forces one.
   It exits 0 on success (`install` once submitted), 1 on failure, and 2 on build errors, a
-  `status` whose install has not finished, or a `move-to-app` that moved nothing.
+  `status` whose install has not finished, or a `move-to-app` that moved nothing; a declined prompt exits 130.
 
 ### Shared option contracts
 - `--dry-run` is implemented by `push`, `deploy`, `download`, `build`, `init`,

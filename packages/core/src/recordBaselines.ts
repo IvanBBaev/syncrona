@@ -43,15 +43,28 @@ export function withoutRecordBaselines(table: SN.TableConfig): SN.TableConfig {
  * to the manifest is downloaded whole, so its fresh baseline stands.
  *
  * Previous baselines from another instance are dropped, not carried over.
+ *
+ * ER-54 (SNP-01): a tracked record that had no baseline — a manifest written
+ * before baselines existed, or a record whose earlier read lacked the column —
+ * takes the fresh one, when the previous manifest names no other instance.
+ * Otherwise it would stay unchecked forever. An edit saved on the instance
+ * between its pull and this refresh is not detected; `onSeeded` reports how
+ * many records were seeded so the caller can say so.
  */
 export const carryRecordBaselines = (
   previous: SN.AppManifest,
-  next: SN.AppManifest
+  next: SN.AppManifest,
+  onSeeded?: (count: number) => void
 ): SN.AppManifest => {
   const sameInstance =
     typeof next.baselineInstance === "string" &&
     next.baselineInstance !== "" &&
     previous.baselineInstance === next.baselineInstance;
+  const maySeed =
+    typeof next.baselineInstance === "string" &&
+    next.baselineInstance !== "" &&
+    (sameInstance || !previous.baselineInstance);
+  let seeded = 0;
   const tables: SN.TableMap = Object.create(null);
   for (const [table, tableConfig] of Object.entries(next.tables ?? {})) {
     const prior = new Map<string, SN.MetaRecord>();
@@ -65,6 +78,11 @@ export const carryRecordBaselines = (
         records[name] = record;
         continue;
       }
+      if (maySeed && typeof before.sys_mod_count !== "number") {
+        if (typeof record.sys_mod_count === "number") seeded += 1;
+        records[name] = record;
+        continue;
+      }
       const { sys_mod_count: _count, sys_updated_on: _updatedOn, ...rest } = record;
       const carried: SN.MetaRecord = { ...rest };
       if (sameInstance && typeof before.sys_mod_count === "number") {
@@ -75,5 +93,6 @@ export const carryRecordBaselines = (
     }
     tables[table] = { ...tableConfig, records };
   }
+  if (seeded > 0) onSeeded?.(seeded);
   return { ...next, tables };
 };

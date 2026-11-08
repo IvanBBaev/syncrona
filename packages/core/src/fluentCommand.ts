@@ -1081,7 +1081,7 @@ async function execute(
       (await deps.confirm(`${args.reinstall ? "Reinstall" : "Install"} ${scope} to ${credential?.instanceUrl}?`));
     if (!ok) {
       logger.info("fluent install cancelled.");
-      return 0;
+      return 130;
     }
   }
 
@@ -1097,7 +1097,7 @@ async function execute(
       ));
     if (!ok) {
       logger.info("fluent move-to-app cancelled.");
-      return 0;
+      return 130;
     }
   }
 

@@ -133,6 +133,7 @@ async function initAllScopesFromEnv(args: Sync.SharedCmdArgs): Promise<void> {
     );
     if (!approved) {
       logger.info("Auto init cancelled.");
+      process.exitCode = 130;
       return;
     }
   }
@@ -205,6 +206,9 @@ export async function downloadCommand(args: Sync.CmdDownloadArgs) {
     args.ci !== true &&
     !(await confirmAction("Downloading will overwrite manifest and files. Are you sure?"))
   ) {
+    // ER-54 (R-04): a declined confirmation is a cancellation, reported as 130.
+    logger.warn("Download cancelled: nothing was downloaded.");
+    process.exitCode = 130;
     return;
   }
   const config = ConfigManager.getConfig();
@@ -520,6 +524,9 @@ export async function deployCommand(args: Sync.SharedCmdArgs): Promise<void> {
       args.ci !== true &&
       !(await confirmAction("Deploying will overwrite code in your instance. Are you sure?"))
     ) {
+      // ER-54 (R-04): a declined confirmation is a cancellation, reported as 130.
+      logger.warn("Deploy cancelled: nothing was deployed.");
+      process.exitCode = 130;
       return;
     }
     const { paths, fromDiff } = await getDeployPaths(args.ci === true);

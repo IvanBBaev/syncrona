@@ -207,18 +207,18 @@ module.exports = {
     './src/FileUtils.ts': { lines: 95, branches: 94 }, // measured 99.60 / 98.65
     // Everything that mutates the ServiceNow instance, plus the collaboration
     // lock and the resumable checkpoint that protect a partial push.
-    './src/pushCommand.ts': { lines: 97, branches: 89 }, // measured 100.00 / 95.15
-    './src/pushPipeline.ts': { lines: 96, branches: 91 }, // measured 98.99 / 95.82
-    './src/downloadPipeline.ts': { lines: 97, branches: 91 }, // measured 99.72 / 97.04
+    './src/pushCommand.ts': { lines: 97, branches: 89 }, // measured 100.00 / 94.97
+    './src/pushPipeline.ts': { lines: 96, branches: 91 }, // measured 98.90 / 95.81
+    './src/downloadPipeline.ts': { lines: 97, branches: 91 }, // measured 99.44 / 97.04
     './src/downloadCheckpoint.ts': { lines: 96, branches: 94 }, // measured 100.00 / 100.00
     './src/manifestBuilder.ts': { lines: 95, branches: 90 }, // measured 97.86 / 94.29
     './src/dataModel.ts': { lines: 97, branches: 94 }, // measured 100.00 / 100.00
     // Merges and rewrites the data-model documents (SDK-F2).
     './src/dataModelComposite.ts': { lines: 96, branches: 89 }, // measured 99.58 / 93.75
     // Deletes local files under `repair --apply --prune`.
-    './src/repairCommand.ts': { lines: 95, branches: 91 }, // measured 97.65 / 95.20
+    './src/repairCommand.ts': { lines: 95, branches: 91 }, // measured 97.66 / 95.20
     // Transport: auth headers, retries and the request surface every command uses.
-    './src/snClient.ts': { lines: 97, branches: 89 }, // measured 99.72 / 95.75
+    './src/snClient.ts': { lines: 97, branches: 89 }, // measured 99.73 / 95.79
     // Credentials: the keychain/file store and the auth-method picker.
     './src/authCommands.ts': { lines: 97, branches: 95 }, // measured 100.00 / 100.00
     // The instance-host normalizer both of the above go through (#20).
@@ -228,10 +228,10 @@ module.exports = {
     // Scope resolution — a scope code reaches both a URL and a local path.
     './src/scopeManagement.ts': { lines: 96, branches: 94 }, // measured 100.00 / 100.00
     './src/commandHelpers.ts': { lines: 97, branches: 95 }, // measured 100.00 / 100.00
-    './src/commands.ts': { lines: 96, branches: 94 }, // measured 99.53 / 99.06
+    './src/commands.ts': { lines: 96, branches: 94 }, // measured 99.54 / 99.06
     // Spawns plugin processes / watches the tree / drives the interactive setup.
     './src/PluginManager.ts': { lines: 97, branches: 95 }, // measured 100.00 / 100.00
-    './src/Watcher.ts': { lines: 94, branches: 91 }, // measured 98.02 / 96.66
+    './src/Watcher.ts': { lines: 94, branches: 91 }, // measured 98.28 / 96.00
     './src/devCommands.ts': { lines: 96, branches: 90 }, // measured 100.00 / 95.65
     './src/wizard.ts': { lines: 97, branches: 88 }, // measured 98.56 / 92.68
     './src/gitUtils.ts': { lines: 96, branches: 94 }, // measured 100.00 / 100.00

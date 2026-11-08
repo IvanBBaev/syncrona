@@ -5,7 +5,9 @@ import { startWatching, stopWatching } from "./Watcher.js";
 import * as AppUtils from "./appUtils.js";
 import { logger } from "./Logger.js";
 import { devModeLog } from "./logMessages.js";
-import { setLogLevel, scopeCheck } from "./commandHelpers.js";
+import { setLogLevel, scopeCheck, logErrorHint } from "./commandHelpers.js";
+import { defaultClient } from "./snClient.js";
+import { createDevPushGate } from "./devPushGate.js";
 
 // Node clamps a timer delay above 2^31-1 ms to 1 ms; a larger interval would
 // refresh back to back. Mirrors config.ts MAX_REFRESH_INTERVAL_SECONDS, kept
@@ -13,11 +15,29 @@ import { setLogLevel, scopeCheck } from "./commandHelpers.js";
 const MAX_TIMER_SECONDS = Math.floor((2 ** 31 - 1) / 1000);
 
 export async function devCommand(
-  args: Sync.SharedCmdArgs & { refreshInterval?: number }
+  args: Sync.SharedCmdArgs & { refreshInterval?: number; allowDefaultUpdateSet?: boolean }
 ) {
   setLogLevel(args);
   await scopeCheck(async () => {
-    startWatching(ConfigManager.getSourcePath());
+    // ER-54 (R-03): an unreachable instance would fail every save in the
+    // background while `dev` reports itself as watching; say so up front.
+    try {
+      await defaultClient(args.instanceProfile).checkConnection(5000);
+    } catch (e) {
+      logger.error("Unable to reach the ServiceNow instance; dev mode was not started.");
+      logErrorHint(e);
+      process.exitCode = 1;
+      return;
+    }
+    // Every batch takes the collaboration lock and passes the update-set
+    // check `push` applies, so a save never lands in the wrong update set or
+    // in the middle of a concurrent push.
+    startWatching(ConfigManager.getSourcePath(), {
+      gate: createDevPushGate({
+        allowDefaultUpdateSet: args.allowDefaultUpdateSet === true,
+        instanceProfile: args.instanceProfile,
+      }),
+    });
     devModeLog();
 
     // Skip a scheduled refresh while the previous one is still running so a

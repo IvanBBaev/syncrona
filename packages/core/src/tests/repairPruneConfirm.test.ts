@@ -143,10 +143,10 @@ describe("repair --prune confirmation", () => {
     } as never);
 
     expect(existsSync(orphans[0])).toBe(true);
-    // Declining is a normal outcome, not a failure: the command must say what it
-    // did (nothing) and still exit 0.
+    // Declining is a cancellation, not a failure: the command says what it did
+    // (nothing) and exits 130, as every declined prompt does (ER-54, R-04).
     expect(infoSpy).toHaveBeenCalledWith("Skipped pruning orphans.");
-    expect(process.exitCode).toBeUndefined();
+    expect(process.exitCode).toBe(130);
   });
 
   it("deletes the orphans when the confirmation is accepted", async () => {

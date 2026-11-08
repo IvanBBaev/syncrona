@@ -39,6 +39,7 @@ import {
   getErrorResponseStatus,
   isRetryableRequestError,
   processPushResponse,
+  RecordScope,
   retryOnErr,
   SNClient,
 } from "./snClient.js";
@@ -49,7 +50,14 @@ import { isWorkflowDocumentPath } from "./flow/workflowPaths.js";
 import { logger } from "./Logger.js";
 import { wait } from "./genericUtils.js";
 import { getProgTick } from "./progress.js";
-import { GuardOptions, guardKey, guardRecords, recordPushedBaselines } from "./pushGuard.js";
+import {
+  baselinesApply,
+  GuardOptions,
+  GuardRefusal,
+  guardKey,
+  guardRecords,
+  recordPushedBaselines,
+} from "./pushGuard.js";
 import { RemoteBaseline, remoteBaseline } from "./recordBaselines.js";
 import {
   COMPOSITE_TABLES,
@@ -810,36 +818,75 @@ const pushRecordStages = async (
  * fails without a request. Each accepted PATCH's `sys_mod_count` becomes the
  * record's new baseline in the manifest. `push` and watch mode pass a guard;
  * `deploy` does not, as it targets an instance the baselines may not describe.
+ *
+ * ER-54 (CORE-01): `refusals` is a guard verdict `preflightPushGuard` already
+ * reached for these records — `push` reads it before it deletes anything, and
+ * the records are not read back a second time.
+ *
+ * ER-54 (CORE-02): the new baselines are saved while the push runs — every
+ * `concurrency` accepted PATCHes, after each composite tier and once more when
+ * the push ends or throws — so an interrupted push does not leave its own
+ * saves to be reported as conflicts next time.
  */
 export const pushFiles = async (
   recs: Sync.BuildableRecord[],
   concurrencyOverride?: number,
-  guard?: GuardOptions
+  guard?: GuardOptions,
+  refusals?: Map<string, GuardRefusal>
 ): Promise<PushFileResult[]> => {
   const client = defaultClient();
   const concurrency = resolvePushConcurrency(concurrencyOverride);
-  const refusals = guard ? await guardBeforePush(client, recs, guard) : new Map();
-  const pushed = new Map<string, RemoteBaseline>();
+  const refused = refusals ?? (guard ? await guardBeforePush(client, recs, guard) : new Map());
+  const pending = new Map<string, RemoteBaseline>();
+  let saving: Promise<void> = Promise.resolve();
+  // saveBaselines never rejects, so the chain only orders the manifest writes.
+  const flush = (): Promise<void> => {
+    if (pending.size === 0) return saving;
+    const batch = new Map(pending);
+    pending.clear();
+    saving = saving.then(() => saveBaselines(client, batch));
+    return saving;
+  };
   const advance = getProgTick(logger.getLogLevel(), recs.length * 2) ?? (() => {});
-  const results = await mapInCompositeTiers(recs, concurrency, async (rec) => {
-    const label = recordLabel(rec);
-    const key = guardKey(rec.table, rec.sysId);
-    const refusal = refusals.get(key);
-    if (refusal) {
-      advance();
-      advance();
-      return permanentFailure(label, refusal.message);
-    }
-    const onAccepted = guard
-      ? (row: Record<string, unknown> | undefined) => pushed.set(key, remoteBaseline(row))
-      : undefined;
-    const result = await pushRecordStages(client, rec, label, advance, onAccepted);
-    advance();
-    return result;
-  });
-  if (guard) await saveBaselines(client, pushed);
-  return results;
+  try {
+    return await mapInCompositeTiers(
+      recs,
+      concurrency,
+      async (rec) => {
+        const label = recordLabel(rec);
+        const key = guardKey(rec.table, rec.sysId);
+        const refusal = refused.get(key);
+        if (refusal) {
+          advance();
+          advance();
+          return permanentFailure(label, refusal.message);
+        }
+        const onAccepted = guard
+          ? (row: Record<string, unknown> | undefined) => {
+              pending.set(key, remoteBaseline(row));
+              if (pending.size >= concurrency) void flush();
+            }
+          : undefined;
+        const result = await pushRecordStages(client, rec, label, advance, onAccepted);
+        advance();
+        return result;
+      },
+      () => flush()
+    );
+  } finally {
+    if (guard) await flush();
+  }
 };
+
+/**
+ * ER-54 (CORE-01): the guard's read-back of `recs`, without writing anything,
+ * so `push` can decide before it deletes a record whether this run's writes
+ * will go through. Pass the result to `pushFiles`.
+ */
+export const preflightPushGuard = (
+  recs: Sync.BuildableRecord[],
+  guard: GuardOptions
+): Promise<Map<string, GuardRefusal>> => guardBeforePush(defaultClient(), recs, guard);
 
 const guardBeforePush = async (
   client: SNClient,
@@ -899,7 +946,8 @@ const saveBaselines = async (
 const mapInCompositeTiers = async <R>(
   recs: Sync.BuildableRecord[],
   concurrency: number,
-  worker: (rec: Sync.BuildableRecord) => Promise<R>
+  worker: (rec: Sync.BuildableRecord) => Promise<R>,
+  onTierDone?: () => Promise<void>
 ): Promise<R[]> => {
   let layout: string;
   try {
@@ -926,6 +974,7 @@ const mapInCompositeTiers = async <R>(
     indexes.forEach((index, position) => {
       results[index] = tierResults[position];
     });
+    await onTierDone?.();
   }
   return results;
 };
@@ -2181,14 +2230,45 @@ export interface PrunePlan {
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /**
+ * ER-54 (CORE-01): the "saved since the pull" refusal push applies before a
+ * PATCH, applied before a DELETE. Undefined when the record may go: the
+ * manifest holds no baseline for it, the baselines belong to another
+ * instance, or the instance's `sys_mod_count` still matches.
+ */
+const pruneConflict = (
+  manifest: SN.AppManifest,
+  candidate: PruneCandidate,
+  remote: RecordScope
+): string | undefined => {
+  const local = manifest.tables?.[candidate.table]?.records?.[candidate.recordKey];
+  const baseline = remoteBaseline(remote as unknown as Record<string, unknown>);
+  if (
+    !local ||
+    typeof local.sys_mod_count !== "number" ||
+    typeof baseline.sys_mod_count !== "number" ||
+    baseline.sys_mod_count === local.sys_mod_count
+  ) {
+    return undefined;
+  }
+  const when = baseline.sys_updated_on ? ` on ${baseline.sys_updated_on}` : "";
+  const who = remote.sys_updated_by ? ` by ${remote.sys_updated_by}` : "";
+  return (
+    `refusing to delete: the record was saved on the instance${when}${who} after the local copy was pulled; ` +
+    `sys_mod_count ${local.sys_mod_count} → ${baseline.sys_mod_count}. Nothing was sent and the manifest entry is kept. ` +
+    "Check the instance's change, then push --prune again with --force to delete it anyway."
+  );
+};
+
+/**
  * Decide, per candidate, whether it may be deleted. Read-only — GETs only (the
- * scope sys_id when the manifest lacks it, and one `sys_id,sys_scope` read per
+ * scope sys_id when the manifest lacks it, and one scope-and-baseline read per
  * record) — so a dry run calls it too. A record is deleted only when the
- * instance confirms it belongs to the manifest's scope.
+ * instance confirms it belongs to the manifest's scope and (ER-54), unless
+ * `force`, that nobody saved it on the instance since it was pulled.
  */
 export const planRecordPrune = async (
   candidates: PruneCandidate[],
-  options: { persistScopeId: boolean; client?: SNClient }
+  options: { persistScopeId: boolean; client?: SNClient; force?: boolean }
 ): Promise<PrunePlan> => {
   if (candidates.length === 0) return { scopeId: "", plans: [] };
   const client = options.client ?? defaultClient();
@@ -2202,6 +2282,8 @@ export const planRecordPrune = async (
       plans: candidates.map((candidate) => ({ candidate, action: "error", message })),
     };
   }
+  const manifest = readManifest();
+  const checkConflicts = options.force !== true && baselinesApply(manifest, client);
   const plans: PlannedPrune[] = [];
   for (const candidate of candidates) {
     const refusal = checkPruneTablePolicy(candidate.table);
@@ -2237,7 +2319,10 @@ export const planRecordPrune = async (
             `not to this application (${scopeId}).`,
         });
       } else {
-        plans.push({ candidate, action: "delete" });
+        const conflict = checkConflicts ? pruneConflict(manifest, candidate, remote) : undefined;
+        plans.push(
+          conflict ? { candidate, action: "error", message: conflict } : { candidate, action: "delete" }
+        );
       }
     } catch (e) {
       plans.push({

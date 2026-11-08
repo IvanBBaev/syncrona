@@ -171,6 +171,9 @@ describe("initCommand auto scope flow", () => {
     // Declined before the creation/download loop: no scope is downloaded.
     expect(mockBuildManifestFromTableAPI).not.toHaveBeenCalled();
     expect(mockProcessManifest).not.toHaveBeenCalled();
+    // ER-54: a declined confirmation exits 130 like every other prompt.
+    expect(process.exitCode).toBe(130);
+    process.exitCode = undefined;
   });
 
   it("dry-run reports the plan without creating or downloading (DX4)", async () => {

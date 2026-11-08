@@ -521,7 +521,10 @@ describe("loginCommand", () => {
         instance: "dev123.service-now.com",
         authMethod: "totally-bogus",
       })
-    ).rejects.toThrow("process.exit");
+    ).resolves.toBeUndefined();
+    // R-04: the command sets the exit code and returns; it never calls process.exit.
+    expect(process.exitCode).toBe(1);
+    expect(mockExit).not.toHaveBeenCalled();
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.stringContaining("Unknown auth method")
     );
@@ -542,7 +545,10 @@ describe("loginCommand", () => {
         authMethod: "api-key",
         apiKey: "KEY-123",
       })
-    ).rejects.toThrow("process.exit");
+    ).resolves.toBeUndefined();
+    // R-04: the command sets the exit code and returns; it never calls process.exit.
+    expect(process.exitCode).toBe(1);
+    expect(mockExit).not.toHaveBeenCalled();
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.stringContaining("Cannot authenticate")
     );
@@ -586,7 +592,10 @@ describe("logoutCommand", () => {
       throw new Error("process.exit");
     });
 
-    await expect(logoutCommand({ ...BASE_ARGS })).rejects.toThrow("process.exit");
+    await expect(logoutCommand({ ...BASE_ARGS })).resolves.toBeUndefined();
+    // R-04: the command sets the exit code and returns; it never calls process.exit.
+    expect(process.exitCode).toBe(1);
+    expect(mockExit).not.toHaveBeenCalled();
     expect(mockLoggerError).toHaveBeenCalled();
 
     mockExit.mockRestore();
@@ -681,7 +690,10 @@ describe("useCommand", () => {
 
     await expect(
       useCommand({ ...BASE_ARGS, instance: "unknown.service-now.com" })
-    ).rejects.toThrow("process.exit");
+    ).resolves.toBeUndefined();
+    // R-04: the command sets the exit code and returns; it never calls process.exit.
+    expect(process.exitCode).toBe(1);
+    expect(mockExit).not.toHaveBeenCalled();
 
     expect(mockLoggerError).toHaveBeenCalled();
     mockExit.mockRestore();

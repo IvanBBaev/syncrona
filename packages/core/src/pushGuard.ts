@@ -138,6 +138,9 @@ export const guardRecords = async (
         "Run `syncrona refresh` against this instance to record its baselines."
     );
   }
+  // ER-54 (SNP-01): a record without a baseline is pushed unchecked. Say so
+  // once per run instead of letting the guard pass it silently.
+  let unchecked = 0;
 
   const byTable = new Map<string, string[]>();
   for (const target of targets) {
@@ -190,18 +193,24 @@ export const guardRecords = async (
           continue;
         }
       }
-      if (!checkConflicts) continue;
+      if (options.force) continue;
       const local = manifestRecord(manifest, table, sysId);
+      if (!checkConflicts || typeof local?.sys_mod_count !== "number") {
+        unchecked += 1;
+        continue;
+      }
       const remote = remoteBaseline(row);
-      if (
-        local &&
-        typeof local.sys_mod_count === "number" &&
-        typeof remote.sys_mod_count === "number" &&
-        remote.sys_mod_count !== local.sys_mod_count
-      ) {
+      if (typeof remote.sys_mod_count === "number" && remote.sys_mod_count !== local.sys_mod_count) {
         refusals.set(key, { kind: "conflict", message: conflictMessage(local, row, remote) });
       }
     }
+  }
+  if (unchecked > 0 && !(manifest.baselineInstance && !checkConflicts)) {
+    logger.warn(
+      `${unchecked} record(s) have no conflict baseline in the manifest, so an edit saved on the instance ` +
+        "since they were pulled cannot be detected and this push overwrites it. " +
+        "Run `syncrona refresh` to record their baselines."
+    );
   }
   return refusals;
 };

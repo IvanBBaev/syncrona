@@ -1017,6 +1017,9 @@ export async function repairCommand(args: RepairCmdArgs): Promise<void> {
         }
       } else {
         logger.info("Skipped pruning orphans.");
+        // ER-54 (R-04): a declined prompt is a cancellation (130), as in push;
+        // a failure found below still wins with 1.
+        process.exitCode = 130;
       }
     } else if (orphans.length > 0) {
       logger.info("Left orphans in place (re-run with `--prune` to delete them).");

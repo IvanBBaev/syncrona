@@ -343,6 +343,9 @@ describe("deployCommand", () => {
     await deployCommand({ logLevel: "info" });
     expect(mockGetAppFileList).not.toHaveBeenCalled();
     expect(mockPushFiles).not.toHaveBeenCalled();
+    // ER-54: a declined confirmation exits 130 like every other prompt.
+    expect(process.exitCode).toBe(130);
+    process.exitCode = undefined;
   });
 
   it("deploys only diff-file paths when the user opts in", async () => {
@@ -545,6 +548,9 @@ describe("downloadCommand", () => {
     const { downloadCommand } = await import("../commands.js");
     await downloadCommand({ logLevel: "info", scope: "x_test" });
     expect(mockProcessManifest).not.toHaveBeenCalled();
+    // ER-54: a declined confirmation exits 130 like every other prompt.
+    expect(process.exitCode).toBe(130);
+    process.exitCode = undefined;
   });
 
   it("builds the manifest through the Table API", async () => {

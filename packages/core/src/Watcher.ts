@@ -11,6 +11,7 @@ import { Sync } from "@syncrona/types";
 import { groupAppFiles, pushFiles } from "./appUtils.js";
 import * as ConfigManager from "./config.js";
 import { logger } from "./Logger.js";
+import type { DevPushGate } from "./devPushGate.js";
 import {
   LAYOUT_CONFLICT_HINT,
   strayCompositeSidecarMessage,
@@ -54,6 +55,9 @@ const notDeleted = (queued: string): boolean => !deletedPaths.has(queued);
 // still in flight when the watcher stops belongs to a session that no longer
 // exists, so its files must not be requeued or retried into the next one.
 let session = 0;
+// ER-54 (R-03): the lock and update-set check every batch passes before it is
+// pushed. Unset for a watcher started without one.
+let gate: DevPushGate | undefined = undefined;
 
 /**
  * True when `filePath` is a per-record sidecar of a table whose metadata the
@@ -179,9 +183,44 @@ const drainQueue = async (): Promise<void> => {
         }
       }
 
+      // ER-54 (R-03): take the collaboration lock and check the update set
+      // before the batch is pushed, as `push` does. A held lock requeues the
+      // batch; a refused update set drops it until the file is saved again.
+      // A thrown check is retried like a thrown push (the catch below).
+      const batchGate = buildables.length > 0 ? gate : undefined;
+      if (batchGate) {
+        const decision = await batchGate.enter();
+        if (drainSession !== session) {
+          if (decision.kind === "go") await batchGate.leave();
+          inFlight = [];
+          drainSession = session;
+          continue;
+        }
+        if (decision.kind === "retry") {
+          inFlight = [];
+          pushQueue = Array.from(new Set([...toProcess.filter(notDeleted), ...pushQueue]));
+          logger.warn(`Push of ${toProcess.length} file(s) postponed: ${decision.reason}`.trim());
+          scheduleRetry();
+          return;
+        }
+        if (decision.kind === "refuse") {
+          inFlight = [];
+          logger.error(
+            `Push refused: ${decision.reason} ${toProcess.length} file(s) not pushed; ` +
+              "save them again once the update set is fixed."
+          );
+          continue;
+        }
+      }
+
       // ER-07: a record saved on the instance since the pull is refused, not
       // overwritten; `push --force <file>` overwrites it on purpose.
-      const updateResults = await pushFiles(buildables, undefined, { force: false });
+      let updateResults: Awaited<ReturnType<typeof pushFiles>>;
+      try {
+        updateResults = await pushFiles(buildables, undefined, { force: false });
+      } finally {
+        if (batchGate) await batchGate.leave();
+      }
       const failedPaths: string[] = [];
       const finalFailedPaths: string[] = [];
       updateResults.forEach((res, index) => {
@@ -271,7 +310,8 @@ const processQueue = debounce(() => {
   void drainQueue();
 }, DEBOUNCE_MS);
 
-export function startWatching(directory: string) {
+export function startWatching(directory: string, options: { gate?: DevPushGate } = {}) {
+  gate = options.gate;
   watcher = watch(directory, {
     // Chokidar fires "add" for every pre-existing file during its initial
     // scan; without this flag a fresh watch session would flood the push
@@ -364,6 +404,7 @@ export async function stopWatching(): Promise<void> {
   warnedUntracked = new Set<string>();
   warnedStraySidecar = new Set<string>();
   deletedPaths = new Set<string>();
+  gate = undefined;
   if (watcher) {
     const current = watcher;
     watcher = undefined;

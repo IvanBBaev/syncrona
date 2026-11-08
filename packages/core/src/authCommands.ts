@@ -402,7 +402,8 @@ export async function loginCommand(args: LoginArgs): Promise<void> {
     logger.error(
       `A bearer token is not stored: set SN_AUTH_METHOD=bearer and ${BEARER_TOKEN_ENV} in the environment instead.`
     );
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   if (args.authMethod && !method) {
     logger.error(
@@ -410,7 +411,8 @@ export async function loginCommand(args: LoginArgs): Promise<void> {
         ...KNOWN_LOGIN_METHODS,
       ].join(", ")}.`
     );
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   if (!method) {
     const answer = (await inquirer.prompt([
@@ -443,7 +445,8 @@ export async function loginCommand(args: LoginArgs): Promise<void> {
     logger.error(
       `Cannot authenticate to ${normalizedInstance} using ${method}. Check the instance URL and credentials.`
     );
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   // A plain Basic login (no orthogonal mTLS material) is stored exactly as
@@ -555,7 +558,8 @@ export async function logoutCommand(
   if (!targetInstance) {
     logger.error("Specify an instance to log out from, or use --all to remove all.");
     logger.info("Example: syncrona logout dev12345.service-now.com");
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   // The same normalizer login used to key the store, so a pasted address-bar
@@ -626,7 +630,8 @@ export async function useCommand(
     logger.error(
       `No saved credentials for "${normalizedInstance}". Run: syncrona login ${normalizedInstance}`
     );
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   await setActiveInstance(normalizedInstance);

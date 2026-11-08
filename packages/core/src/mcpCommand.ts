@@ -508,7 +508,8 @@ export async function mcpCommand(args: McpServerProcessArgs): Promise<void> {
   const exitCode = await startMcpServerProcess(mcpServerPath, workspaceRoot);
   if (exitCode !== 0) {
     logger.error(`SyncroNow AI MCP server exited with code ${exitCode}.`);
-    process.exit(exitCode);
+    process.exitCode = exitCode;
+    return;
   }
 }
 

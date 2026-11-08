@@ -124,12 +124,21 @@ export const CLI_COMMANDS: CliCommandModule[] = [
         describe:
           "Seconds between manifest refreshes (overrides sync.config.js refreshInterval; 0 disables polling)",
       },
+      allowDefaultUpdateSet: {
+        type: "boolean",
+        alias: "allow-default-update-set",
+        default: false,
+        describe:
+          "Allow each save to capture into the application's Default update set (refused by default, as in push)",
+      },
     },
     examples: [
       ["$0 dev", "Watch tracked files and push each change to ServiceNow as you save"],
       ["$0 dev --refresh-interval 60", "Poll for new manifest files every 60s instead of the default"],
     ],
-    handler: typedHandler<Sync.SharedCmdArgs & { refreshInterval?: number }>((args) => devCommand(args)),
+    handler: typedHandler<
+      Sync.SharedCmdArgs & { refreshInterval?: number; allowDefaultUpdateSet?: boolean }
+    >((args) => devCommand(args)),
   },
   {
     command: ["refresh", "r"],

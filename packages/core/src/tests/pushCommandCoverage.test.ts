@@ -46,10 +46,13 @@ const mockGetRootDir = jest.fn();
 const mockGetActiveInstance = jest.fn();
 const mockLoadCredentials = jest.fn();
 
+// ER-54: the push guard read-back runs before the DELETEs; no refusal by default.
+const mockPreflightPushGuard = jest.fn(async (..._args: unknown[]) => new Map<string, unknown>());
 jest.unstable_mockModule("../appUtils.js", () => ({
   checkScope: (...args: unknown[]) => mockCheckScope(...args),
   getAppFileList: (...args: unknown[]) => mockGetAppFileList(...args),
   pushFiles: (...args: unknown[]) => mockPushFiles(...args),
+  preflightPushGuard: (...args: unknown[]) => mockPreflightPushGuard(...args),
   createAndAssignUpdateSet: (...args: unknown[]) => mockCreateAndAssignUpdateSet(...args),
   checkPushUpdateSet: (...args: unknown[]) => mockCheckPushUpdateSet(...args),
   readPushUpdateSet: (...args: unknown[]) => mockReadPushUpdateSet(...args),
@@ -686,6 +689,29 @@ describe("pushCommand orchestration branches (mocked fs)", () => {
     expect(process.exitCode).toBe(1);
   });
 
+  // ER-54 (CORE-04): the lock is taken before the checkpoint is read, so the
+  // resume decision and the plans see the state no concurrent push can change.
+  it("ER-54: a lock conflict aborts before the checkpoint is even read", async () => {
+    mockLink.mockImplementation(async (_from: string, to: string) => {
+      if (String(to).endsWith("sync.collaboration.lock.json")) {
+        throw eexist();
+      }
+      return undefined;
+    });
+    mockReadFile.mockImplementation(async (p: string) => {
+      if (String(p).endsWith("sync.collaboration.lock.json")) {
+        return JSON.stringify({ command: "push", pid: process.pid, createdAt: new Date().toISOString() });
+      }
+      throw enoent();
+    });
+
+    await runPush();
+
+    const readPaths = mockReadFile.mock.calls.map((call) => String(call[0]));
+    expect(readPaths.some((p) => p.includes("sync.push.checkpoint.json"))).toBe(false);
+    expect(process.exitCode).toBe(1);
+  });
+
   it("dry run never deletes another run's checkpoint (Finding 10)", async () => {
     // A checkpoint left by a partially-failed push against ANOTHER instance is
     // not resumable here, but a read-only preview is not the run that gets to
@@ -818,6 +844,18 @@ describe("pushCommand orchestration branches (mocked fs)", () => {
 
     expect(mockCreateAndAssignUpdateSet).not.toHaveBeenCalled();
     expect(mockPushFiles).not.toHaveBeenCalled();
+    // ER-54 (R-04): a declined confirmation is a cancellation, not a success.
+    expect(process.exitCode).toBe(130);
+  });
+
+  it("ER-54: exits 130 when the overwrite confirmation is declined", async () => {
+    mockPrompt.mockResolvedValueOnce({ confirmed: false });
+
+    await runPush({ ci: false });
+
+    expect(mockPushFiles).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(130);
+    expect(mockLoggerWarn).toHaveBeenCalledWith("Push cancelled: nothing was pushed.");
   });
 
   // Both confirmations are destructive, so an Enter press must decline them:
@@ -1017,6 +1055,6 @@ describe("pushCommand orchestration branches (mocked fs)", () => {
 
     expect(mockLoggerError).not.toHaveBeenCalled();
     expect(process.exitCode).not.toBe(1);
-    expect(mockPushFiles).toHaveBeenCalledWith([], undefined, { force: false });
+    expect(mockPushFiles).toHaveBeenCalledWith([], undefined, { force: false }, new Map());
   });
 });
