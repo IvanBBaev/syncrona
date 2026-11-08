@@ -354,7 +354,7 @@ const MODULE_FLOORS = [
   // ubuntu pair is 296/315, which renders 93.97. Neither forced pair has been
   // observed on CI yet: the first ubuntu run after this lands must confirm it, and
   // replace it with the printed reading if it differs.
-  { pattern: 'dist/servicenowCore.js', line: 96, branch: 88 }, // measured 99.68 / 94.50
+  { pattern: 'dist/servicenowCore.js', line: 96, branch: 88 }, // measured 99.68 / 94.60
   { pattern: 'dist/scopePaths.js', line: 99, branch: 92 }, // measured 100.00 / 95.00
   // ER-06: auto-pull became opt-in with a scope filter, a production skip and an
   // invalid-config skip (55/58 branches, 176/178 lines).
