@@ -20,9 +20,13 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - packages/core/src/Watcher.ts
+      - packages/core/src/pushCommand.ts
       - packages/core/src/pushPipeline.ts
       - packages/core/src/tests/**
       - packages/core/stryker.conf.json
+      - packages/mcp-server/src/humanApproval.ts
+      - packages/mcp-server/src/policyConfig.ts
       - packages/mcp-server/src/safetyPolicy.ts
       - packages/mcp-server/src/inputValidation.ts
       - packages/mcp-server/src/createTablePolicy.ts
@@ -60,15 +64,37 @@ jobs:
           - package: core
             incremental-file: packages/core/reports/stryker-incremental.json
             report: packages/core/reports/mutation/core.json
-            command: cd packages/core && NODE_OPTIONS=--experimental-vm-modules npx stryker run --mutate "src/pushPipeline.ts:1879-2243" --concurrency 3 --incremental --incrementalFile reports/stryker-incremental.json
+            command: cd packages/core && NODE_OPTIONS=--experimental-vm-modules npx stryker run --mutate "src/pushPipeline.ts:2001-2425" --concurrency 3 --incremental --incrementalFile reports/stryker-incremental.json
             fail-under: 60
           # mcp-server mutates its four guard policies (1435 mutants, 36 min on
           # a 10-core laptop, band [94.22%, 94.36%]).
           - package: mcp-server
             incremental-file: reports/stryker-incremental.json
             report: reports/mutation/mcp-server.json
-            command: npx stryker run packages/mcp-server/stryker.conf.json --concurrency 4 --incremental --incrementalFile reports/stryker-incremental.json
+            command: npx stryker run packages/mcp-server/stryker.conf.json --mutate "packages/mcp-server/src/safetyPolicy.ts,packages/mcp-server/src/inputValidation.ts,packages/mcp-server/src/createTablePolicy.ts,packages/mcp-server/src/endpointPolicy.ts" --concurrency 4 --incremental --incrementalFile reports/stryker-incremental.json
             fail-under: 90
+          # Measure the four added surfaces separately. Set floors only after
+          # reviewing their first scheduled report. Keep existing floors intact.
+          - package: watcher
+            incremental-file: packages/core/reports/stryker-incremental.json
+            report: packages/core/reports/mutation/core.json
+            command: cd packages/core && NODE_OPTIONS=--experimental-vm-modules npx stryker run --mutate "src/Watcher.ts" --concurrency 3 --incremental --incrementalFile reports/stryker-incremental.json
+            fail-under: 0
+          - package: push
+            incremental-file: packages/core/reports/stryker-incremental.json
+            report: packages/core/reports/mutation/core.json
+            command: cd packages/core && NODE_OPTIONS=--experimental-vm-modules npx stryker run --mutate "src/pushCommand.ts" --concurrency 3 --incremental --incrementalFile reports/stryker-incremental.json
+            fail-under: 0
+          - package: approval
+            incremental-file: reports/stryker-incremental.json
+            report: reports/mutation/mcp-server.json
+            command: npx stryker run packages/mcp-server/stryker.conf.json --mutate "packages/mcp-server/src/humanApproval.ts" --concurrency 3 --incremental --incrementalFile reports/stryker-incremental.json
+            fail-under: 0
+          - package: policy
+            incremental-file: reports/stryker-incremental.json
+            report: reports/mutation/mcp-server.json
+            command: npx stryker run packages/mcp-server/stryker.conf.json --mutate "packages/mcp-server/src/policyConfig.ts" --concurrency 3 --incremental --incrementalFile reports/stryker-incremental.json
+            fail-under: 0
     name: mutation (${{ matrix.package }})
     runs-on: ubuntu-latest
     # Full runs: see the timings next to each matrix entry; hosted runners have

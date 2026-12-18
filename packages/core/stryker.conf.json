@@ -33,7 +33,7 @@
     "  src/PluginManager.ts        (78 mutants) resolves and executes third-party",
     "                             plugin code in-process; survivors are",
     "                             arbitrary-code-execution-shaped.",
-    "  src/pushPipeline.ts:1879-2243 (272 mutants) only the `push --prune`",
+    "  src/pushPipeline.ts:2001-2425 (272 mutants) only the `push --prune`",
     "                             section: the git-deleted candidate set and the",
     "                             mass-delete refusal (25 records / 20% / floor of",
     "                             5). A survivor deletes instance records the user",
@@ -41,9 +41,9 @@
     "                             out of scope for runtime. KEEP THE RANGE IN STEP",
     "                             WITH THE CODE when that section moves.",
     "",
-    "TOTAL IN SCOPE: 2093 mutants as of ER-14 (the per-file counts above are from",
+    "HISTORICAL SCOPE: 2093 mutants as of ER-14 (the per-file counts above are from",
     "the original 741-mutant measurement; those files have grown since), about",
-    "4 hours on a 10-core machine. The Mutation workflow therefore mutates only",
+    "4 hours on a 10-core machine. The original Mutation workflow measured",
     "the pushPipeline.ts prune range (272 mutants, 31 min, band [68.75%, 95.22%]);",
     "the full scope stays an on-demand run.",
     "",
@@ -104,7 +104,9 @@
     "src/FileUtils.ts",
     "src/genericUtils.ts",
     "src/PluginManager.ts",
-    "src/pushPipeline.ts:1879-2243"
+    "src/Watcher.ts",
+    "src/pushCommand.ts",
+    "src/pushPipeline.ts:2001-2425"
   ],
   "reporters": ["clear-text", "progress", "json"],
   "jsonReporter": {

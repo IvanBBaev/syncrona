@@ -25,7 +25,7 @@ const TEST_DIR = path.join(PACKAGE_DIR, 'test');
 const BUILD_INFO = path.join(PACKAGE_DIR, '.stryker-tsbuildinfo');
 
 // Keep in step with `mutate` in stryker.conf.json.
-const MUTATED_MODULES = ['safetyPolicy', 'inputValidation', 'createTablePolicy', 'endpointPolicy'];
+const MUTATED_MODULES = ['safetyPolicy', 'inputValidation', 'createTablePolicy', 'endpointPolicy', 'humanApproval', 'policyConfig'];
 const SLOW_UNRELATED = ['insightCicdRun.test.js'];
 
 const IMPORT_PATTERN = new RegExp(
