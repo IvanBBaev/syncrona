@@ -10,7 +10,6 @@ const {
   APPROVAL_REQUEST_SCHEMA,
   APPROVAL_TIMEOUT_MS,
   EXEC_OPT_IN_ENV,
-  REQUIRE_HUMAN_APPROVAL_ENV,
   classifyApproval,
   evaluateHumanApproval,
   isExecOptInEnabled,
@@ -232,7 +231,7 @@ test('evaluateHumanApproval: a failed elicitation fails closed', async () => {
   }
 });
 
-test('evaluateHumanApproval: a client without elicitation keeps the confirmDestructive gate', async () => {
+test('evaluateHumanApproval: confirmDestructive alone never authorizes a client without elicitation', async () => {
   const p = port({ supports: false });
   const decision = await evaluateHumanApproval({
     toolName: 'sync_push',
@@ -241,12 +240,21 @@ test('evaluateHumanApproval: a client without elicitation keeps the confirmDestr
     port: p,
     env: {},
   });
-  assert.deepEqual(decision, {
-    allowed: true,
-    approval: 'client-unsupported',
-    approvalClass: 'destructive',
-  });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.code, 'APPROVAL_REQUIRED');
+  assert.equal(decision.approvalClass, 'destructive');
   assert.equal(p.calls.length, 0);
+});
+
+test('evaluateHumanApproval: exec opt-in cannot replace human approval', async () => {
+  const decision = await evaluateHumanApproval({
+    toolName: 'sn_execute_background_script',
+    args: bgScript,
+    config: { ...cloneDefaultGuardrailConfig(), requireHumanApproval: false },
+    port: port({ supports: false }),
+    env: { [EXEC_OPT_IN_ENV]: '1', SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL: '0' },
+  });
+  assert.equal(decision.code, 'APPROVAL_REQUIRED');
 });
 
 test('evaluateHumanApproval: the strict switch refuses when the client cannot elicit', async () => {
@@ -255,7 +263,7 @@ test('evaluateHumanApproval: the strict switch refuses when the client cannot el
     args: { confirmDestructive: true },
     config: cloneDefaultGuardrailConfig(),
     port: port({ supports: false }),
-    env: { [REQUIRE_HUMAN_APPROVAL_ENV]: '1' },
+    env: { SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL: '1' },
   });
   assert.equal(decision.allowed, false);
   assert.equal(decision.code, 'APPROVAL_REQUIRED');

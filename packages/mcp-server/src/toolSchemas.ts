@@ -862,7 +862,7 @@ const BASE_MCP_TOOLS: Array<Record<string, unknown>> = [
   {
     name: "sn_execute_background_script",
     description:
-      "Execute ServiceNow background script and return raw output/result for analysis. Disabled unless the operator sets SYNCRONA_MCP_ENABLE_EXEC=1 or the guardrail allowExecTools; confirmDestructive=true is required but advisory — a client that supports elicitation asks the user to approve every run.",
+      "Execute ServiceNow background script and return raw output/result for analysis. Disabled unless the operator sets SYNCRONA_MCP_ENABLE_EXEC=1 or the guardrail allowExecTools; confirmDestructive=true is required but advisory — every run requires user approval via MCP form elicitation.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1244,7 +1244,7 @@ const BASE_MCP_TOOLS: Array<Record<string, unknown>> = [
   },
   {
     name: "sn_autonomous_remediation_workflow",
-    description: "Detect, propose patch, dry-run/apply, and validate script remediations with approval gate. Apply mode needs the operator exec opt-in (SYNCRONA_MCP_ENABLE_EXEC=1 or the guardrail allowExecTools) and confirmDestructive=true, and asks the user to approve it when the client supports elicitation.",
+    description: "Detect, propose patch, dry-run/apply, and validate script remediations with approval gate. Apply mode needs the operator exec opt-in (SYNCRONA_MCP_ENABLE_EXEC=1 or the guardrail allowExecTools) and confirmDestructive=true, and requires user approval via MCP form elicitation.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1525,7 +1525,7 @@ const BASE_MCP_TOOLS: Array<Record<string, unknown>> = [
   {
     name: "sync_unified_change_workflow",
     description:
-      "Run one-command workflow shell: preflight, deep analysis, minimal-footprint check, approval gate, and optional apply. Apply mode needs the operator exec opt-in (SYNCRONA_MCP_ENABLE_EXEC=1 or the guardrail allowExecTools) and confirmDestructive=true, and asks the user to approve it when the client supports elicitation.",
+      "Run one-command workflow shell: preflight, deep analysis, minimal-footprint check, approval gate, and optional apply. Apply mode needs the operator exec opt-in (SYNCRONA_MCP_ENABLE_EXEC=1 or the guardrail allowExecTools) and confirmDestructive=true, and requires user approval via MCP form elicitation.",
     inputSchema: {
       type: "object",
       properties: {

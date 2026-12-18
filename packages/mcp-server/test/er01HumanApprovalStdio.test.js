@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // ER-01: the human-approval gate through the real server over stdio, with an SDK
-// client that advertises elicitation. Every call here is refused before it could
+// client with or without form elicitation. Every call here is refused before it could
 // reach an instance, so no instance or credential is needed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,9 +19,9 @@ async function withClient(env, elicitAnswer, run) {
   const elicitations = [];
   const client = new Client(
     { name: 'er01-test-client', version: '1.0.0' },
-    { capabilities: { elicitation: {} } }
+    { capabilities: elicitAnswer ? { elicitation: {} } : {} }
   );
-  client.setRequestHandler(ElicitRequestSchema, async (request) => {
+  if (elicitAnswer) client.setRequestHandler(ElicitRequestSchema, async (request) => {
     elicitations.push(request.params);
     return elicitAnswer;
   });
@@ -94,5 +94,12 @@ test('ER-01 stdio: a destructive call the human cancels is refused', async () =>
     assert.match(text, /cancelled/);
     assert.equal(elicitations.length, 1);
     assert.match(elicitations[0].message, /^Approve a destructive change\? sn_create_record/);
+  });
+});
+
+test('ER-01 stdio: a client without elicitation cannot execute even with exec enabled', async () => {
+  await withClient({ SYNCRONA_MCP_ENABLE_EXEC: '1' }, null, async (client, elicitations) => {
+    assert.match(errorText(await client.callTool(bgScriptCall)), /APPROVAL_REQUIRED/);
+    assert.equal(elicitations.length, 0);
   });
 });

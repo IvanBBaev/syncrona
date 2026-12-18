@@ -211,11 +211,10 @@ top of it that the model cannot satisfy:
   its sha256 digest (the audit log records the same digest), and a warning naming
   dangerous push flags such as `--prune` and `--force`. Only an explicit approval proceeds; a decline, a cancel, an error or a
   five-minute timeout refuses the call (fail closed). Dry runs and read-only
-  calls are not put to the user. A client without elicitation falls back to
-  `confirmDestructive` alone unless the operator sets
-  `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL=1` or the guardrail
-  `requireHumanApproval: true`, which refuse those calls instead; a production
-  instance (`instanceRole: "production"`) requires approval by default.
+  calls are not put to the user. Clients without MCP form elicitation receive
+  `APPROVAL_REQUIRED` in every environment. The legacy environment variable
+  `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL` and guardrail `requireHumanApproval`
+  cannot disable this requirement.
 - **Exec opt-in.** `sn_execute_background_script` and the apply mode of
   `sn_autonomous_remediation_workflow` and `sync_unified_change_workflow` run
   arbitrary script on the instance and are disabled until the operator sets

@@ -12,7 +12,7 @@
 // unit-testable without a live MCP session.
 import { createHash } from "node:crypto";
 import type { GuardrailConfig } from "./policyConfig";
-import { getEffectiveAllowExecTools, getEffectiveRequireHumanApproval } from "./policyConfig";
+import { getEffectiveAllowExecTools } from "./policyConfig";
 import {
   isEffectiveDryRun,
   isMutatingTool,
@@ -29,7 +29,6 @@ import {
 export type ApprovalClass = "exec" | "host-exec" | "destructive";
 
 export const EXEC_OPT_IN_ENV = "SYNCRONA_MCP_ENABLE_EXEC";
-export const REQUIRE_HUMAN_APPROVAL_ENV = "SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL";
 export const APPROVAL_TIMEOUT_MS = 5 * 60 * 1000;
 
 // Tools that execute caller-supplied script on the instance whenever they apply.
@@ -167,21 +166,6 @@ function pushRiskFlags(args: Record<string, unknown>): string[] {
   );
 }
 
-/**
- * ER-55 (MCP-03): whether a call that needs approval must be refused when the
- * client cannot ask the user. The env switch forces it on; otherwise the guardrail
- * requireHumanApproval decides, and it defaults to on for a production instance.
- */
-export function isHumanApprovalRequired(
-  config: GuardrailConfig,
-  env: NodeJS.ProcessEnv = process.env
-): boolean {
-  if (isTruthyEnv(env[REQUIRE_HUMAN_APPROVAL_ENV])) {
-    return true;
-  }
-  return getEffectiveRequireHumanApproval(config);
-}
-
 /** Short, human-readable summary of what the call will do, for the approval prompt. */
 export function summarizeCall(toolName: string, args: Record<string, unknown>): string {
   const parts: string[] = [];
@@ -231,7 +215,7 @@ export type ApprovalPort = {
 export type ApprovalDecision =
   | {
       allowed: true;
-      approval: "not-required" | "human-approved" | "client-unsupported";
+      approval: "not-required" | "human-approved";
       approvalClass: ApprovalClass | null;
     }
   | {
@@ -281,19 +265,14 @@ export async function evaluateHumanApproval(input: {
   }
 
   if (!port.supportsElicitation()) {
-    if (isHumanApprovalRequired(config, env)) {
-      return {
-        allowed: false,
-        code: "APPROVAL_REQUIRED",
-        approvalClass,
-        reason:
-          `${toolName} needs human approval, which is required here (${REQUIRE_HUMAN_APPROVAL_ENV}, ` +
-          'the guardrail requireHumanApproval, or instanceRole "production"), but this MCP client ' +
-          "does not support elicitation. Use a client that supports elicitation, or set " +
-          "requireHumanApproval: false in the guardrail configuration.",
-      };
-    }
-    return { allowed: true, approval: "client-unsupported", approvalClass };
+    return {
+      allowed: false,
+      code: "APPROVAL_REQUIRED",
+      approvalClass,
+      reason:
+        `${toolName} needs human approval but this MCP client does not support elicitation. ` +
+        "Use a client that supports MCP form elicitation.",
+    };
   }
 
   const label = approvalClass === "destructive" ? "a destructive change" : "code execution";

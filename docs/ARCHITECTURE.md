@@ -232,7 +232,7 @@ The pipeline dispatch itself is a pure, unit-tested function
 | `dryRun` + audit log | planned-action preview; append-only redacted JSONL with rotation + integrity quarantine | tamper-proof audit |
 | Approval metadata | recorded for traceability | verified approvals |
 | `confirmDestructive` | the model's declared intent to mutate | a human decision — the model sets it |
-| Exec opt-in + elicitation approval | operator switch (`SYNCRONA_MCP_ENABLE_EXEC` / `allowExecTools`) for instance-exec tools; a per-call user approval when the client supports elicitation, fail-closed | an approval on clients without elicitation (unless `SYNCRONA_MCP_REQUIRE_HUMAN_APPROVAL=1` refuses them) |
+| Exec opt-in + elicitation approval | operator switch (`SYNCRONA_MCP_ENABLE_EXEC` / `allowExecTools`) for instance-exec tools; per-call approval through MCP form elicitation, refusal on unsupported clients | independent verification of the identity behind a client response |
 
 Secrets resolution (MCP): `process env > .syncrona-mcp/secrets.json > .env >
 credential store`, cached 30 s per project dir (the store's scrypt derivation

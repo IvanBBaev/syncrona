@@ -59,9 +59,7 @@ export type GuardrailConfig = {
   // ER-55 (MCP-01): a background script in the global scope is refused while
   // allowedScopes is non-empty unless this is true.
   allowGlobalScripts: boolean;
-  // ER-55 (MCP-03): whether a call that needs human approval is refused when the
-  // client cannot elicit. Absent when the config is silent, so the default can
-  // depend on the instance role (on for production, off otherwise).
+  // Legacy setting retained for config validation. Approval is always mandatory.
   requireHumanApproval?: boolean;
   policy: GuardrailPolicy;
   // SEC-3 (REV-84) fail-closed marker. Set to `true` ONLY when the guardrail
@@ -284,8 +282,7 @@ export function parseGuardrailConfig(value: unknown): GuardrailConfig {
         ? { requireHumanApproval: envRule.requireHumanApproval }
         : {}),
     };
-    // ER-55: a non-boolean requireHumanApproval would silently fall back to the
-    // role default, which is off outside production.
+    // Keep rejecting malformed legacy configurations.
     if (
       Object.prototype.hasOwnProperty.call(envRule, "requireHumanApproval") &&
       typeof envRule.requireHumanApproval !== "boolean"
@@ -442,22 +439,6 @@ export function getEffectiveAllowProductionWrites(config: GuardrailConfig): bool
     return envPolicy.allowProductionWrites;
   }
   return config.allowProductionWrites === true;
-}
-
-/**
- * ER-55 (MCP-03): whether a call that needs human approval is refused when the
- * client cannot elicit. An environment's own value wins over the top-level one;
- * when both are silent it is on for a production instance and off otherwise.
- */
-export function getEffectiveRequireHumanApproval(config: GuardrailConfig): boolean {
-  const envPolicy = getEnvironmentPolicy(config);
-  if (typeof envPolicy.requireHumanApproval === "boolean") {
-    return envPolicy.requireHumanApproval;
-  }
-  if (typeof config.requireHumanApproval === "boolean") {
-    return config.requireHumanApproval;
-  }
-  return isProductionInstance(config);
 }
 
 /** ER-06: whether `scope` passes the allowedScopes list (an empty list allows every scope). */

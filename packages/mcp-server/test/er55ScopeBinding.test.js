@@ -8,7 +8,6 @@ const assert = require('node:assert/strict');
 
 const {
   evaluateToolPolicy,
-  getEffectiveRequireHumanApproval,
   parseGuardrailConfig,
 } = require('../dist/policyConfig.js');
 const {
@@ -251,22 +250,21 @@ test('ER-55 approval: requireHumanApproval refuses when the client cannot elicit
   assert.equal(refused.allowed, false);
   assert.equal(refused.code, 'APPROVAL_REQUIRED');
 
-  const allowed = await evaluateHumanApproval({
-    toolName: 'sync_set_scope',
-    args: { scope: 'x_acme_app' },
-    config: parseGuardrailConfig({ requireHumanApproval: false }),
-    port: noElicit,
-  });
-  assert.equal(allowed.allowed, true);
+  for (const config of [
+    { requireHumanApproval: false },
+    { policy: { activeEnvironment: 'dev', environments: { dev: { requireHumanApproval: false } } } },
+  ]) {
+    const decision = await evaluateHumanApproval({
+      toolName: 'sync_set_scope',
+      args: { scope: 'x_acme_app' },
+      config: parseGuardrailConfig(config),
+      port: noElicit,
+    });
+    assert.equal(decision.code, 'APPROVAL_REQUIRED');
+  }
 });
 
-test('ER-55 approval: an environment requireHumanApproval wins; a non-boolean one fails closed', () => {
-  const envWins = parseGuardrailConfig({
-    requireHumanApproval: false,
-    policy: { activeEnvironment: 'prod', environments: { prod: { requireHumanApproval: true } } },
-  });
-  assert.equal(getEffectiveRequireHumanApproval(envWins), true);
-  assert.equal(getEffectiveRequireHumanApproval(parseGuardrailConfig({ requireHumanApproval: true })), true);
+test('ER-55 approval: malformed legacy approval settings still fail closed', () => {
   for (const value of [
     { requireHumanApproval: 'yes' },
     { policy: { activeEnvironment: 'a', environments: { a: { requireHumanApproval: 1 } } } },
