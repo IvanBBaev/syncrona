@@ -785,6 +785,8 @@ describe("checkEnvCommand", () => {
 
   it("compares a runtime version against the 22.18 floor (ER-20, D23)", async () => {
     const { meetsNodeFloor, NODE_FLOOR } = await import("../diagnosticsCommands.js");
+    const pkg = jest.requireActual<{ engines: { node: string } }>("../../package.json");
+    expect(pkg.engines.node).toBe(`>=${NODE_FLOOR}`);
     expect(NODE_FLOOR).toBe("22.18.0");
     expect(meetsNodeFloor("22.18.0")).toBe(true);
     expect(meetsNodeFloor("22.23.2")).toBe(true);

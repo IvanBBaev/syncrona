@@ -474,7 +474,7 @@ async function getDeployPaths(ci: boolean): Promise<DeployScope> {
     // IS the intent; honour it and record the decision in the CI log.
     if (ci) {
       logger.info(
-        `Deploying ${changedPaths.length} file(s) from the diff manifest (--ci; build without --diff for a full-scope deploy).`
+        `Deploying ${changedPaths.length} file(s) from the diff manifest (build without --diff for a full-scope deploy).`
       );
       return { paths: changedPaths, fromDiff: true };
     }
@@ -521,10 +521,9 @@ export async function deployCommand(args: Sync.SharedCmdArgs): Promise<void> {
       return;
     }
 
-    // Skipped with --ci: without a TTY the prompt resolves to its `false`
-    // default, so an automated deploy would decline itself and still exit 0.
+    // A preview never overwrites records or prompts for permission.
     if (
-      args.ci !== true &&
+      !dryRun && args.ci !== true &&
       !(await confirmAction("Deploying will overwrite code in your instance. Are you sure?"))
     ) {
       // ER-54 (R-04): a declined confirmation is a cancellation, reported as 130.
@@ -532,7 +531,7 @@ export async function deployCommand(args: Sync.SharedCmdArgs): Promise<void> {
       process.exitCode = 130;
       return;
     }
-    const { paths, fromDiff } = await getDeployPaths(args.ci === true);
+    const { paths, fromDiff } = await getDeployPaths(dryRun || args.ci === true);
     logger.silly(`${paths.length} paths found...`);
     logger.silly(JSON.stringify(paths, null, 2));
     // A deploy that ships nothing must say so and fail, unless a diff manifest

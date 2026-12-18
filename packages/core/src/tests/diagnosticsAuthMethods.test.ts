@@ -162,7 +162,7 @@ describe("statusCommand credential readiness per auth method", () => {
 
     expect(summary.envReady).toBe(false);
     expect(summary.errors).toContainEqual(
-      "Missing environment variables: SN_API_KEY"
+      "Missing environment variables: SN_API_KEY. Run `syncrona login` or configure the missing values."
     );
     expect(mockCheckConnection).not.toHaveBeenCalled();
   });
@@ -174,7 +174,7 @@ describe("statusCommand credential readiness per auth method", () => {
 
     expect(summary.envReady).toBe(false);
     expect(summary.errors).toContainEqual(
-      "Missing environment variables: SN_USER, SN_PASSWORD"
+      "Missing environment variables: SN_USER, SN_PASSWORD. Run `syncrona login` or configure the missing values."
     );
   });
 
@@ -190,7 +190,7 @@ describe("statusCommand credential readiness per auth method", () => {
     const summary = await statusCommand(ARGS);
 
     expect(summary.envReady).toBe(false);
-    expect(summary.errors).toContainEqual("Missing environment variables: SN_USER");
+    expect(summary.errors).toContainEqual("Missing environment variables: SN_USER. Run `syncrona login` or configure the missing values.");
   });
 
   it("reports an entirely unconfigured environment as unconfigured", async () => {
@@ -200,7 +200,7 @@ describe("statusCommand credential readiness per auth method", () => {
 
     expect(summary.envReady).toBe(false);
     expect(summary.errors).toContainEqual(
-      "Missing environment variables: SN_INSTANCE, SN_USER, SN_PASSWORD"
+      "Missing environment variables: SN_INSTANCE, SN_USER, SN_PASSWORD. Run `syncrona login` or configure the missing values."
     );
   });
 });
@@ -231,7 +231,7 @@ describe("doctorCommand credential readiness per auth method", () => {
     const env = doctorCheck(report.checks, "env");
     expect(env.ok).toBe(false);
     expect(env.details).toBe(
-      "Missing environment variables: SN_OAUTH_CLIENT_SECRET, SN_JWT_KEY"
+      "Missing environment variables: SN_OAUTH_CLIENT_SECRET, SN_JWT_KEY. Run `syncrona login` or configure the missing values."
     );
     expect(doctorCheck(report.checks, "connectivity").ok).toBe(false);
     expect(process.exitCode).toBe(1);

@@ -136,3 +136,19 @@ function categorize(error: unknown): ErrorCategory {
   }
   return "unknown";
 }
+
+// Keep raw response bodies, headers and request options out of login diagnostics.
+export function loginFailureHint(error: unknown): string {
+  const status = statusOf(error);
+  if (status === 401) return "HTTP 401: credentials rejected. Check the selected authentication method and credentials.";
+  if (status === 403) return "HTTP 403: access denied. Verify the account can read sys_scope through the Table API.";
+  const code = codeOf(error);
+  if (code === "ENOTFOUND" || code === "EAI_AGAIN") return "DNS lookup failed. Check the instance host and VPN.";
+  if (code === "ETIMEDOUT" || code === "ECONNABORTED" || status === 408) {
+    return "Connection timed out. Check that the instance is awake and reachable.";
+  }
+  if (/TLS|SSL|CERT|SELF_SIGNED|UNABLE_TO_VERIFY|EPROTO/.test(code) || /certificate|\bTLS\b/i.test(messageOf(error))) {
+    return "TLS verification failed. Check the hostname, certificate chain and trusted CA.";
+  }
+  return "Check the instance URL and credentials.";
+}

@@ -675,9 +675,11 @@ describe("command flows", () => {
     const appFileList = [{ table: "sys_script", sysId: "1", fields: { script: { filePath: "/tmp/a.js" } } }];
     mockGetAppFileList.mockResolvedValue(appFileList);
 
+    mockGetDiffFile.mockReturnValueOnce({ changed: ["script.js"] });
     await deployCommand({ logLevel: "info", dryRun: true });
     await flushPromises();
 
+    expect(mockPrompt).not.toHaveBeenCalled();
     expect(mockCheckConnection).toHaveBeenCalledWith(5000);
     expect(mockGetAppFileList).toHaveBeenCalled();
     expect(mockPushFiles).not.toHaveBeenCalled();

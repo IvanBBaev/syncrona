@@ -43,6 +43,7 @@ jest.unstable_mockModule("inquirer", () => ({ default: { prompt } }));
 const actual = await import("../snClient.js");
 jest.unstable_mockModule("../snClient.js", () => ({
   ...actual,
+  resolveCredentials: () => ({ instance: "test.invalid", authMethod: "api-key", apiKey: "fixture" }),
   defaultClient: () => fake,
 }));
 

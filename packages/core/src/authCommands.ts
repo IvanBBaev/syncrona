@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { loginFailureHint } from "./errorTaxonomy.js";
 import inquirer from "inquirer";
 import { Sync } from "@syncrona/types";
 import { promises as fsp } from "fs";
@@ -441,9 +442,9 @@ export async function loginCommand(args: LoginArgs): Promise<void> {
   resetClient();
   try {
     await defaultClient().checkConnection(8000);
-  } catch (_e) {
+  } catch (error) {
     logger.error(
-      `Cannot authenticate to ${normalizedInstance} using ${method}. Check the instance URL and credentials.`
+      `Cannot authenticate to ${normalizedInstance} using ${method}. ${loginFailureHint(error)}`
     );
     process.exitCode = 1;
     return;

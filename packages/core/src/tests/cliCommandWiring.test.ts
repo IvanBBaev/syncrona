@@ -16,6 +16,10 @@ export {};
 // named command function per registry entry, invoked exactly once, with the args
 // object forwarded by identity, and its result returned so commander can await it.
 
+jest.unstable_mockModule("../remotePreflight.js", () => ({
+  runRemoteCommand: (_name: string, args: Arguments, handler: (args: Arguments) => unknown) => handler(args),
+}));
+
 const commandNames = [
   "downloadCommand",
   "initCommand",

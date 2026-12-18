@@ -197,6 +197,8 @@ export async function initCommands(argv?: string[]) {
 
   let parser = cli
     .demandCommand(1, "Specify a command to run. Use --help to list available commands.")
+    .showHelpOnFail(false)
+    .recommendCommands()
     .strict();
   // Wire `--version` to our own package.json explicitly. yargs' default version
   // detection derives the path from the yargs module's node_modules parent, which

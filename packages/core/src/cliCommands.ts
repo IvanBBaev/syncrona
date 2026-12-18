@@ -31,6 +31,7 @@ import {
 import { cicdCommand, CICD_ACTIONS, type CicdCmdArgs } from "./cicdCommand.js";
 import { fluentCommand, FLUENT_ACTIONS, type FluentCmdArgs } from "./fluentCommand.js";
 import type { InitCmdArgs } from "./appCreator.js";
+import { runRemoteCommand } from "./remotePreflight.js";
 import { LOG_LEVELS } from "./Logger.js";
 
 /**
@@ -138,13 +139,13 @@ export const CLI_COMMANDS: CliCommandModule[] = [
     ],
     handler: typedHandler<
       Sync.SharedCmdArgs & { refreshInterval?: number; allowDefaultUpdateSet?: boolean }
-    >((args) => devCommand(args)),
+    >((args) => runRemoteCommand("dev", args, devCommand)),
   },
   {
     command: ["refresh", "r"],
     describe: "Refresh Manifest and download new files since last refresh",
     supportsDryRun: false,
-    handler: typedHandler<Sync.SharedCmdArgs>((args) => refreshCommand(args)),
+    handler: typedHandler<Sync.SharedCmdArgs>((args) => runRemoteCommand("refresh", args, refreshCommand)),
   },
   {
     command: ["push [target]"],
@@ -220,7 +221,7 @@ export const CLI_COMMANDS: CliCommandModule[] = [
       ["$0 push src/sys_script_include/MyInclude --force", "Overwrite a record that was also edited on the instance"],
       ["$0 push --update-set \"STRY0012345 fix\"", "Create an update set of this application and capture the push in it"],
     ],
-    handler: typedHandler<Sync.PushCmdArgs>((args) => pushCommand(args)),
+    handler: typedHandler<Sync.PushCmdArgs>((args) => runRemoteCommand("push", args, pushCommand)),
   },
   {
     command: "download <scope>",
@@ -237,7 +238,7 @@ export const CLI_COMMANDS: CliCommandModule[] = [
       ["$0 download x_my_app", "Download the x_my_app scope, overwriting local files"],
       ["$0 download x_my_app --dry-run", "Preview the download without overwriting anything"],
     ],
-    handler: typedHandler<Sync.CmdDownloadArgs>((args) => downloadCommand(args)),
+    handler: typedHandler<Sync.CmdDownloadArgs>((args) => runRemoteCommand("download", args, downloadCommand)),
   },
   {
     command: "init",
@@ -318,7 +319,7 @@ export const CLI_COMMANDS: CliCommandModule[] = [
       ["$0 deploy", "Deploy the local build directory, confirming before overwriting"],
       ["$0 deploy --ci", "Deploy without the confirmation prompt (CI/automation)"],
     ],
-    handler: typedHandler<Sync.SharedCmdArgs>((args) => deployCommand(args)),
+    handler: typedHandler<Sync.SharedCmdArgs>((args) => runRemoteCommand("deploy", args, deployCommand)),
   },
   {
     command: "docs",
@@ -401,8 +402,8 @@ export const CLI_COMMANDS: CliCommandModule[] = [
       query: {
         alias: "q",
         type: "string",
-        demandOption: true,
-        describe: 'Encoded query (sysparm_query), e.g. "active=true^priority<=2"; pass "" for every row',
+        demandOption: 'Pass --query (-q) with an encoded query, e.g. --query "active=true".',
+        describe: 'Encoded query (sysparm_query), e.g. "active=true^priority<=2"; use "sys_idISNOTEMPTY" for every row',
       },
       limit: {
         type: "number",
