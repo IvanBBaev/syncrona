@@ -1,5 +1,7 @@
 version: 2
 updates:
+  # Pin the minimum release age for routine version updates in both ecosystems.
+  # Dependabot security updates bypass the cooldown.
   # Production + dev npm dependencies across the workspace root (npm workspaces
   # resolve from the single root lockfile, so a root-level entry covers all
   # packages/*).
@@ -19,6 +21,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3
     open-pull-requests-limit: 10
     ignore:
       # The mcp-server builds undici dispatchers (mutual TLS, custom CA, proxy)
@@ -51,6 +55,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3
     open-pull-requests-limit: 5
     groups:
       github-actions:
