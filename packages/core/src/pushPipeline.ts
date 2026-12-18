@@ -2223,18 +2223,27 @@ export interface PlannedPrune {
 }
 
 export interface PrunePlan {
+  force?: boolean;
   scopeId: string;
   plans: PlannedPrune[];
 }
 
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/**
- * ER-54 (CORE-01): the "saved since the pull" refusal push applies before a
- * PATCH, applied before a DELETE. Undefined when the record may go: the
- * manifest holds no baseline for it, the baselines belong to another
- * instance, or the instance's `sys_mod_count` still matches.
- */
+// A refused candidate invalidates the batch even when every PATCH passed.
+const holdUnsafePruneBatch = (plans: PlannedPrune[]): PlannedPrune[] =>
+  plans.some((item) => item.action === "error")
+    ? plans.map((item) =>
+        item.action === "delete"
+          ? { ...item, action: "error", message: "held back: another deletion failed preflight." }
+          : item
+      )
+    : plans;
+
+const missingPruneBaseline =
+  "refusing to delete: no comparable sys_mod_count baseline for this instance. " +
+  "Verify the remote record and its scope before explicitly overriding with --force.";
+
 const pruneConflict = (
   manifest: SN.AppManifest,
   candidate: PruneCandidate,
@@ -2243,13 +2252,11 @@ const pruneConflict = (
   const local = manifest.tables?.[candidate.table]?.records?.[candidate.recordKey];
   const baseline = remoteBaseline(remote as unknown as Record<string, unknown>);
   if (
-    !local ||
-    typeof local.sys_mod_count !== "number" ||
-    typeof baseline.sys_mod_count !== "number" ||
-    baseline.sys_mod_count === local.sys_mod_count
-  ) {
-    return undefined;
-  }
+    local?.sys_id !== candidate.sysId ||
+    !Number.isSafeInteger(local.sys_mod_count) ||
+    !Number.isSafeInteger(baseline.sys_mod_count)
+  ) return missingPruneBaseline;
+  if (baseline.sys_mod_count === local.sys_mod_count) return undefined;
   const when = baseline.sys_updated_on ? ` on ${baseline.sys_updated_on}` : "";
   const who = remote.sys_updated_by ? ` by ${remote.sys_updated_by}` : "";
   return (
@@ -2283,7 +2290,7 @@ export const planRecordPrune = async (
     };
   }
   const manifest = readManifest();
-  const checkConflicts = options.force !== true && baselinesApply(manifest, client);
+  const comparable = baselinesApply(manifest, client);
   const plans: PlannedPrune[] = [];
   for (const candidate of candidates) {
     const refusal = checkPruneTablePolicy(candidate.table);
@@ -2319,7 +2326,9 @@ export const planRecordPrune = async (
             `not to this application (${scopeId}).`,
         });
       } else {
-        const conflict = checkConflicts ? pruneConflict(manifest, candidate, remote) : undefined;
+        const conflict = options.force === true
+          ? undefined
+          : comparable ? pruneConflict(manifest, candidate, remote) : missingPruneBaseline;
         plans.push(
           conflict ? { candidate, action: "error", message: conflict } : { candidate, action: "delete" }
         );
@@ -2332,7 +2341,7 @@ export const planRecordPrune = async (
       });
     }
   }
-  return { scopeId, plans };
+  return { scopeId, plans: holdUnsafePruneBatch(plans), ...(options.force ? { force: true } : {}) };
 };
 
 const removeRecordFromManifest = async (candidate: PruneCandidate): Promise<void> => {
@@ -2362,7 +2371,26 @@ export const pruneRecords = async (
   if (plan.plans.length === 0) return results;
   const client = options.client ?? defaultClient();
   const retryWaitMs = options.retryWaitMs ?? PUSH_RETRY_WAIT;
-  for (const { candidate, action, message } of plan.plans) {
+  // Confirmation and record creation can take time. Recheck the entire approved
+  // subset before the first DELETE. Never promote a previously skipped record.
+  const approved = plan.plans.filter((item) => item.action === "delete");
+  let plans = plan.plans;
+  if (approved.length > 0) {
+    const fresh = await planRecordPrune(approved.map((item) => item.candidate), {
+      client, persistScopeId: false, force: plan.force,
+    });
+    let index = 0;
+    plans = holdUnsafePruneBatch(plan.plans.map((item): PlannedPrune => {
+      if (item.action !== "delete") return item;
+      const checked = fresh.plans[index++];
+      if (checked.action === "error") return checked;
+      if (fresh.scopeId !== plan.scopeId || checked.action !== "delete") {
+        return { ...item, action: "error", message: "refusing to delete: the approved scope or record could not be verified again." };
+      }
+      return checked;
+    }));
+  }
+  for (const { candidate, action, message } of plans) {
     const summary = summarizeRecord(candidate.table, candidate.recordName);
     if (action === "error") {
       results.push({ success: false, message: `${summary} : ${message}` });

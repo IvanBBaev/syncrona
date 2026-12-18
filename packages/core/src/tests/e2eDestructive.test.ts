@@ -150,10 +150,33 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
     commitAll(dir, "delete records");
   };
 
+  /** Record the baselines a download from `fake` would have written. */
+  const pulledFrom = (dir: string, fake: FakeTableApi) => {
+    const manifestPath = path.join(dir, "sync.manifest.json");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    manifest.baselineInstance = fake.instance;
+    for (const record of Object.values(manifest.tables[TABLE].records as Record<string, { sys_id: string }>)) {
+      Object.assign(record, { sys_mod_count: fake.modCount(TABLE, record.sys_id) });
+    }
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+    commitAll(dir, "pull");
+  };
+
   describe("push --prune", () => {
+    it("refuses a legacy manifest without a baseline", async () => {
+      const dir = project(3);
+      const fake = await instance(3);
+      commitDeletion(dir, [2]);
+      const res = await runCli(["push", "--prune", "--ci", "--diff", "HEAD~1"], dir);
+      expect(res.code).toBe(1);
+      expect(res.output).toContain("no comparable sys_mod_count");
+      expect(fake.writes()).toEqual([]);
+    }, 90000);
+
     it("deletes exactly the records whose files git shows deleted, and drops them from the manifest", async () => {
       const dir = project(12);
       const fake = await instance(12);
+      pulledFrom(dir, fake);
       commitDeletion(dir, [3, 7]);
 
       const res = await runCli(["push", "--prune", "--ci", "--diff", "HEAD~1"], dir);
@@ -172,6 +195,7 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
     it("with a target path, deletes only what git shows deleted in the working tree, never a merely absent file", async () => {
       const dir = project(12);
       const fake = await instance(12);
+      pulledFrom(dir, fake);
       // Record 4's file was never committed: it is absent, not deleted.
       fs.rmSync(scriptPath(dir, 4));
       git(dir, "rm", "-q", "--cached", path.relative(dir, scriptPath(dir, 4)));
@@ -192,11 +216,13 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
     it("refuses a record owned by another scope and sends no DELETE for it", async () => {
       const dir = project(12);
       const fake = await instance(12, { 9: OTHER_SCOPE_ID });
+      pulledFrom(dir, fake);
       commitDeletion(dir, [2, 9]);
 
       const res = await runCli(["push", "--prune", "--ci", "--diff", "HEAD~1"], dir);
 
-      expect(fake.writes()).toEqual([`DELETE ${TABLE}/${sysIdOf(2)}`]);
+      expect(fake.writes()).toEqual([]);
+      expect(manifestSysIds(dir)).toContain(sysIdOf(2));
       expect(manifestSysIds(dir)).toContain(sysIdOf(9));
       expect(res.code).toBe(1);
     }, 90000);
@@ -204,6 +230,7 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
     it("--dry-run reads the plan and sends no write", async () => {
       const dir = project(12);
       const fake = await instance(12);
+      pulledFrom(dir, fake);
       deleteRecords(dir, [3, 7]);
 
       const res = await runCli(["push", "--prune", "--dry-run", "--ci"], dir);
@@ -217,6 +244,7 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
     it("--ci without a scope is refused before any instance read of a record", async () => {
       const dir = project(12);
       const fake = await instance(12);
+      pulledFrom(dir, fake);
       deleteRecords(dir, [3]);
 
       const res = await runCli(["push", "--prune", "--ci"], dir);
@@ -231,6 +259,7 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
     it("refuses a mass delete and sends nothing; --allow-mass-delete lets it through", async () => {
       const dir = project(12);
       const fake = await instance(12);
+      pulledFrom(dir, fake);
       // 6 of 12 records (50%) is over the 20% share limit.
       const doomed = [1, 2, 3, 4, 5, 6];
       commitDeletion(dir, doomed);
@@ -254,17 +283,6 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
   });
 
   describe("push conflict and scope check (ER-07)", () => {
-    /** Record the baselines a download from `fake` would have written. */
-    const pulledFrom = (dir: string, fake: FakeTableApi) => {
-      const manifestPath = path.join(dir, "sync.manifest.json");
-      const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-      manifest.baselineInstance = fake.instance;
-      for (const record of Object.values(manifest.tables[TABLE].records as Record<string, { sys_id: string }>)) {
-        Object.assign(record, { sys_mod_count: fake.modCount(TABLE, record.sys_id) });
-      }
-      fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
-      commitAll(dir, "pull");
-    };
     const baselineOf = (dir: string, index: number): number | undefined => {
       const manifest = JSON.parse(fs.readFileSync(path.join(dir, "sync.manifest.json"), "utf8"));
       return manifest.tables[TABLE].records[nameOf(index)].sys_mod_count;

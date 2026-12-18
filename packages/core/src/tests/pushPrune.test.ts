@@ -114,12 +114,13 @@ let manifest: SN.AppManifest;
 const baseManifest = (): SN.AppManifest =>
   ({
     scope: "x_app",
+    baselineInstance: "dev1.service-now.com",
     scopeId: SCOPE,
     tables: {
       sys_script_include: {
         records: {
-          Both: { name: "Both", sys_id: SYS_A, files: [file("script"), META] },
-          Half: { name: "Half", sys_id: SYS_B, files: [file("script"), META] },
+          Both: { name: "Both", sys_mod_count: 3, sys_id: SYS_A, files: [file("script"), META] },
+          Half: { name: "Half", sys_mod_count: 3, sys_id: SYS_B, files: [file("script"), META] },
         },
       },
       sys_ui_script: {
@@ -146,7 +147,7 @@ const makeClient = (scopes: Record<string, ScopeReply | Error> = {}) => {
   const calls: { method: string; url: string }[] = [];
   const getRecordScope = jest.fn(async (table: string, sysId: string) => {
     calls.push({ method: "GET", url: `${table}/${sysId}` });
-    const reply = sysId in scopes ? scopes[sysId] : { sys_id: sysId, sys_scope: SCOPE };
+    const reply = sysId in scopes ? scopes[sysId] : { sys_id: sysId, sys_scope: SCOPE, sys_mod_count: "3" };
     if (reply instanceof Error) throw reply;
     return reply;
   });
@@ -158,7 +159,7 @@ const makeClient = (scopes: Record<string, ScopeReply | Error> = {}) => {
     calls.push({ method: "GET", url: "sys_scope" });
     return { data: { result: [{ sys_id: SCOPE }] } };
   });
-  return { getRecordScope, deleteRecord, getScopeId, calls };
+  return { instanceHost: "dev1.service-now.com", getRecordScope, deleteRecord, getScopeId, calls };
 };
 type FakeClient = ReturnType<typeof makeClient>;
 const asClient = (c: FakeClient) => c as unknown as import("../snClient.js").SNClient;
@@ -315,6 +316,7 @@ describe("findPruneCandidates", () => {
     mockGetConfig.mockReturnValue({ flat: true, tableOptions: {} });
     mockGetManifest.mockReturnValue({
       scope: "x_app",
+    baselineInstance: "dev1.service-now.com",
       scopeId: SCOPE,
       tables: {
         sys_ui_script: {
@@ -427,7 +429,7 @@ describe("planRecordPrune", () => {
       "error",
       "error",
       "error",
-      "delete",
+      "error",
     ]);
     expect(plan.plans[0].message).toMatch(/404[\s\S]*read ACL[\s\S]*manifest entry is kept/);
     expect(plan.plans[1].message).toContain("HTTP 403");
@@ -523,7 +525,7 @@ describe("planRecordPrune", () => {
       expect(same.plans[0].action).toBe("delete");
     });
 
-    it("cannot judge without a baseline: another instance, no local count, or no remote count", async () => {
+    it("refuses deletion without a baseline: another instance, no local count, or no remote count", async () => {
       withBaseline();
       const plan = (client: import("../snClient.js").SNClient, key = "Both") =>
         Pipeline.planRecordPrune([candidate("sys_script_include", key, SYS_A)], {
@@ -531,12 +533,12 @@ describe("planRecordPrune", () => {
           client,
         });
       expect((await plan(hosted(makeClient({ [SYS_A]: saved }), "other.service-now.com"))).plans[0].action).toBe(
-        "delete"
+        "error"
       );
       expect((await plan(hosted(makeClient({ [SYS_A]: { sys_id: SYS_A, sys_scope: SCOPE } })))).plans[0].action).toBe(
-        "delete"
+        "error"
       );
-      expect((await plan(hosted(makeClient({ [SYS_A]: saved })), "Unknown")).plans[0].action).toBe("delete");
+      expect((await plan(hosted(makeClient({ [SYS_A]: saved })), "Unknown")).plans[0].action).toBe("error");
       const bare = await plan(hosted(makeClient({ [SYS_A]: { sys_id: SYS_A, sys_scope: SCOPE, sys_mod_count: "5" } })));
       expect(bare.plans[0].action).toBe("error");
       expect(bare.plans[0].message).toContain("saved on the instance after the local copy");
@@ -549,7 +551,7 @@ describe("pruneRecords", () => {
     await expect(Pipeline.pruneRecords({ scopeId: "", plans: [] })).resolves.toEqual([]);
   });
 
-  it("AT-R2-2: all files missing -> one GET, one DELETE, and the manifest loses the record", async () => {
+  it("AT-R2-2: all files missing -> two GETs, one DELETE, and the manifest loses the record", async () => {
     mockFindMissingFiles.mockResolvedValue(
       missingMap([
         ["sys_script_include", SYS_A, [file("script"), META]],
@@ -565,6 +567,7 @@ describe("pruneRecords", () => {
     const results = await Pipeline.pruneRecords(plan, { client: asClient(client), retryWaitMs: 0 });
 
     expect(client.calls).toEqual([
+      { method: "GET", url: `sys_script_include/${SYS_A}` },
       { method: "GET", url: `sys_script_include/${SYS_A}` },
       { method: "DELETE", url: `sys_script_include/${SYS_A}` },
     ]);
@@ -600,6 +603,21 @@ describe("pruneRecords", () => {
     });
     expect(client.deleteRecord).not.toHaveBeenCalled();
     expect(manifest.tables.sys_ui_script.records.Ui).toBeDefined();
+    expect(mockWriteManifestFile).not.toHaveBeenCalled();
+  });
+
+  it("holds the entire batch if a later record changes after confirmation", async () => {
+    const client = makeClient();
+    const plan = await Pipeline.planRecordPrune([
+      candidate("sys_script_include", "Both", SYS_A),
+      candidate("sys_script_include", "Half", SYS_B),
+    ], { client: asClient(client), persistScopeId: false });
+    expect(plan.plans.map((item) => item.action)).toEqual(["delete", "delete"]);
+    client.getRecordScope.mockResolvedValueOnce({ sys_id: SYS_A, sys_scope: SCOPE, sys_mod_count: "3" })
+      .mockResolvedValueOnce({ sys_id: SYS_B, sys_scope: SCOPE, sys_mod_count: "4" });
+    const results = await Pipeline.pruneRecords(plan, { client: asClient(client) });
+    expect(results.map((item) => item.success)).toEqual([false, false]);
+    expect(client.deleteRecord).not.toHaveBeenCalled();
     expect(mockWriteManifestFile).not.toHaveBeenCalled();
   });
 
@@ -647,6 +665,7 @@ describe("pruneRecords", () => {
     const results = await Pipeline.pruneRecords(
       {
         scopeId: SCOPE,
+        force: true,
         plans: [
           { candidate: candidate("no_such_table", "X", SYS_A), action: "delete" },
           { candidate: candidate("sys_ui_script", "Missing", SYS_C), action: "delete" },
@@ -721,6 +740,7 @@ describe("pruneVolumeRefusal", () => {
       );
     manifest = {
       scope: "x_app",
+    baselineInstance: "dev1.service-now.com",
       tables: {
         sys_script_include: { records: table("A", 20) },
         sys_script: { records: table("B", 20) },
