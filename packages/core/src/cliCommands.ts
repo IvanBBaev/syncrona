@@ -164,6 +164,11 @@ export const CLI_COMMANDS: CliCommandModule[] = [
         default: "",
       },
       ci: { describe: "Will skip confirmation prompts during the push process", ...FLAG_OFF },
+      report: {
+        type: "string",
+        requiresArg: true,
+        describe: "Write a new JSON file with record outcomes and expected update-set capture",
+      },
       pushConcurrency: {
         alias: ["push-concurrency", "concurrency"],
         type: "number",

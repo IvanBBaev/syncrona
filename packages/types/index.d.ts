@@ -237,6 +237,8 @@ export namespace Sync {
 
   /** Arguments of `syncrona push`. */
   interface PushCmdArgs extends SharedCmdArgs {
+    /** Exclusive, owner-only JSON result file for a real push. */
+    report?: string;
     /** File or directory to push instead of the whole source tree. */
     target?: string;
     /** Git ref to diff against; when set, only changed files are pushed. */

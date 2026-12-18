@@ -207,7 +207,7 @@ module.exports = {
     './src/FileUtils.ts': { lines: 95, branches: 94 }, // measured 99.60 / 98.65
     // Everything that mutates the ServiceNow instance, plus the collaboration
     // lock and the resumable checkpoint that protect a partial push.
-    './src/pushCommand.ts': { lines: 97, branches: 89 }, // measured 100.00 / 94.97
+    './src/pushCommand.ts': { lines: 97, branches: 89 }, // measured 99.80 / 94.60
     './src/pushPipeline.ts': { lines: 96, branches: 91 }, // measured 98.80 / 95.61
     './src/downloadPipeline.ts': { lines: 97, branches: 91 }, // measured 99.44 / 97.04
     './src/downloadCheckpoint.ts': { lines: 96, branches: 94 }, // measured 100.00 / 100.00

@@ -84,3 +84,28 @@ The core suites cover mixed deletion plans, stale counters, scope changes,
 lock release and deployment against a local HTTPS Table API fake. The MCP
 suites exercise clients with and without form elicitation over stdio.
 Use `npm run check` for the full repository gate.
+
+## Push report
+
+```sh
+npx syncrona push --diff main --prune --dry-run
+npx syncrona push --diff main --prune --report change-123.json
+```
+
+Choose a new private path outside source control. The real push opens it
+exclusively with mode 0600. The preview creates no report. A refused or
+interrupted push may leave an empty or incomplete file. Always check the
+exit status and verify the selected update set after the run.
+
+Schema version 1 includes the selected update-set ID, the number of failed
+creation operations and a records array with method, table, sysId, outcome
+and classification. Successful new records appear as POST and adopted
+records as PATCH. Failed creation attempts without an ID contribute to
+the aggregate count. No field contents or raw API errors are included.
+
+Reporting reads the hierarchy in `sys_db_object` once per distinct table
+and follows its parents. Metadata descendants are potential capture
+candidates, data rows need separate promotion, and unknown means there
+was insufficient evidence. Confirm actual capture on the instance.
+A failed operation can reflect a local persistence error after a remote
+write. Never replay a batch from the report alone.

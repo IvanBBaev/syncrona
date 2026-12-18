@@ -49,6 +49,7 @@ const mockLoadCredentials = jest.fn();
 // ER-54: the push guard read-back runs before the DELETEs; no refusal by default.
 const mockPreflightPushGuard = jest.fn(async (..._args: unknown[]) => new Map<string, unknown>());
 jest.unstable_mockModule("../appUtils.js", () => ({
+  extendsSysMetadata: async () => true,
   checkScope: (...args: unknown[]) => mockCheckScope(...args),
   getAppFileList: (...args: unknown[]) => mockGetAppFileList(...args),
   pushFiles: (...args: unknown[]) => mockPushFiles(...args),
@@ -105,10 +106,13 @@ jest.unstable_mockModule("../config.js", () => ({
 // the real surface (some graph modules do `import fs from "fs"` / named imports
 // like `readFileSync`) and override only the promises used by the SUT so every
 // ENOENT/EEXIST/EACCES branch is deterministic and no write leaves the process.
+const reportHandle = { writeFile: jest.fn(), close: jest.fn() };
+const openReport = jest.fn(async () => reportHandle);
 jest.unstable_mockModule("fs", () => {
   const actual = jest.requireActual("fs") as typeof import("fs");
   const promises = {
     ...actual.promises,
+    open: openReport,
     readFile: (...args: unknown[]) => mockReadFile(...args),
     writeFile: (...args: unknown[]) => mockWriteFile(...args),
     unlink: (...args: unknown[]) => mockUnlink(...args),
@@ -904,11 +908,41 @@ describe("pushCommand orchestration branches (mocked fs)", () => {
     expect(process.exitCode).toBe(1);
   });
 
+  it("reserves a private report and records the selected update set and metadata outcome", async () => {
+    await runPush({ ci: true, report: "run.json" });
+    expect(openReport).toHaveBeenCalledWith("run.json", "wx", 0o600);
+    expect(reportHandle.close).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(reportHandle.writeFile.mock.calls[0][0]))).toMatchObject({
+      version: 1, updateSetId: "us-open", creationFailures: 0,
+      records: [expect.objectContaining({ method: "PATCH", outcome: "accepted", classification: "metadata" })],
+    });
+  });
+
+  it("refuses an invalid report extension before sending changes", async () => {
+    await runPush({ ci: true, report: "run.txt" });
+    expect(openReport).not.toHaveBeenCalled();
+    expect(mockPushFiles).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("never overwrites a report or proceeds after reservation failure", async () => {
+    openReport.mockRejectedValueOnce(new Error("EEXIST"));
+    await runPush({ ci: true, report: "existing.json" });
+    expect(mockPushFiles).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("leaves no report for a dry run", async () => {
+    await runPush({ ci: true, report: "preview.json", dryRun: true });
+    expect(openReport).not.toHaveBeenCalled();
+    expect(mockPushFiles).not.toHaveBeenCalled();
+  });
+
   it("passes --allow-default-update-set to the check and names the set it captures into", async () => {
     await runPush({ ci: true, allowDefaultUpdateSet: true });
 
     expect(mockCheckPushUpdateSet).toHaveBeenCalledWith({ allowDefault: true, persistScopeId: true });
-    expect(mockLoggerInfo).toHaveBeenCalledWith('Changes are captured in update set "Open" (us-open).');
+    expect(mockLoggerInfo).toHaveBeenCalledWith('Selected update set "Open" (us-open).');
     expect(mockPushFiles).toHaveBeenCalled();
     expect(process.exitCode).toBeUndefined();
   });

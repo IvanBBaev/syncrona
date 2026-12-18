@@ -6,6 +6,7 @@ import path from "path";
 import * as AppUtils from "./appUtils.js";
 import * as ConfigManager from "./config.js";
 import { logger } from "./Logger.js";
+import { classifyOperations, pushOperations, type Operation } from "./pushReport.js";
 import { logPushResults } from "./logMessages.js";
 import { defaultClient, resolveCredentials } from "./snClient.js";
 import type {
@@ -808,6 +809,7 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
   setLogLevel(args);
   await scopeCheck(async () => {
     let lockAcquired = false;
+    let report: import("fs/promises").FileHandle | undefined;
     try {
       const dryRun = args.dryRun === true;
       const credentials = resolveCredentials(args.instanceProfile);
@@ -1223,6 +1225,13 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
         await AppUtils.persistScopeId(prunePlan.scopeId);
       }
 
+      if (args.report !== undefined) {
+        if (typeof args.report !== "string" || !args.report.toLowerCase().endsWith(".json")) {
+          throw new Error("--report requires a new .json file.");
+        }
+        report = await fsp.open(args.report, "wx", 0o600);
+      }
+
       // A blank --update-set keeps the session's current update set.
       if (updateSet) {
         const proceed =
@@ -1255,7 +1264,7 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
           process.exitCode = 1;
           return;
         }
-        logger.info(`Changes are captured in update set ${describeUpdateSet(updateSetCheck.set)}.`);
+        logger.info(`Selected update set ${describeUpdateSet(updateSetCheck.set)}.`);
       }
 
       // R1: plan after the lock and the update set, so the idempotency lookups
@@ -1287,12 +1296,14 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
       });
       await writePushCheckpoint(checkpointFor([], attempted));
 
+      const inserted: Operation[] = [];
       let creationResults: Sync.PushResult[] = [];
       // Tables a creation failed on; `null` holds back every deletion.
       let createFailedTables: Set<string> | null = new Set();
       if (creation) {
         const outcome = await AppUtils.createRecords(creation, {
           onCreated: async (key: string, sysId: string) => {
+            inserted.push({ method: "POST", table: key.split(":")[0], sysId, outcome: "accepted" });
             created[key] = sysId;
             await writePushCheckpoint(checkpointFor([], attempted));
           },
@@ -1374,6 +1385,27 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
       }
 
       logPushResults([...creationResults, ...pruneResults, ...pushResults]);
+      if (report) {
+        const operations = [
+          ...inserted,
+          ...pushOperations("DELETE", (prunePlan?.plans ?? []).map(({ candidate, action }) => ({
+            table: candidate.table, sysId: candidate.sysId, skipped: action === "unverified",
+          })), pruneResults),
+          ...pushOperations("PATCH", fileList, pushResults),
+        ];
+        const records = await classifyOperations(operations, async (table) => {
+          const missing = new Set<string>();
+          const tracked = await AppUtils.extendsSysMetadata(defaultClient(args.instanceProfile), table, new Map(), missing);
+          return missing.has(table) ? undefined : tracked;
+        });
+        const creationFailures = creationResults.filter((item) => !item.success).length;
+        await report.writeFile(JSON.stringify({
+          version: 1, updateSetId: updateSetCheck?.set?.sysId ?? null, creationFailures, records,
+        }, null, 2) + "\n");
+        for (const row of records) {
+          logger.info(`${row.method} ${row.table}/${row.sysId}: ${row.outcome} (${row.classification})`);
+        }
+      }
 
       // ER-08 (SNA R02): the current update set is a user preference another
       // session of the same user can change mid-run. Read it again; a change
@@ -1414,8 +1446,10 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
       // release the collaboration lock before the process ends.
       process.exitCode = 1;
     } finally {
-      if (lockAcquired) {
-        await releaseCollaborationLock();
+      try {
+        await report?.close();
+      } finally {
+        if (lockAcquired) await releaseCollaborationLock();
       }
     }
   }, args.scopeSwap, { dryRun: args.dryRun === true });

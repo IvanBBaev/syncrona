@@ -424,6 +424,21 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
     }, 90000);
   });
 
+  it("writes a private report and refuses to overwrite an existing one", async () => {
+    const dir = project(1);
+    const fake = await instance(1);
+    pulledFrom(dir, fake);
+    const args = ["push", path.join("src", TABLE), "--ci", "--report", "result.json"];
+    const first = await runCli(args, dir);
+    expect(first.code).toBe(0);
+    const file = path.join(dir, "result.json");
+    const report = JSON.parse(fs.readFileSync(file, "utf8"));
+    expect(report.records[0]).toMatchObject({ method: "PATCH", table: TABLE, sysId: sysIdOf(1), outcome: "accepted" });
+    expect(fs.statSync(file).mode & 0o077).toBe(0);
+    expect((await runCli(args, dir)).code).toBe(1);
+    expect(fake.writes()).toHaveLength(1);
+  }, 90000);
+
   describe("push update-set check", () => {
     const target = path.join("src", TABLE);
 
@@ -446,7 +461,7 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
       const res = await runCli(["push", target, "--ci", "--allow-default-update-set"], dir);
 
       expect(res.code).toBe(0);
-      expect(res.output).toContain('Changes are captured in update set "E2E" (e2e-update-set)');
+      expect(res.output).toContain('Selected update set "E2E" (e2e-update-set)');
       expect(fake.writes()).toEqual([`PATCH ${TABLE}/${sysIdOf(1)}`]);
     }, 90000);
 
