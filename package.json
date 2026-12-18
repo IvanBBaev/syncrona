@@ -30,7 +30,7 @@
     "lint:boundaries:selftest": "node scripts/depcruise-selftest.mjs",
     "lint:text": "node scripts/check-source-text.mjs",
     "lint:pages": "node scripts/pages-artifact.mjs --check",
-    "lint": "node scripts/check-lockfile.mjs && npm run lint:packages && npm run lint:boundaries && npm run lint:boundaries:selftest && npm run lint:text && npm run lint:pages",
+    "lint": "node scripts/check-lockfile.mjs && node scripts/check-changelogs.mjs && npm run lint:packages && npm run lint:boundaries && npm run lint:boundaries:selftest && npm run lint:text && npm run lint:pages",
     "quality": "npm --workspace @syncrona/mcp-server run quality-gates",
     "quality:core": "npm --workspace syncrona run prepack",
     "quality:mcp": "npm --workspace @syncrona/mcp-server run quality-gates",

@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- Before switching credential keys, back up trusted stores privately. Normal
+  reads now use only the selected key. See [credential migration](README.md#credential-storage-security)
+  for `instances --rewrap` on the original machine.
+- Select an application update set before deployment. Review deletion
+  baselines and use an MCP client with form approval for writes and execution.
+  See [write safety and migration](docs/WRITE_SAFETY.md).
+- Existing scoped apps can use `push --report <file.json>` to record outcomes.
+  Check actual capture on the instance. The CLI rejects `global` projects.
+
 ## [1.2.0] - 2026-10-19
 
 **Independent codebase, Table API only.**
@@ -27,7 +38,10 @@ All notable changes to this project will be documented in this file.
 
 Per-package details are in each package's `CHANGELOG.md`.
 
-## [1.1.0] - 2026-10-13
+> The Git history in this repository starts with the 1.2.0 beta. Earlier
+> release notes are preserved below without Git comparisons.
+
+## 1.1.0 - 2026-10-13
 
 **now-sdk parity.** SyncroNow AI now covers the everyday ServiceNow SDK
 (`now-sdk`) workflow without giving up the file-based tier: `query`, `cicd`,
@@ -242,7 +256,7 @@ mutual TLS, so try those on a development instance first. See
   mutual-TLS request failed with "fetch failed". `undici` moves to a new major
   together with the Node baseline that bundles it.
 
-## [1.0.0] - 2026-08-25
+## 1.0.0 - 2026-08-25
 
 **First stable release.** 1.0.0 adds no features on top of 0.9.4. It draws a
 line under the surface 0.9.4 already had and commits to versioning it honestly:
@@ -413,7 +427,7 @@ that appeared in four spellings across the pages users read first.
   It did not when the claim was written; it does now, and the comment says where
   the dev coverage actually lives and why the release gate stays production-only.
 
-## [0.9.4] - 2026-08-20
+## 0.9.4 - 2026-08-20
 
 `0.9.3` announced that record metadata round-trips. It did — on instances that do
 not have the companion scoped app installed, which is the opposite of the setup
@@ -452,7 +466,7 @@ the instance it was written for, verified against a live one.
   child table — 15 dictionary requests down to 11 on the same five-table scope,
   with a regression test that pins the request count rather than the wall clock.
 
-## [0.9.3] - 2026-08-18
+## 0.9.3 - 2026-08-18
 
 Everything below had accumulated on `main` since 0.9.1 without a release to carry
 it. `0.9.2` was never published and the number is left unused.
@@ -1434,7 +1448,7 @@ it. `0.9.2` was never published and the number is left unused.
   record. `pushCommand.ts` measures 100% lines / 93.91% branches and its floor was
   raised accordingly.
 
-## [0.9.1] - 2026-07-04
+## 0.9.1 - 2026-07-04
 
 ### Fixed
 
@@ -1451,7 +1465,7 @@ it. `0.9.2` was never published and the number is left unused.
   `@syncrona/babel-plugin` and `@syncrona/babel-preset-servicenow` descriptions.
   All packages remain in lockstep.
 
-## [0.9.0] - 2026-07-03
+## 0.9.0 - 2026-07-03
 
 First public release to npm. The `syncrona` core CLI, the `@syncrona/mcp-server`
 runtime, their shared libraries (`@syncrona/sn-transport`,
@@ -1626,13 +1640,8 @@ TLS) and the shared encrypted credential store.
 
 - nothing removed
 
-[Unreleased]: https://github.com/IvanBBaev/syncrona/compare/v1.1.0...HEAD
-[1.1.0]: https://github.com/IvanBBaev/syncrona/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/IvanBBaev/syncrona/compare/v0.9.4...v1.0.0
-[0.9.4]: https://github.com/IvanBBaev/syncrona/compare/v0.9.3...v0.9.4
-[0.9.3]: https://github.com/IvanBBaev/syncrona/compare/v0.9.1...v0.9.3
-[0.9.1]: https://github.com/IvanBBaev/syncrona/compare/v0.9.0...v0.9.1
-[0.9.0]: https://github.com/IvanBBaev/syncrona/releases/tag/v0.9.0
+[Unreleased]: https://github.com/IvanBBaev/syncrona/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/IvanBBaev/syncrona/tree/v1.2.0
 [0.4.1]: https://github.com/IvanBBaev/syncrona/releases/tag/v0.4.1
 [0.4.0]: https://github.com/IvanBBaev/syncrona/releases/tag/v0.4.0
 [0.3.6]: https://github.com/IvanBBaev/syncrona/releases/tag/v0.3.6
