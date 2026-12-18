@@ -26,7 +26,22 @@ jest.unstable_mockModule("inquirer", () => ({
   default: { prompt: (...args: unknown[]) => mockPrompt(...args) },
 }));
 
-import { execFileSync } from "child_process";
+import { execFile } from "child_process";
+
+// Intercept one git reply without installing a shell script on PATH.
+let reply: { verb: string; error?: string; stdout?: string } | undefined;
+jest.unstable_mockModule("child_process", () => ({
+  ...jest.requireActual<typeof import("child_process")>("child_process"),
+  execFile(command: string, args: string[], options: import("child_process").ExecFileOptions,
+    callback: (error: Error | null, stdout: string | Buffer, stderr: string | Buffer) => void) {
+    if (command === "git" && reply?.verb === args[0]) {
+      const error = reply.error === undefined ? null : Object.assign(new Error("git failed"), { code: 3 });
+      callback(error, reply.stdout ?? "", reply.error ?? "");
+      return {};
+    }
+    return execFile(command, args, options, callback);
+  },
+}));
 import {
   chmodSync,
   existsSync,
@@ -101,19 +116,8 @@ const useManifests = (): void => {
 const GIT_ENV = ["PATH"];
 let savedEnv: Record<string, string | undefined>;
 
-// A stand-in git on PATH: `body` runs first and may answer the call itself;
-// every other call goes to the real git.
-const realGit = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
-const wrapGit = (body: string): void => {
-  const bin = path.join(tmp, "fake-bin");
-  mkdirSync(bin, { recursive: true });
-  writeFileSync(path.join(bin, "git"), `#!/bin/sh\n${body}\nexec "${realGit}" "$@"\n`, {
-    mode: 0o755,
-  });
-  process.env.PATH = `${bin}${path.delimiter}${process.env.PATH ?? ""}`;
-};
-
 beforeEach(() => {
+  reply = undefined;
   jest.clearAllMocks();
   process.exitCode = undefined;
   savedEnv = Object.fromEntries(GIT_ENV.map((k) => [k, process.env[k]]));
@@ -206,12 +210,22 @@ describe("the manifest HEAD committed", () => {
 });
 
 describe("a git that answers unexpectedly", () => {
-  posix("a hash-object failure that names no orphan refuses the whole prune", async () => {
+  test.each([
+    ["warning: first\nerror: last\n", "error: last"],
+    ["", "git rev-parse exited with code 3"],
+  ])("keeps orphans on git failure with stderr %j", async (error, reason) => {
+    const leftover = write("sys_script/Gone/script.js");
+    reply = { verb: "rev-parse", error };
+    await repairCommand(PRUNE);
+    expect(existsSync(leftover)).toBe(true);
+    expect(process.exitCode).toBe(1);
+    expect(logged(errorSpy)).toContain(reason);
+  });
+
+  test("a hash-object failure that names no orphan refuses the whole prune", async () => {
     const first = write("sys_script/Gone/script.js");
     initRepo(tmp);
-    wrapGit(
-      'if [ "$1" = "hash-object" ]; then cat >/dev/null; echo "fatal: object store unavailable" >&2; exit 128; fi'
-    );
+    reply = { verb: "hash-object", error: "fatal: object store unavailable" };
 
     await repairCommand(PRUNE);
 
@@ -222,13 +236,13 @@ describe("a git that answers unexpectedly", () => {
     expect(logged(infoSpy)).not.toContain("Pruned");
   });
 
-  posix("a rev-parse that prints no prefix line is read as the top of the repository", async () => {
+  test("a rev-parse that prints no prefix line is read as the top of the repository", async () => {
     // The repository is the source directory itself, so the prefix is empty.
     manifestPath = path.join(sourceDir, "sync.manifest.json");
     useManifests();
     const leftover = write("sys_script/Gone/script.js");
     initRepo(sourceDir);
-    wrapGit('if [ "$1" = "rev-parse" ]; then exec "' + realGit + '" rev-parse --show-toplevel; fi');
+    reply = { verb: "rev-parse", stdout: sourceDir + "\n" };
 
     await repairCommand(PRUNE);
 
