@@ -3,6 +3,7 @@
 // instance (`apps.current_app`, `sys_update_set`, and `updateSetForScope<app>`
 // per application), so switching either one is "point the user's preference
 // record at a new target, creating it if absent".
+import { assertProjectScope } from "./projectScope.js";
 import type { AxiosPromise } from "axios";
 import { SN, Sync } from "@syncrona/types";
 import * as ConfigManager from "./config.js";
@@ -208,6 +209,7 @@ export const checkScope = async (swap: boolean): Promise<Sync.ScopeCheckResult> 
     return scopeResult("", "");
   }
   const projectScope = manifest.scope;
+  assertProjectScope(projectScope);
   const { scope: sessionScope } = await snClient.defaultClient().getSessionScope();
   if (sessionScope === projectScope || !swap) {
     return scopeResult(sessionScope, projectScope);

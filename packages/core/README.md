@@ -139,3 +139,11 @@ update-notifier opt-outs, the core CLI reads:
 | `SYNCRONA_MCP_SERVER_PATH`     | Explicit path to the MCP server entry (`dist/index.js`) used by `syncrona mcp`. Overrides the built-in workspace/`node_modules` lookup; useful for local development. |
 
 
+
+### Project scope
+
+Use a scoped application such as `x_acme_app`. The `global` namespace
+cannot isolate one application's files. Initialization, manifest discovery
+and commands that check project scope reject it, including refresh and
+forced pushes. The session itself may start in Global. Select the intended
+application before writing.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { assertProjectScope } from "./projectScope.js";
 import { SN, Sync } from "@syncrona/types";
 import { isEndpointNotFoundStatus, escapeQueryValue } from "@syncrona/sn-transport";
 import {
@@ -2098,6 +2099,7 @@ export async function buildManifestFromTableAPI(
   config: ManifestBuildConfig,
   options: BuildManifestOptions = {}
 ): Promise<SN.AppManifest> {
+  assertProjectScope(scopeName);
   // One build is one run: every table in a scope shares most of its ancestry,
   // and the walk is memoized for the duration rather than across the process.
   resetTableHierarchyCache();

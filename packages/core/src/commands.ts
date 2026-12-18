@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { assertProjectScope } from "./projectScope.js";
 import { Sync } from "@syncrona/types";
 import { promises as fsp } from "fs";
 import path from "path";
@@ -303,6 +304,7 @@ export async function docsCommand(args: Sync.SharedCmdArgs): Promise<void> {
 }
 export async function initCommand(args: InitCmdArgs) {
   setLogLevel(args);
+  assertProjectScope(args.scope);
   // R3: `init --new` creates the application first, so it must win over the
   // .env branch below (which binds every EXISTING scope) and over the wizard.
   // It has its own dry-run, so the wizard's dry-run refusal does not apply.

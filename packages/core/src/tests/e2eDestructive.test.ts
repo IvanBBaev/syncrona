@@ -162,6 +162,20 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
     commitAll(dir, "pull");
   };
 
+  it.each([["refresh"], ["push", "--ci", "--force"], ["init", "--new", "--scope", "global", "--name", "App"]])(
+    "rejects a global project before %s contacts the instance", async (...args) => {
+      const dir = project(1);
+      const fake = await instance(1);
+      const file = path.join(dir, "sync.manifest.json");
+      const data = JSON.parse(fs.readFileSync(file, "utf8"));
+      fs.writeFileSync(file, JSON.stringify({ ...data, scope: " Global " }));
+      const result = await runCli(args, dir);
+      expect(result.output).toContain('Unsupported project scope "global"');
+      expect(result.code).toBe(1);
+      expect(fake.journal).toEqual([]);
+    }, 90000
+  );
+
   describe("push --prune", () => {
     it("refuses a legacy manifest without a baseline", async () => {
       const dir = project(3);

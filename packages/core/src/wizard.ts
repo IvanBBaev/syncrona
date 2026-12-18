@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { assertProjectScope } from "./projectScope.js";
 import { SN, Sync } from "@syncrona/types";
 import { constants as fsConstants, promises as fsp } from "fs";
 import dotenv from "dotenv";
@@ -134,6 +135,7 @@ export async function startWizard(): Promise<boolean> {
       await generateDocsForManifest(downloadedManifest);
     } else {
       const existingManifest = man as SN.AppManifest;
+      assertProjectScope(existingManifest.scope);
       filesReady = countManifestFiles(existingManifest);
       await generateDocsForManifest(existingManifest);
     }
