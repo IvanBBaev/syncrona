@@ -42,11 +42,11 @@ human-facing summary of them.
 | | |
 |---|---|
 | Release target | `v1.3.0` — "Brownfield & safe-by-default" (current version `1.2.0`, published 2026-10-20) |
-| Progress | **73.7 %** — 138.5 h of 188 h earned |
-| Remaining | **49.5 h** Opus 5.5 (36 h workable now, 13.5 h blocked) |
+| Progress | **75.0 %** — 141 h of 188 h earned |
+| Remaining | **47 h** Opus 5.5 (33.5 h workable now, 13.5 h blocked) |
 | Blocked by | owner: personal PDIs on two release families (ER-28), 5 interviews and 1 pilot (ER-35), the admin token to apply repository protection and the Discussions decision (ER-53), the go to tag and publish (REL) |
 | Calibration | ER estimates from the 2026-10-29 expert review; ER-01…ER-08 and ER-12…ER-16 landed 2026-10-29…10-30 roughly on estimate (one item per session, 1–10 h each) |
-| Updated | 2026-11-08 at `2530052` |
+| Updated | 2026-12-18 at `69443178` |
 
 | ID | Item | Source | Status | Est h |
 |---|---|---|---|---|
@@ -87,7 +87,7 @@ human-facing summary of them.
 | ER-64 | Refuse `global` as a project scope with an explicit message in `init`, `refresh` and `push` | Holistic analysis 2026-11-07, SNP-02 | `open` | 1 |
 | ER-67 | Stryker mutate lists cover `humanApproval.ts`, `policyConfig.ts`, `Watcher.ts`, `pushCommand.ts` and the full prune range | Holistic analysis 2026-11-07, QA2-03 | `open` | 1 |
 | ER-69 | Funnel instrumentation: last-month downloads for all four packages, referrers and paths, manual KPI fields, one KPI sheet, validation-kit fixes | Holistic analysis 2026-11-07, PDX-01/02/06 | `open` | 4 |
-| ER-70 | `deploy` goes through the push guard (scope, update set, lock, read-before-write); explicit WARN or `--ci` refusal when conflict detection is inactive | Holistic analysis 2026-11-07, SEC2-05/06 | `open` | 2.5 |
+| ER-70 | `deploy` goes through the push guard (scope, update set, lock, read-before-write); explicit WARN or `--ci` refusal when conflict detection is inactive | Holistic analysis 2026-11-07, SEC2-05/06 | `done` | 2.5 |
 | ER-71 | Lockfile gate in `npm run check`: fails when a non-link `package-lock.json` entry lacks `integrity` or an optional platform-binding set is incomplete | Holistic analysis 2026-11-07, DEP-03/04 | `open` | 1.5 |
 | REL | Tag `v1.3.0` and publish through the guarded release workflow | ROADMAP "v1.3.0" section | `blocked-owner` | 1 |
 
@@ -110,6 +110,7 @@ human-facing summary of them.
 - 2026-11-08 `9a45dab` — 66.8 %, 62.5 h left (+4.3 pp since last; ER-55 done: `allowedScopes` binds every mutating tool — a completeness test maps each one to how its scope is found; record and session targets are read from the instance before the write and fail closed; global-scope script needs `"global"` or `allowGlobalScripts`; `sync_set_scope` and `sync_run_atf_tests` must name a scope; `requireHumanApproval` guardrail key, on by default for production; tool-keyed approval for the scope/update-set/session/refresh tools and `sync_fluent_build` as exec; payload sha256 in the approval prompt and the audit; push-flag warnings; fenced error results; `logout`/`use`/`config`/writing `mirror` need confirmation and credential-table `query` is refused; `.syncrona-mcp/`, `secrets.json` and `SYNCRONA_SECRETS_FILE` on the path denylist)
 - 2026-11-08 `0d9a9f1` — 71.5 %, 53.5 h left (+4.7 pp since last; ER-54 done: `push --prune` runs after the conflict guard and a refused record holds back every deletion of the run, the collaboration lock is taken before planning, record baselines are saved per tier and on the failure path, `dev` checks the connection first and gates each batch of saves with the lock and the update-set check, every declined prompt exits 130, and the auth and MCP commands set the exit code instead of calling `process.exit`)
 - 2026-11-08 `2530052` — 73.7 %, 49.5 h left (+2.2 pp since last; ER-20 done: requests that carry an undici dispatcher — mutual TLS, custom CA, `HTTP(S)_PROXY` — go through the fetch of the undici package that built it instead of Node's bundled fetch, so the MCP transport works on Node 22, 24 and 26; a `node-24` CI job runs build, lint and every suite including the mTLS and proxy round trips, and `apply-repo-protection.sh` lists it as required; one Node floor, `>= 22.18.0`, in `.nvmrc`, `.node-version`, every `engines`, VERSIONING, COMPATIBILITY and `check-env`)
+- 2026-12-18 `69443178` — 75.0 %, 47 h left (+1.3 pp, −2.5 h since last). ER-70 completed in `01a86cb1`. Deploy checks the lock, update set and remote records, prints its CI target and warns on incomparable baselines. See [write safety and migration](docs/WRITE_SAFETY.md).
 <!-- release-progress:end -->
 
 - **Current version:** `1.2.0` — tagged `v1.2.0` on 2026-10-20 and published on npm
