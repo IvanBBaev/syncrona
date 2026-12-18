@@ -29,7 +29,7 @@
 import { createHash } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 
 import { LFS_THRESHOLD_BYTES } from "../src/constants";
 import type { CheckpointState, MirrorConfig } from "../src/contracts";
@@ -211,7 +211,7 @@ describe("runMirrorCommand checkpoint and resume", () => {
     const beforeFirst = server.requests.length;
     const first = await runMirrorCommand(
       runOptions(resumeRoot, server, {
-        fs: failOnNthWrite("/sys_script/", 3),
+        fs: failOnNthWrite(`${sep}sys_script${sep}`, 3),
         checkpointFlushEvery: 1,
       })
     );

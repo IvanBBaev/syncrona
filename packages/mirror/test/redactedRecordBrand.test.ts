@@ -292,7 +292,7 @@ describe("the single mint site", () => {
       .filter((file) => file.count > 0)
       .map((file) => `${file.path.slice(PACKAGE_ROOT.length + 1)} x${file.count}`);
 
-    expect(offenders).toEqual(["src/serialize/redactor.ts x1"]);
+    expect(offenders).toEqual([join("src", "serialize", "redactor.ts") + " x1"]);
   });
 
   it("scans a tree that actually contains files (non-vacuity)", () => {

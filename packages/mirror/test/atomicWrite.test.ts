@@ -347,13 +347,11 @@ describe("nodeWriterFs — which errors mean absence and which do not", () => {
   });
 
   it("rethrows a listing failure that is not absence", async () => {
-    // ENAMETOOLONG — chosen over EACCES because a suite that happens to run as root
-    // can read a mode-000 directory, and a test that silently stops testing on one
-    // machine is worse than no test. Every POSIX filesystem caps a single path
-    // component at 255 bytes.
+    // A NUL is invalid on every platform. Windows can report an overlong
+    // component as ENOENT, which correctly takes the absence branch instead.
     const fs = nodeWriterFs();
-    await expect(
-      fs.readDir(join(workspace, "n".repeat(300)))
-    ).rejects.toMatchObject({ code: "ENAMETOOLONG" });
+    await expect(fs.readDir(join(workspace, "invalid\0name"))).rejects.toMatchObject({
+      code: "ERR_INVALID_ARG_VALUE",
+    });
   });
 });
