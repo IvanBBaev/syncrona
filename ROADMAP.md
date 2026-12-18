@@ -42,11 +42,11 @@ human-facing summary of them.
 | | |
 |---|---|
 | Release target | `v1.3.0` — "Brownfield & safe-by-default" (current version `1.2.0`, published 2026-10-20) |
-| Progress | **87.7 %** — 164.8 h of 188 h earned |
-| Remaining | **23.2 h** Opus 5.5 (9.7 h workable now, 13.5 h blocked) |
+| Progress | **91.9 %** — 172.8 h of 188 h earned |
+| Remaining | **15.2 h** Opus 5.5 (1.7 h workable now, 13.5 h blocked) |
 | Blocked by | owner: personal PDIs on two release families (ER-28), 5 interviews and 1 pilot (ER-35), deferred repository protection changes (ER-53), the go to tag and publish (REL) |
 | Calibration | ER estimates from the 2026-10-29 expert review; ER-01…ER-08 and ER-12…ER-16 landed 2026-10-29…10-30 roughly on estimate (one item per session, 1–10 h each) |
-| Updated | 2026-12-18 at `9b9647fe` |
+| Updated | 2026-12-19 at `3658b9cb` |
 
 | ID | Item | Source | Status | Est h |
 |---|---|---|---|---|
@@ -70,12 +70,12 @@ human-facing summary of them.
 | ER-18 | One positioning message; README first screen | ROADMAP ER table, P1 | `done` | 5 |
 | ER-19 | Split release jobs, npm OIDC trusted publishing, runbook, rulesets (owner applies the npm/GitHub settings) | ROADMAP ER table, P1 | `done` | 7.5 |
 | ER-20 | Node 24 support and CI legs | ROADMAP ER table, P1 | `done` | 4 |
-| ER-21 | Dependabot groups, cooldown, auto-merge | ROADMAP ER table, P1 | `open` | 2 |
+| ER-21 | Dependabot cooldown pinned. Group PRs and automatic merging pending | ROADMAP ER table, P1 | `partial:25` | 2 |
 | ER-24 | Consent before `init` edits MCP client configs; MCP quickstart | ROADMAP ER table, P1 | `done` | 7 |
 | ER-25 | Credential hardening | ROADMAP ER table, P1 | `done` | 6.5 |
 | ER-28 | Live re-verification on personal PDIs across two release families | ROADMAP ER table, P1; D6 | `blocked-owner` | 10 |
-| ER-31 | Error UX: shared missing-credentials error; error-first usage | ROADMAP ER table, P1 | `open` | 5 |
-| ER-32 | Changelog repair | ROADMAP ER table, P1 | `open` | 2.5 |
+| ER-31 | Error UX: shared missing-credentials error; error-first usage | ROADMAP ER table, P1 | `done` | 5 |
+| ER-32 | Changelog repair | ROADMAP ER table, P1 | `done` | 2.5 |
 | ER-33 | Curate the GitHub Pages artifact | ROADMAP ER table, P1; D8 | `done` | 3 |
 | ER-35 | Demand validation: 5 interviews and 1 pilot (the kit is engineering work; the interviews are the owner's) | ROADMAP ER table, P1; D11 | `blocked-owner` | 2 |
 | ER-37 | CAB pack: write footprint, endpoints, role matrix, readiness docs | ROADMAP ER table, P1 | `done` | 6 |
@@ -112,6 +112,7 @@ human-facing summary of them.
 - 2026-11-08 `2530052` — 73.7 %, 49.5 h left (+2.2 pp since last; ER-20 done: requests that carry an undici dispatcher — mutual TLS, custom CA, `HTTP(S)_PROXY` — go through the fetch of the undici package that built it instead of Node's bundled fetch, so the MCP transport works on Node 22, 24 and 26; a `node-24` CI job runs build, lint and every suite including the mTLS and proxy round trips, and `apply-repo-protection.sh` lists it as required; one Node floor, `>= 22.18.0`, in `.nvmrc`, `.node-version`, every `engines`, VERSIONING, COMPATIBILITY and `check-env`)
 - 2026-12-18 `69443178` — 75.0 %, 47 h left (+1.3 pp, −2.5 h since last). ER-70 completed in `01a86cb1`. Deploy checks the lock, update set and remote records, prints its CI target and warns on incomparable baselines. See [write safety and migration](docs/WRITE_SAFETY.md).
 - 2026-12-18 `9b9647fe` — 87.7 %, 23.2 h left (+12.7 pp. ER-25, ER-37, ER-56, ER-64, ER-69 and ER-71 done. ER-67 awaits the weekly mutation baseline. ER-28 remains simulator-only and ER-53 retains direct pushes.)
+- 2026-12-19 `3658b9cb` — 91.9 %, 15.2 h left (+4.2 pp. ER-31 and ER-32 done. ER-21 includes the cooldown. Group PRs and automatic merging remain outstanding.)
 <!-- release-progress:end -->
 
 - **Current version:** `1.2.0` — tagged `v1.2.0` on 2026-10-20 and published on npm
