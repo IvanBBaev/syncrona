@@ -50,11 +50,11 @@
   "author": "Ivan Baev",
   "license": "GPL-3.0-or-later",
   "devDependencies": {
-    "@changesets/cli": "^3.0.3",
-    "dependency-cruiser": "^18.0.0",
-    "eslint": "^10.7.0",
+    "@changesets/cli": "^3.2.0",
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.64.0"
+    "typescript-eslint": "^8.76.0"
   },
   "workspaces": [
     "packages/*"
