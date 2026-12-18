@@ -43,6 +43,7 @@ export const PUBLIC = [
   "PLUGIN_DEVELOPMENT.md",
   "TROUBLESHOOTING.md",
   "VERSIONING.md",
+  "WRITE_SAFETY.md",
   "mcp-quickstart.md",
 ];
 
