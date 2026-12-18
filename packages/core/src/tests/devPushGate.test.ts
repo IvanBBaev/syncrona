@@ -13,7 +13,7 @@ jest.unstable_mockModule("../appUtils.js", () => ({
   checkPushUpdateSet: (...a: unknown[]) => mockCheckPushUpdateSet(...a),
 }));
 
-const { createDevPushGate } = await import("../devPushGate.js");
+const { createDevPushGate, createWriteGate } = await import("../devPushGate.js");
 
 describe("createDevPushGate (ER-54)", () => {
   beforeEach(() => jest.clearAllMocks());
@@ -25,6 +25,14 @@ describe("createDevPushGate (ER-54)", () => {
     expect(mockCheckPushUpdateSet).toHaveBeenCalledWith({ allowDefault: true, persistScopeId: true });
     expect(mockRelease).not.toHaveBeenCalled();
     await gate.leave();
+    expect(mockRelease).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the deploy lock and suggests only supported recovery steps", async () => {
+    mockCheckPushUpdateSet.mockResolvedValueOnce({ refusal: "Pass --update-set" });
+    const gate = createWriteGate("deploy", { allowDefaultUpdateSet: false });
+    await expect(gate.enter()).resolves.toEqual({ kind: "refuse", reason: expect.stringContaining("non-Default") });
+    expect(mockAcquire).toHaveBeenCalledWith("deploy", undefined);
     expect(mockRelease).toHaveBeenCalledTimes(1);
   });
 

@@ -66,7 +66,15 @@ By default `push` only updates records the manifest already tracks.
 - `--prune` is **destructive**: it deletes the in-scope records whose tracked
   files git shows deleted. It confirms first unless `--ci`, refuses more than
   25 deletions or 20% of the manifest unless `--allow-mass-delete`, and has no
-  config switch. Preview with `push --prune --dry-run`.
+  config switch. Preview with `push --prune --dry-run`. A missing or foreign
+  baseline, a missing remote counter or a changed record blocks deletion unless
+  you explicitly use `--force`. A scope refusal always holds the entire deletion batch.
+  The approved records are rechecked before the first DELETE.
+
+`deploy` takes the collaboration lock and requires an in-progress, non-Default
+update set for this application. It runs the same record checks as `push`
+without force. If the counters cannot be compared, PATCH continues with a
+warning. In CI, check the target printed before writing.
 
 Push retries only network errors and retryable HTTP statuses (5xx/408/429);
 authentication failures fail fast instead of being retried.

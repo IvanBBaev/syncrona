@@ -618,7 +618,7 @@ describe("command flows", () => {
     expect(mockCheckConnection).toHaveBeenCalledWith(5000);
     expect(mockEncodedPathsToFilePaths).toHaveBeenCalledWith("encoded-build-path");
     expect(mockGetAppFileList).toHaveBeenCalledWith(["/tmp/a.js", "/tmp/b.js"]);
-    expect(mockPushFiles).toHaveBeenCalledWith(appFileList);
+    expect(mockPushFiles).toHaveBeenCalledWith(appFileList, undefined, { force: false });
     expect(mockLogPushResults).toHaveBeenCalledWith(pushResults);
 
     process.env.SN_INSTANCE = oldInstance;
@@ -643,7 +643,7 @@ describe("command flows", () => {
     await flushPromises();
 
     expect(mockPrompt).not.toHaveBeenCalled();
-    expect(mockPushFiles).toHaveBeenCalledWith(appFileList);
+    expect(mockPushFiles).toHaveBeenCalledWith(appFileList, undefined, { force: false });
     expect(mockLogPushResults).toHaveBeenCalledWith(pushResults);
 
     process.env.SN_INSTANCE = oldInstance;

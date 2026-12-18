@@ -73,6 +73,13 @@ jest.unstable_mockModule("../config.js", () => ({
   loadConfigs: (...a: unknown[]) => mockLoadConfigs(...a),
 }));
 
+const enterGate = jest.fn(async () => ({ kind: "go" } as import("../devPushGate.js").DevGateDecision));
+const leaveGate = jest.fn(async () => undefined);
+jest.unstable_mockModule("../devPushGate.js", () => ({
+  createWriteGate: () => ({ enter: enterGate, leave: leaveGate }),
+  createDevPushGate: jest.fn(),
+}));
+
 jest.unstable_mockModule("../appUtils.js", () => ({
   processManifest: (...a: unknown[]) => mockProcessManifest(...a),
   downloadAllFiles: (...a: unknown[]) => mockDownloadAllFiles(...a),
@@ -332,7 +339,7 @@ describe("deployCommand diff-only prompt declined", () => {
 
     expect(mockPrompt).toHaveBeenCalledTimes(2);
     expect(mockEncodedPathsToFilePaths).toHaveBeenCalledWith("encoded-build-path");
-    expect(mockPushFiles).toHaveBeenCalledWith(["/build/full.js"]);
+    expect(mockPushFiles).toHaveBeenCalledWith(["/build/full.js"], undefined, { force: false });
     expect(process.exitCode).toBeUndefined();
   });
 });

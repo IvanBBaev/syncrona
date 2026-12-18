@@ -70,6 +70,13 @@ jest.unstable_mockModule("../config.js", () => ({
   getDefaultConfigFile: () => "module.exports = {};",
 }));
 
+const enterGate = jest.fn(async () => ({ kind: "go" } as import("../devPushGate.js").DevGateDecision));
+const leaveGate = jest.fn(async () => undefined);
+jest.unstable_mockModule("../devPushGate.js", () => ({
+  createWriteGate: () => ({ enter: enterGate, leave: leaveGate }),
+  createDevPushGate: jest.fn(),
+}));
+
 jest.unstable_mockModule("../appUtils.js", () => ({
   processManifest: (...a: unknown[]) => mockProcessManifest(...a),
   downloadAllFiles: (...a: unknown[]) => mockDownloadAllFiles(...a),
@@ -320,6 +327,25 @@ describe("buildCommand failure handling", () => {
 });
 
 describe("deployCommand", () => {
+  it.each(["retry", "refuse"] as const)("fails without pushing when the gate returns %s", async (kind) => {
+    mockGetAppFileList.mockResolvedValue([{ table: "sys_script", sysId: "1", fields: {} }]);
+    enterGate.mockResolvedValueOnce({ kind, reason: "blocked" });
+    const { deployCommand } = await import("../commands.js");
+    await deployCommand({ logLevel: "info", ci: true });
+    expect(process.exitCode).toBe(1);
+    expect(mockPushFiles).not.toHaveBeenCalled();
+    expect(leaveGate).not.toHaveBeenCalled();
+  });
+
+  it("releases the deploy lock even when the guarded writer throws", async () => {
+    mockGetAppFileList.mockResolvedValue([{ table: "sys_script", sysId: "1", fields: {} }]);
+    mockPushFiles.mockRejectedValueOnce(new Error("write interrupted"));
+    const { deployCommand } = await import("../commands.js");
+    await expect(deployCommand({ logLevel: "info", ci: true })).rejects.toThrow("write interrupted");
+    expect(leaveGate).toHaveBeenCalledTimes(1);
+    expect(mockLoggerInfo).toHaveBeenCalledWith(expect.stringContaining("Deploy target: dev.service-now.com"));
+  });
+
   it("aborts, hints and sets a failing exit code when the connection preflight fails", async () => {
     const oldExit = process.exitCode;
     mockCheckConnection.mockRejectedValueOnce(new Error("offline"));

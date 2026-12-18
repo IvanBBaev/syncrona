@@ -228,7 +228,7 @@ module.exports = {
     // Scope resolution — a scope code reaches both a URL and a local path.
     './src/scopeManagement.ts': { lines: 96, branches: 94 }, // measured 100.00 / 100.00
     './src/commandHelpers.ts': { lines: 97, branches: 95 }, // measured 100.00 / 100.00
-    './src/commands.ts': { lines: 96, branches: 94 }, // measured 99.54 / 99.06
+    './src/commands.ts': { lines: 96, branches: 94 }, // measured 99.56 / 99.11
     // Spawns plugin processes / watches the tree / drives the interactive setup.
     './src/PluginManager.ts': { lines: 97, branches: 95 }, // measured 100.00 / 100.00
     './src/Watcher.ts': { lines: 94, branches: 91 }, // measured 98.28 / 96.00

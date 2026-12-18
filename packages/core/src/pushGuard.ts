@@ -195,19 +195,19 @@ export const guardRecords = async (
       }
       if (options.force) continue;
       const local = manifestRecord(manifest, table, sysId);
-      if (!checkConflicts || typeof local?.sys_mod_count !== "number") {
+      const remote = remoteBaseline(row);
+      if (!checkConflicts || typeof local?.sys_mod_count !== "number" || typeof remote.sys_mod_count !== "number") {
         unchecked += 1;
         continue;
       }
-      const remote = remoteBaseline(row);
-      if (typeof remote.sys_mod_count === "number" && remote.sys_mod_count !== local.sys_mod_count) {
+      if (remote.sys_mod_count !== local.sys_mod_count) {
         refusals.set(key, { kind: "conflict", message: conflictMessage(local, row, remote) });
       }
     }
   }
   if (unchecked > 0 && !(manifest.baselineInstance && !checkConflicts)) {
     logger.warn(
-      `${unchecked} record(s) have no conflict baseline in the manifest, so an edit saved on the instance ` +
+      `${unchecked} record(s) have no conflict baseline that can be compared, so an edit saved on the instance ` +
         "since they were pulled cannot be detected and this push overwrites it. " +
         "Run `syncrona refresh` to record their baselines."
     );

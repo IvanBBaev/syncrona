@@ -28,12 +28,12 @@ export interface DevPushGate {
   leave(): Promise<void>;
 }
 
-export const createDevPushGate = (options: {
+export const createWriteGate = (command: "dev" | "deploy", options: {
   allowDefaultUpdateSet: boolean;
   instanceProfile?: string;
 }): DevPushGate => ({
   async enter() {
-    const lock = await acquireCollaborationLock("dev", options.instanceProfile);
+    const lock = await acquireCollaborationLock(command, options.instanceProfile);
     if (!lock.acquired) {
       return { kind: "retry", reason: lock.reason || "another run holds the collaboration lock." };
     }
@@ -44,7 +44,10 @@ export const createDevPushGate = (options: {
       });
       if (check.refusal) {
         await releaseCollaborationLock();
-        return { kind: "refuse", reason: check.refusal };
+        const reason = command === "deploy"
+          ? "Select an in-progress, non-Default update set for this application in ServiceNow before deploying."
+          : check.refusal;
+        return { kind: "refuse", reason };
       }
       return { kind: "go" };
     } catch (e) {
@@ -54,3 +57,6 @@ export const createDevPushGate = (options: {
   },
   leave: () => releaseCollaborationLock(),
 });
+
+export const createDevPushGate = (options: Parameters<typeof createWriteGate>[1]): DevPushGate =>
+  createWriteGate("dev", options);

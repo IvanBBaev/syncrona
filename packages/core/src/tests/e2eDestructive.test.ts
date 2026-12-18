@@ -376,6 +376,40 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
     }, 90000);
   });
 
+  describe("deploy --ci", () => {
+    const built = () => {
+      const dir = project(1);
+      fs.cpSync(path.join(dir, "src"), path.join(dir, "build"), { recursive: true });
+      return dir;
+    };
+
+    it("refuses Default before writing and releases the lock", async () => {
+      const dir = built();
+      const fake = await instance(1, {}, { isDefault: true });
+      pulledFrom(dir, fake);
+      const res = await runCli(["deploy", "--ci"], dir);
+      expect(res.output).toContain("Deploy refused");
+      expect(res.code).toBe(1);
+      expect(fake.writes()).toEqual([]);
+      expect(fs.existsSync(path.join(dir, "sync.collaboration.lock.json"))).toBe(false);
+    }, 90000);
+
+    it("advances the baseline and refuses a subsequent external edit", async () => {
+      const dir = built();
+      const fake = await instance(1);
+      pulledFrom(dir, fake);
+      const first = await runCli(["deploy", "--ci"], dir);
+      expect(first.output).toContain(`Deploy target: ${fake.instance}`);
+      expect(first.code).toBe(0);
+      expect((await runCli(["deploy", "--ci"], dir)).code).toBe(0);
+      fake.editOnInstance(TABLE, sysIdOf(1));
+      const refused = await runCli(["deploy", "--ci"], dir);
+      expect(refused.output).toContain("refusing to overwrite");
+      expect(refused.code).toBe(1);
+      expect(fake.writes()).toEqual(Array(2).fill(`PATCH ${TABLE}/${sysIdOf(1)}`));
+    }, 90000);
+  });
+
   describe("push update-set check", () => {
     const target = path.join("src", TABLE);
 

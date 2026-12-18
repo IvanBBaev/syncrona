@@ -816,8 +816,8 @@ const pushRecordStages = async (
  * ER-07: with `guard`, every record is read back first (pushGuard.ts) and one
  * the instance saved since the pull, or that left the application's scope,
  * fails without a request. Each accepted PATCH's `sys_mod_count` becomes the
- * record's new baseline in the manifest. `push` and watch mode pass a guard;
- * `deploy` does not, as it targets an instance the baselines may not describe.
+ * record's new baseline in the manifest. Push, watch mode and deploy all pass a guard.
+ * Cross-instance deployments warn when baselines cannot be compared.
  *
  * ER-54 (CORE-01): `refusals` is a guard verdict `preflightPushGuard` already
  * reached for these records — `push` reads it before it deletes anything, and

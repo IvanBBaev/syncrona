@@ -4,6 +4,7 @@ import { promises as fsp } from "fs";
 import path from "path";
 import * as ConfigManager from "./config.js";
 import * as AppUtils from "./appUtils.js";
+import { createWriteGate } from "./devPushGate.js";
 import { startWizard } from "./wizard.js";
 import { logger } from "./Logger.js";
 import {
@@ -565,13 +566,24 @@ export async function deployCommand(args: Sync.SharedCmdArgs): Promise<void> {
       );
       return;
     }
-    const pushResults = await AppUtils.pushFiles(appFileList);
-    // #3: deploy shares push's failure model — per-record failures are folded
-    // into { success: false } results, so a partially-failed deploy previously
-    // exited 0. Fail the shell whenever any record failed.
-    if (pushResults.some((res) => !res.success)) {
+    if (appFileList.length === 0) return;
+    if (args.ci) logger.info(`Deploy target: ${targetServer} (${appFileList.length} records).`);
+    const gate = createWriteGate("deploy", {
+      instanceProfile: args.instanceProfile,
+      allowDefaultUpdateSet: false,
+    });
+    const decision = await gate.enter();
+    if (decision.kind !== "go") {
+      logger.error(`Deploy refused: ${decision.reason} Nothing was deployed.`);
       process.exitCode = 1;
+      return;
     }
-    logPushResults(pushResults);
+    try {
+      const pushResults = await AppUtils.pushFiles(appFileList, undefined, { force: false });
+      if (pushResults.some((res) => !res.success)) process.exitCode = 1;
+      logPushResults(pushResults);
+    } finally {
+      await gate.leave();
+    }
   }, false, { dryRun: args.dryRun === true });
 }
