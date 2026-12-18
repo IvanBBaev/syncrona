@@ -4,7 +4,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createCipheriv, randomBytes, scryptSync } = require('node:crypto');
+const { createCipheriv, randomBytes } = require('node:crypto');
+
+// Each node:test file runs in its own process. Pin a temporary key before
+// importing the store, which caches its selection on the first read.
+const fixtureKey = randomBytes(32);
+process.env.SYNCRONA_STORE_KEY = fixtureKey.toString('hex');
 
 const {
   cleanEnvValue,
@@ -37,6 +42,7 @@ const ENV_KEYS = [
   'SN_PASSWORD',
   'SYNCRONA_SECRETS_FILE',
   'HOME',
+  'USERPROFILE',
   'SN_OAUTH_CLIENT_ID',
   'SN_OAUTH_CLIENT_SECRET',
   'SN_AUTH_METHOD',
@@ -192,7 +198,7 @@ test('summarizeRows counts prototype-named field values as plain keys', () => {
 test('resolveServiceNowSecrets throws when no instance is resolvable from any provider', () => {
   const snap = snapshotEnv();
   clearAllRelevantEnv();
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-noinst-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-noinst-'));
   clearServiceNowSecretsCache();
 
   const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-empty-'));
@@ -208,7 +214,7 @@ test('resolveServiceNowSecrets throws with a clear message when basic auth is mi
   clearAllRelevantEnv();
   process.env.SN_INSTANCE = 'dev1.service-now.com';
   // No SN_USER, no SN_PASSWORD -> basic method, missing both.
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-nouser-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-nouser-'));
   clearServiceNowSecretsCache();
 
   const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-empty2-'));
@@ -235,7 +241,7 @@ test('resolveServiceNowSecrets: mTLS-only config skips the Authorization-materia
   process.env.SN_INSTANCE = 'dev1.service-now.com';
   process.env.SN_CLIENT_CERT = certPath;
   process.env.SN_CLIENT_KEY = keyPath;
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-mtls-home-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-mtls-home-'));
   clearServiceNowSecretsCache();
 
   try {
@@ -277,7 +283,7 @@ test('resolveServiceNowSecrets: mTLS does not excuse an unrecognized SN_AUTH_MET
   process.env.SN_OAUTH_CLIENT_SECRET = 'cs3cret-must-not-appear';
   process.env.SN_CLIENT_CERT = certPath;
   process.env.SN_CLIENT_KEY = keyPath;
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-mtls-bogus-home-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-mtls-bogus-home-'));
   clearServiceNowSecretsCache();
 
   try {
@@ -302,7 +308,7 @@ test('resolveServiceNowSecrets: explicit SN_AUTH_METHOD=api-key resolves with th
   process.env.SN_AUTH_METHOD = 'api-key';
   process.env.SN_API_KEY = 'my-api-key';
   process.env.SN_API_KEY_HEADER = 'x-custom-key';
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-apikey-home-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-apikey-home-'));
   clearServiceNowSecretsCache();
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-apikey-'));
@@ -322,7 +328,7 @@ test('resolveServiceNowSecrets: explicit SN_AUTH_METHOD=api-key without SN_API_K
 
   process.env.SN_INSTANCE = 'dev1.service-now.com';
   process.env.SN_AUTH_METHOD = 'api-key';
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-apikey-missing-home-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-apikey-missing-home-'));
   clearServiceNowSecretsCache();
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-apikey-missing-'));
@@ -344,7 +350,7 @@ test('resolveServiceNowSecrets: oauth-client-credentials method resolves without
   process.env.SN_AUTH_METHOD = 'client-credentials';
   process.env.SN_OAUTH_CLIENT_ID = 'cid';
   process.env.SN_OAUTH_CLIENT_SECRET = 'csecret';
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-cc-home-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-cc-home-'));
   clearServiceNowSecretsCache();
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-cc-'));
@@ -366,7 +372,7 @@ test('resolveServiceNowSecrets: unrecognized SN_AUTH_METHOD is rejected, not sil
   process.env.SN_AUTH_METHOD = 'totally-bogus-method';
   process.env.SN_USER = 'admin';
   process.env.SN_PASSWORD = 'secret';
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-bogus-home-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-bogus-home-'));
   clearServiceNowSecretsCache();
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-bogus-'));
@@ -393,7 +399,7 @@ test('resolveServiceNowSecrets: implicit oauth-password inferred when client id+
   process.env.SN_PASSWORD = 'secret';
   process.env.SN_OAUTH_CLIENT_ID = 'cid';
   process.env.SN_OAUTH_CLIENT_SECRET = 'csecret';
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-oauthpw-home-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-oauthpw-home-'));
   clearServiceNowSecretsCache();
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-oauthpw-'));
@@ -409,7 +415,7 @@ test('resolveServiceNowSecrets: implicit oauth-password inferred when client id+
 test('resolveServiceNowSecrets: reads instance from a nested "servicenow" object in secrets.json', () => {
   const snap = snapshotEnv();
   clearAllRelevantEnv();
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-nested-home-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-nested-home-'));
   clearServiceNowSecretsCache();
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-nested-'));
@@ -442,7 +448,7 @@ test('resolveServiceNowSecrets: reads instance from a nested "servicenow" object
 test('resolveServiceNowSecrets: never pairs one instance with credentials a provider holds for another', () => {
   const snap = snapshotEnv();
   clearAllRelevantEnv();
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-pairing-home-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-pairing-home-'));
   clearServiceNowSecretsCache();
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-pairing-'));
   const providers = [
@@ -470,7 +476,7 @@ test('resolveServiceNowSecrets: never pairs one instance with credentials a prov
 test('resolveServiceNowSecrets: malformed secrets.json is ignored (falls through to a later provider)', () => {
   const snap = snapshotEnv();
   clearAllRelevantEnv();
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-badjson-home-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-badjson-home-'));
   process.env.SN_INSTANCE = 'fallback.service-now.com';
   process.env.SN_USER = 'fallback-user';
   process.env.SN_PASSWORD = 'fallback-pass';
@@ -498,7 +504,7 @@ test('resolveServiceNowSecrets: secrets-file provider parse failure is logged an
   const snap = snapshotEnv();
   clearAllRelevantEnv();
   const tempHome = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-badjson-fallthrough-'));
-  process.env.HOME = tempHome;
+  process.env.USERPROFILE = process.env.HOME = tempHome;
   clearServiceNowSecretsCache();
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-badjson-fallthrough-dir-'));
@@ -523,7 +529,7 @@ test('resolveServiceNowSecrets: auth store with an active instance but no stored
   const snap = snapshotEnv();
   clearAllRelevantEnv();
   const tempHome = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-activenocreds-'));
-  process.env.HOME = tempHome;
+  process.env.USERPROFILE = process.env.HOME = tempHome;
   clearServiceNowSecretsCache();
 
   const syncronaDir = path.join(tempHome, '.syncrona');
@@ -546,7 +552,7 @@ test('resolveServiceNowSecrets: auth store with an active instance but no stored
 test('resolveServiceNowSecrets: SYNCRONA_SECRETS_FILE env var overrides the default secrets.json path', () => {
   const snap = snapshotEnv();
   clearAllRelevantEnv();
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-override-home-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-override-home-'));
   clearServiceNowSecretsCache();
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-override-'));
@@ -581,7 +587,7 @@ test('getServiceNowConfig caches the resolved config per projectDir until cleare
   process.env.SN_INSTANCE = 'cache1.service-now.com';
   process.env.SN_USER = 'u1';
   process.env.SN_PASSWORD = 'p1';
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-cache-home-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-cache-home-'));
   clearServiceNowSecretsCache();
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-cache-'));
@@ -608,10 +614,8 @@ test('getServiceNowConfig caches the resolved config per projectDir until cleare
 // ---------------------------------------------------------------------------
 
 function writeEncryptedCredential(credentialsDir, instance, creds) {
-  const salt = 'syncrona-credential-store-v1';
-  const key = scryptSync(`${os.hostname()}:${os.userInfo().username}:${salt}`, salt, 32);
   const iv = randomBytes(16);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const cipher = createCipheriv('aes-256-gcm', fixtureKey, iv);
   const encrypted = Buffer.concat([
     cipher.update(JSON.stringify(creds), 'utf8'),
     cipher.final(),
@@ -626,7 +630,7 @@ function writeEncryptedCredential(credentialsDir, instance, creds) {
 
 test('loadAuthStoreProfile returns null for an empty/blank instance name', () => {
   const snap = snapshotEnv();
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-profile-empty-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-profile-empty-'));
   try {
     assert.equal(loadAuthStoreProfile(''), null);
     assert.equal(loadAuthStoreProfile('   '), null);
@@ -637,7 +641,7 @@ test('loadAuthStoreProfile returns null for an empty/blank instance name', () =>
 
 test('loadAuthStoreProfile returns null when no credentials exist for the instance', () => {
   const snap = snapshotEnv();
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-profile-missing-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-profile-missing-'));
   try {
     assert.equal(loadAuthStoreProfile('nonexistent.service-now.com'), null);
   } finally {
@@ -648,7 +652,7 @@ test('loadAuthStoreProfile returns null when no credentials exist for the instan
 test('loadAuthStoreProfile returns a valid profile from the encrypted credential store', () => {
   const snap = snapshotEnv();
   const tempHome = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-profile-ok-'));
-  process.env.HOME = tempHome;
+  process.env.USERPROFILE = process.env.HOME = tempHome;
 
   const syncronaDir = path.join(tempHome, '.syncrona');
   const credentialsDir = path.join(syncronaDir, 'credentials');
@@ -675,7 +679,7 @@ test('loadAuthStoreProfile returns a valid profile from the encrypted credential
 test('loadAuthStoreProfile returns null when the stored credential is missing a required field', () => {
   const snap = snapshotEnv();
   const tempHome = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-profile-partial-'));
-  process.env.HOME = tempHome;
+  process.env.USERPROFILE = process.env.HOME = tempHome;
 
   const syncronaDir = path.join(tempHome, '.syncrona');
   const credentialsDir = path.join(syncronaDir, 'credentials');
@@ -744,7 +748,7 @@ function withServiceNowEnv(fn) {
   process.env.SN_INSTANCE = 'crud-test.service-now.com';
   process.env.SN_USER = 'admin';
   process.env.SN_PASSWORD = 'secret';
-  process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-crud-home-'));
+  process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-core-crud-home-'));
   clearServiceNowSecretsCache();
   clearTokenManagerCache();
   clearDispatcherCache();

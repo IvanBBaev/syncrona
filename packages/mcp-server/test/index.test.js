@@ -4,7 +4,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createCipheriv, randomBytes, scryptSync } = require('node:crypto');
+const { createCipheriv, randomBytes } = require('node:crypto');
+
+// Each node:test file runs in its own process. Pin a temporary key before
+// importing the store, which caches its selection on the first read.
+const fixtureKey = randomBytes(32);
+process.env.SYNCRONA_STORE_KEY = fixtureKey.toString('hex');
 const { execFileSync } = require('node:child_process');
 
 const {
@@ -188,22 +193,30 @@ test('resolveServiceNowSecrets reads credentials from secrets file when env is e
   process.env.HOME = old.HOME;
 });
 
-test('resolveServiceNowSecrets reads credentials from auth store when env is empty', () => {
+test('resolveServiceNowSecrets reads credentials from auth store when env is empty', (t) => {
   const old = {
     SN_INSTANCE: process.env.SN_INSTANCE,
     SN_USER: process.env.SN_USER,
     SN_PASSWORD: process.env.SN_PASSWORD,
     SYNCRONA_SECRETS_FILE: process.env.SYNCRONA_SECRETS_FILE,
+    USERPROFILE: process.env.USERPROFILE,
     HOME: process.env.HOME,
   };
 
+  t.after(() => {
+    for (const [name, value] of Object.entries(old)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
   delete process.env.SN_INSTANCE;
   delete process.env.SN_USER;
   delete process.env.SN_PASSWORD;
   delete process.env.SYNCRONA_SECRETS_FILE;
 
   const tempHome = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-auth-store-'));
-  process.env.HOME = tempHome;
+  t.after(() => fs.rmSync(tempHome, { recursive: true, force: true }));
+  process.env.USERPROFILE = process.env.HOME = tempHome;
 
   const syncronaDir = path.join(tempHome, '.syncrona');
   const credentialsDir = path.join(syncronaDir, 'credentials');
@@ -216,10 +229,8 @@ test('resolveServiceNowSecrets reads credentials from auth store when env is emp
     'utf-8'
   );
 
-  const salt = 'syncrona-credential-store-v1';
-  const key = scryptSync(`${os.hostname()}:${os.userInfo().username}:${salt}`, salt, 32);
   const iv = randomBytes(16);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const cipher = createCipheriv('aes-256-gcm', fixtureKey, iv);
   const encrypted = Buffer.concat([
     cipher.update(
       JSON.stringify({
@@ -245,12 +256,6 @@ test('resolveServiceNowSecrets reads credentials from auth store when env is emp
   assert.equal(cfg.instance, instance);
   assert.equal(cfg.user, 'store-user');
   assert.equal(cfg.password, 'store-pass');
-
-  process.env.SN_INSTANCE = old.SN_INSTANCE;
-  process.env.SN_USER = old.SN_USER;
-  process.env.SN_PASSWORD = old.SN_PASSWORD;
-  process.env.SYNCRONA_SECRETS_FILE = old.SYNCRONA_SECRETS_FILE;
-  process.env.HOME = old.HOME;
 });
 
 test('evaluateToolPolicy enforces environment and tool rules', () => {

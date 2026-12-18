@@ -12,8 +12,8 @@
  * keychain (DEFAULT backend; needs the optional @napi-rs/keyring, opt out with
  * SYNCRONA_USE_KEYCHAIN=0) > the legacy machine-derived key. When the keychain
  * or @napi-rs/keyring is unavailable the resolver falls back to the
- * machine-derived key automatically, and reads retry with it so stores written
- * before D5 keep decrypting. The machine-derived key is only obfuscation-grade —
+ * machine-derived key automatically. Once a strong key is selected, legacy
+ * files require explicit rewrapping. The machine-derived key is only obfuscation-grade —
  * anyone able to run as the same user on the same host can decrypt files written
  * with it; the keychain (now default) or an explicit key gives real at-rest
  * protection. See the core README "Credential storage security" section.
@@ -319,8 +319,7 @@ function releaseProvisionLock(): void {
  * each write its own random key, and the second write silently overwrites the
  * first — every credential file already encrypted with the overwritten key
  * becomes PERMANENTLY undecryptable once that process exits, because a random
- * key exists nowhere else and decryptStored only retries the
- * deterministic machine key. So the generate+set runs under a cross-process
+ * key exists nowhere else. So the generate+set runs under a cross-process
  * lock with a re-read after acquiring it: the loser of the race adopts the
  * winner's key instead of clobbering it. If the lock cannot be acquired, fall
  * back to the machine key (return null) — it is deterministic, so anything
