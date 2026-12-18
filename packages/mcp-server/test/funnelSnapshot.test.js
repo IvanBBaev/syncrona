@@ -74,3 +74,21 @@ test('arguments are validated and bad usage exits 2', () => {
   assert.equal(run.status, 2);
   assert.match(run.stderr, /usage:/);
 });
+
+test('monthly snapshots separate legacy weekly counts, missing metrics and reported zeros', async () => {
+  const calls = [];
+  const current = await mod.collect('IvanBBaev/syncrona', endpoint => {
+    if (endpoint.endsWith('/referrers')) return [{ referrer: 'docs', count: 4, uniques: 2 }];
+    if (endpoint.endsWith('/paths')) throw new Error('unavailable');
+    return {};
+  }, async name => { calls.push(name); return name.endsWith('mirror') ? 8 : 10; });
+  assert.equal(calls.length, 4);
+  current.manual = mod.parseArgs(['--interviews', '0', '--minutes', '12']).manual;
+  const report = mod.renderReport(current, snapshot());
+  assert.match(report, /syncrona \| 10 \| —/);
+  assert.match(report, /minimum\): 8/);
+  assert.match(report, /Completed interviews \| 0/);
+  assert.match(report, /docs.*4 views/);
+  assert.equal(current.paths, null);
+  assert.throws(() => mod.parseArgs(['--pilots', '-1']));
+});

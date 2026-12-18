@@ -57,23 +57,8 @@ workflow, hook with AI.
 3. **Content** (blog + demo) to compound discovery on the AI wave.
 4. **Broad launch** (Show HN / wider) only once quickstart + support hold up.
 
-## Post-launch metrics (tie to KPIs in BUSINESS_ANALYSIS §7)
+## Measuring adoption
 
-npm weekly downloads · install→first-`push` activation rate · 30/90-day
-retention · GitHub stars/issues/external PRs · interview-sourced qualitative fit.
-
-Read the public counters weekly with `node scripts/funnel-snapshot.mjs`. It
-appends to a local file and publishes nothing; the project has no telemetry.
-
-| Metric | Baseline 2026-10-31 | Target 90 days after `v1.3.0` |
-|---|---:|---:|
-| npm downloads per week, `syncrona` | 36 | 150 |
-| npm downloads per week, `@syncrona/mcp-server` | 63 | 200 |
-| GitHub stars | 3 | 30 |
-| External issues or pull requests | 0 | 5 |
-| Demand interviews completed | 0 | 5 |
-| Brownfield pilots completed | 0 | 1 |
-
-The targets are starting judgments, not forecasts: revise them after the
-interviews. Download counts include CI and mirrors, so read the trend, not the
-absolute number.
+Use the [release KPI sheet](../ROADMAP.md#release-kpis) for targets and
+definitions. Run `node scripts/funnel-snapshot.mjs --no-write` for a preview.
+Only add verified, anonymized counts. Downloads include automated clients.

@@ -465,13 +465,24 @@ Homebrew tap, a native Windows installer, the SSO auth-code grant and SDK-F4 (D1
 - Node 24 is green in CI;
 - the core write loop is live-verified on at least two release families, on personal PDIs (D6).
 
-**KPIs** (internal; checkpoint 2026-12-15):
+### Release KPIs
 
-- npm downloads per month: 300;
-- brownfield activations reported: 5;
-- validation interviews: 5;
-- design-partner pilots: 1;
-- time-to-first-push on a cold PDI: ≤ 10 min.
+Checkpoint 2026-12-15. Keep measurements in the local snapshot file.
+Omitted manual figures are unknown. Use zero only for an observed zero.
+
+| Metric | Target | Source |
+| --- | ---: | --- |
+| CLI downloads in the last month | 300 | npm point API for syncrona |
+| Reported brownfield activations | 5 | --activations |
+| Completed interviews | 5 | --interviews |
+| Design-partner pilots | 1 | --pilots |
+| Cold PDI minutes to first successful push | ≤ 10 | --minutes |
+
+Run `node scripts/funnel-snapshot.mjs` weekly, adding the verified counts
+as integer flags. Use `--no-write` to preview. The snapshot also records
+monthly MCP, mirror and Fluent downloads and GitHub traffic when available.
+The smaller optional package count is an automation proxy. It cannot
+establish human usage. Do not compare legacy weekly totals with monthly figures.
 
 ## Holistic analysis 2026-11-01 — follow-up plan
 

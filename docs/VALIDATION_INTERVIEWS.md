@@ -29,6 +29,13 @@ Test four hypotheses, in order of importance:
 - Shut up and listen. Record (with consent) or take verbatim notes.
 - ~30 minutes.
 
+## Consent
+
+Explain the research purpose and who can read the notes. Ask permission to
+take anonymized notes and separately ask before recording. Respect refusals
+and deletion requests. Avoid instance identifiers, customer code, personal
+data and credentials. Agree on retention before starting.
+
 ## Script
 
 **Warm-up**
@@ -37,48 +44,24 @@ Test four hypotheses, in order of importance:
 **Problem discovery (hypothesis 1)**
 2. Walk me through the last time you edited and moved a scoped-app change from
    dev to a higher environment. What did each step look like?
-3. Where did that hurt most? What wastes the most time or causes the most rework?
-4. How do you do code review and version control for scoped code today?
+3. Which steps worked well? What, if anything, took longer than expected?
+4. How was the last change reviewed and versioned?
+5. Which tools did you use and why?
+6. Tell me about the last time the team evaluated a different workflow.
+7. What authentication and storage policies applied?
+8. Who decided whether the team could adopt it?
+9. How do you handle changes made by others during a deployment?
+10. Where, if anywhere, did AI tools participate? What information could they access?
+11. How did the team evaluate cost, support and purchasing?
+12. What next step, if any, would be useful to you?
 
-**Current alternative (hypothesis 2)**
-5. What tools do you use for this now — Studio's Git, update sets, scripts,
-   another CLI, something else? What do you like / hate about it?
+## Private interview log
 
-**Switching & must-haves (hypotheses 3 & 4)**
-6. If you could edit ServiceNow code locally in VS Code with Git, build, and CI —
-   what would have to be true for you to actually adopt it on a real project?
-7. On authentication: which methods does your org allow for a developer tool —
-   Basic, OAuth, API keys, mutual TLS? Is **SSO a hard requirement**? What about
-   storing credentials?
-8. Who decides on dev tooling in your team, and what would block adoption
-   (security review, support/SLA, ServiceNow version, procurement)?
+Keep a separate copy outside the repository. Record unknowns explicitly.
 
-**Brownfield and safety**
-8a. Which existing scoped app would you least want to break? Is it in source
-    control today, and if not, what stopped you?
-8b. What would a tool have to refuse to do before you let it push to that app
-    (instance changes it would overwrite, out-of-scope records, the Default
-    update set, mass deletes)?
-
-**AI/MCP (the wedge — gauge, don't oversell)**
-9. If an AI assistant could see your scope's metadata, dependencies, and impact
-   before a change — is that interesting, a gimmick, or a security non-starter?
-   Where would your data-governance team push back?
-
-**Willingness to pay (BA5)**
-10. If a tool reliably saved your team [their stated pain] — is that something a
-    team like yours would pay for (support/enterprise), or only adopt if free?
-
-**Close**
-11. Who else should I talk to? Would you try an early version and give feedback?
-
-## Logging results (so it informs the roadmap)
-
-For each interview capture: persona, top pain (verbatim), current alternative,
-the #1 must-have, SSO required (Y/N), AI reaction, WTP signal, would-pilot
-(Y/N). After 5, look for the **pattern** — a repeated pain + repeated must-have
-is your validated wedge; tie the roadmap and `BUSINESS_ANALYSIS.md` §3 value
-hypotheses to it.
+| Session code | Consent and deletion date | Role | Last change and tools | Unprompted pain | Required controls | Pilot decision | Evidence against assumptions |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | | |
 
 ## Decision gate
 
@@ -94,7 +77,7 @@ hypotheses to it.
 Pick an interviewee with a real, existing scoped app and a sub-production
 instance. Start on read-only steps; the pilot partner runs every write.
 
-1. `syncrona init`, then `syncrona download` on the existing scope.
+1. Run `syncrona init` and select the existing scope. Confirm the downloaded files.
 2. Commit the result to their Git and run `syncrona status`.
 3. Make one small change and run `syncrona push --dry-run`, then `syncrona push`.
 4. Change the same record on the instance and confirm the next push is refused.
