@@ -144,7 +144,7 @@ describe("nativeBuild golden output (SDK 4.13 probe)", () => {
       success: true,
       errors: [],
       warnings: [
-        "src/fluent/batch1.now.ts:39:1 - ACLs must have at least one of the following: roles, security_attribute, condition, or script",
+        `${path.join("src", "fluent", "batch1.now.ts")}:39:1 - ACLs must have at least one of the following: roles, security_attribute, condition, or script`,
       ],
     });
 
