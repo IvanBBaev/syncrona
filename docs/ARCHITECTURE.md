@@ -86,10 +86,10 @@ security primitive at the bottom of the graph has to be auditable on its own.
 Both rules are machine-enforced (`types-is-leaf`, `redaction-is-leaf` in
 `.dependency-cruiser.cjs`).
 
-**Two HTTP clients by design.** The CLI uses axios (+ rate limit, one-shot
-process); the MCP server uses native `fetch` (long-lived process, per-status
-backoff). They are deliberately not merged — instead, every policy they must
-agree on lives in `@syncrona/sn-transport`:
+**HTTP boundaries.** The CLI uses axios, MCP uses fetch and undici,
+and the mirror, Fluent and Jira adapters have separate request paths.
+Check retry, proxy and authentication behavior in each adapter.
+The CLI and MCP share policy helpers from `@syncrona/sn-transport`:
 
 - retryable HTTP statuses (408/425/429/5xx),
 - endpoint-not-found statuses (400/403/404 — "table or record not available to this user, skip it"),
@@ -137,11 +137,17 @@ sequenceDiagram
     Dev->>CLI: syncrona push [--diff main] [--ci]
     CLI->>SN: checkConnection (5s preflight)
     CLI->>CLI: resolve file list (target | git diff | full src)
-    CLI->>CP: load checkpoint — offer resume of failed records
-    CLI->>Lock: acquire (EEXIST → stale check → retry once)
-    CLI->>Dev: confirm "overwrite code in instance?" (skipped with --ci)
-    Note over CLI,CP: checkpoint written ONLY after confirmation (CR5)
-    CLI->>CP: write {attempted, failed=attempted}
+    CLI->>Lock: acquire before planning
+    CLI->>CP: check instance, attempted records and fingerprints
+    CLI->>SN: plan prune and check scope and counters
+    CLI->>Dev: confirm selected actions unless running in CI
+    CLI->>SN: select and verify the application update set
+    CLI->>CP: record attempted writes
+    CLI->>SN: create or adopt records if requested
+    CLI->>SN: preflight PATCHes and recheck approved deletions
+    opt No blocking refusal
+        CLI->>SN: DELETE eligible records
+    end
     loop per record (pushConcurrency, default 10)
         CLI->>Build: build fields via plugin rules
         CLI->>SN: PATCH table/sys_id (retry: network+5xx only, CR15)
@@ -149,6 +155,9 @@ sequenceDiagram
     CLI->>CP: write {succeeded, failed} — cleared when all succeeded
     CLI->>Lock: release (always, via finally — CR6)
 ```
+
+The collaboration lock coordinates processes in one checkout only. Across
+checkouts, use Git review and remote counter checks.
 
 Recovery semantics: an interrupted push leaves `sync.push.checkpoint.json`;
 the next push offers to resume only the failed records. A stale lock
@@ -324,7 +333,7 @@ Every tool family is one `ToolHandlerModule` in `TOOL_HANDLER_MODULES`:
 
 1. **stdout belongs to JSON-RPC** in the MCP server; anything human-readable
    goes to stderr.
-2. **Both HTTP clients consume `@syncrona/sn-transport`** for prefix order,
+2. **CLI and MCP consume `@syncrona/sn-transport`** for prefix order,
    retry statuses, endpoint-not-found statuses, error classification and
    on-disk record naming; never re-hardcode them.
 3. **Secret detection lives only in `@syncrona/redaction`.** Anything that

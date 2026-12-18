@@ -6,8 +6,7 @@
 
 ## Positioning
 
-> **"Treat ServiceNow code like real application code — versioned, testable,
-> automatable, and AI-analyzable, from your own editor."**
+> Bring existing ServiceNow scoped apps into Git as editable files. Use the same CLI for now-sdk and Fluent projects.
 
 The durable hook is the **workflow** (local-first Git + multi-scope CLI + build
 pipeline); the **AI/MCP** layer is the timely attention-grabber. Lead with
@@ -44,7 +43,8 @@ workflow, hook with AI.
 - [ ] **Demand validated** — ≥5 SI/dev interviews confirm the pain + willingness
   to switch (`docs/VALIDATION_INTERVIEWS.md`). *Do this before spending on reach.*
 - [ ] IP/legal clear (GPL variant + proprietary-code sign-off — BA8)
-- [ ] Published to npm + Homebrew tap live (`brew install … && init` works)
+- [x] Published to npm
+- [ ] Homebrew tap and installation smoke test
 - [ ] README: value statement on top, 90s demo GIF, quickstart that works cold
 - [ ] `docs/COMPATIBILITY.md` filled with at least one verified ServiceNow release
 - [ ] Support expectations set (`GOVERNANCE.md`); issue templates live

@@ -26,9 +26,11 @@ const CORE_PACKAGE_JSON = 'packages/core/package.json';
 const STATUS_DOCS = [
   'SECURITY.md',
   'SUPPORT.md',
+  'CONTRIBUTING.md',
   'GOVERNANCE.md',
   'ROADMAP.md',
   'docs/PRODUCT_STATE.md',
+  'docs/ENTERPRISE_READINESS.md',
   'docs/COMPATIBILITY.md',
 ];
 
@@ -64,6 +66,14 @@ function findForbiddenStatus(relativePath, text) {
   const errors = [];
   const lines = text.split('\n');
   lines.forEach((line, i) => {
+    // Historical plans can quote fixed baselines. Current status needs a
+    // reproducible source on the same line whenever a measured number appears.
+    const measured = /\b\d[\d,]*\s+(?:passing|tests?|suites?|(?:audit )?vulnerabilities|advisories)\b|\d+(?:\.\d+)?%\s+(?:lines|branches|coverage)\b|\bcoverage\s*[:=]?\s*\d+(?:\.\d+)?%/i;
+    const source = /https:\/\/github\.com\/[^/]+\/[^/]+\/actions\/runs\/\d+|\bsource:\s*\S+/i;
+    const clean = line.replace(/[*`]/g, '');
+    if (relativePath !== 'ROADMAP.md' && measured.test(clean) && !source.test(clean)) {
+      errors.push(`${relativePath}:${i + 1} needs a CI run link or source for the measured count.`);
+    }
     for (const { pattern, label } of FORBIDDEN_STATUS_PATTERNS) {
       if (pattern.test(line)) {
         errors.push(`${relativePath}:${i + 1} calls the project ${label}; it is on the 1.x line.`);
@@ -172,6 +182,7 @@ if (require.main === module) {
 
 module.exports = {
   validateStatusDrift,
+  findForbiddenStatus,
   runCli,
   STATUS_DOCS,
   CURRENT_VERSION_DOCS,

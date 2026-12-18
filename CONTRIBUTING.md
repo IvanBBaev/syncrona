@@ -22,7 +22,7 @@ remains; `TODO` and `DONE` are the working journals.
 npm run build      # build:deps (credential-store, jira, redaction, sn-transport) + all workspaces
 npm run typecheck  # tsc across core + mcp-server
 npm run lint       # eslint core + mcp-server, --max-warnings=0
-npm run test       # 4786 tests: core jest (1238) + mcp node:test (1696) + mirror jest (1290) + shared (479) + plugins (83)
+npm run test       # workspace test suites, with counts in the test summaries
 npm run check      # the full gate — every link below, in order
 ```
 
@@ -56,7 +56,7 @@ so a local run and a CI run agree:
   first ran, in both directions. It takes the floor **keys** from the two configs
   by `require()`, so the audited set is by construction the enforced set, and it
   fails closed: a missing report, a stale report, a suspected partial report (an
-  annotated file at 0.00% lines against a non-zero annotation — the trace of a
+  annotated file with no covered lines against a non-zero annotation — the trace of a
   filtered `--testPathPatterns` run), a floor with no annotation, or an annotation
   naming a file the report does not contain all exit non-zero rather than
   reporting "no drift". It reuses the reports the two coverage links just
@@ -224,19 +224,16 @@ the server do real work. Two things to know before you add a frame:
 CI runs the same gates plus governance checks (tool-contract hash,
 README/CLAUDE.md docs-drift, release checklist) — on GitHub Actions via
 `.github/workflows/ci.yml` (matrix: ubuntu + macOS), with CodeQL SAST in
-`.github/workflows/codeql.yml` and the owner-gated publish in
+`.github/workflows/codeql.yml` and the guarded publish in
 `.github/workflows/release.yml`.
 
 The core Jest coverage floor is a ratchet in `packages/core/jest.config.cjs`:
-**statements 92 / branches 79 / functions 89 / lines 92** globally, two tree-wide
-globs at **81 lines / 67 branches** that catch any file drifting far below its
-neighbours, plus per-file floors for the highest-risk modules (a global-only floor
-lets one weak file hide behind the tree average). All of them are set just under
-the measured baseline; raise, never lower. Each floor records its measurement
+global thresholds, tree-wide globs and per-file floors protect different levels of the codebase.
+Use that configuration for current thresholds. Raise, never lower. Each floor records its measurement
 inline as `// measured L/B`, and those comments are machine-checked from both
 sides: GATE-3 asserts the floor sits under its annotation and within the allowed
 headroom, `test:coverage:annotations` asserts the annotation still equals reality.
-Two mcp-server entries carry a second reading in the `(also L / B: cause)` form
+Some mcp-server entries carry a second reading in the `(also L / B: cause)` form
 described above; both floor audits read the first pair only, which is why that
 pair must be the lower of the two.
 
@@ -302,9 +299,7 @@ to submit it under that license. There is no separate CLA.
 - **Command tables drift-checked:** changing the CLI surface requires updating
   README and CLAUDE.md in the same change, or CI fails.
 - **Destructive CLI actions confirm first** and support `--dry-run`/`--ci`.
-- **Security:** never commit `.env` / credentials. Both `npm audit --omit=dev`
-  and the full-tree `npm audit` should stay at 0 vulnerabilities — fix, or
-  document the exception in
+- **Security:** never commit `.env` / credentials. Review findings and document accepted risks in
   [SECURITY.md](SECURITY.md#dependency-audit-posture). CI gates shipped code at
   `--audit-level=moderate` and the dev tree at `--audit-level=high`.
 - Tests must be order-independent: restore `global.fetch`, close servers in

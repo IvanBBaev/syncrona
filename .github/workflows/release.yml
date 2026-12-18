@@ -2,12 +2,9 @@ name: Release
 
 # Publishes the @syncrona/* packages to npm with build provenance.
 #
-# OWNER-GATED: this workflow stays dormant until the owner decisions land
-# (IP/provenance clearance, repo public, npm scope ownership + 2FA). To enable:
-#   1. Claim the @syncrona scope on npm and enable 2FA (automation token).
-#   2. Add the token as the NPM_TOKEN repository secret.
-#   3. Run via "Run workflow" (workflow_dispatch) or push a v* tag.
-# Provenance requires `id-token: write` and a public repo (npm attestations).
+# Use npm trusted publishing with the publish job's OIDC identity. Configure
+# the package trust relationship and environment before a release. A manual
+# rehearsal verifies the artifacts without publishing versions or tags.
 #
 # gap-analysis D5: manual dispatch defaults to a DRY-RUN rehearsal — full
 # validation runs, then `npm publish --dry-run` for every packed tarball

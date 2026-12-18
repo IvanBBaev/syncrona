@@ -25,7 +25,7 @@ require a vendor support SLA.
 
 - **Best-effort, no SLA.** This is volunteer open source. There is no guaranteed
   response or fix time.
-- **Channels:** GitHub Issues (bugs/features) and Discussions (questions). Use
+- **Channels:** GitHub Issues for bugs, features and questions. Use
   the issue/feature templates. Security reports go through `SECURITY.md`
   (private), **never** a public issue.
 - **Response targets (aspirational, not contractual):** acknowledge new
@@ -42,7 +42,7 @@ require a vendor support SLA.
   merged. Every link of that chain also runs in CI —
   `packages/mcp-server/test/ciCheckChain.test.js` fails the build if one does
   not, so the local gate and the CI gate cannot drift apart.
-- `main` is protected: PRs require the CI checks to pass.
+- `main` requires CI checks for ordinary contributors. Administrators can push directly. Verify the checks on the resulting commit.
 
 ## How decisions are made
 
@@ -56,8 +56,7 @@ require a vendor support SLA.
 
 ## Releasing
 
-Releases use Changesets and are **owner-gated** (npm scope ownership + 2FA, IP
-clearance) — see `.github/workflows/release.yml`. Versions move in lockstep
+Releases use Changesets and a guarded publishing workflow — see `.github/workflows/release.yml`. Versions move in lockstep
 across the `@syncrona/*` packages.
 
 Before anything is built, `scripts/release-guard.mjs` refuses a run that must

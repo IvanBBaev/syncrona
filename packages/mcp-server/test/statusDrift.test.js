@@ -41,11 +41,13 @@ function makeTree(overrides = {}) {
       packages: { '': { version: '1.2.0' } },
     }),
     'SECURITY.md': CLEAN_SECURITY,
+    'CONTRIBUTING.md': '# Contributing',
     'SUPPORT.md': '# Support\n\nA stable (`1.x`) project.\n',
     'GOVERNANCE.md': '# Governance\n\nStable (`1.x`), single-maintainer.\n',
     'ROADMAP.md': '# Roadmap\n\n- **Current version:** `1.2.0` — tagged.\n',
     'docs/PRODUCT_STATE.md': '# State\n\n> **Current version:** `1.2.0` (tagged).\n',
     'docs/COMPATIBILITY.md': '# Compatibility\n',
+    'docs/ENTERPRISE_READINESS.md': '# Readiness',
     ...overrides,
   };
   for (const [relativePath, content] of Object.entries(files)) {
@@ -169,4 +171,12 @@ test('ER-10: sync-root-version copies the core version into the root and the loc
 test('ER-10: version-packages runs the root sync after changeset version', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
   assert.equal(pkg.scripts['version-packages'], 'changeset version && node scripts/sync-root-version.mjs');
+});
+
+test('current measured test, coverage and audit claims require evidence', () => {
+  const { findForbiddenStatus } = require('../scripts/check-status-drift.js');
+  for (const claim of ['**900 tests**', 'Branch coverage: 98.2%', '0 vulnerabilities', '12 advisories']) {
+    assert.equal(findForbiddenStatus('SECURITY.md', claim).length, 1);
+    assert.deepEqual(findForbiddenStatus('SECURITY.md', claim + ' https://github.com/a/b/actions/runs/123'), []);
+  }
 });

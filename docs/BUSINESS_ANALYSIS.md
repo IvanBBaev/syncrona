@@ -2,7 +2,7 @@
 
 > Author lens: Business Analyst (BABOK-aligned). Companion to the engineering
 > docs ([ARCHITECTURE.md](ARCHITECTURE.md), [PRODUCT_STATE.md](PRODUCT_STATE.md)).
-> Last updated: 2026-08-17. This document is the product/market source of truth;
+> Original assessment dated 2026-08-17. Use ROADMAP.md for current delivery status. This document is the product/market source of truth;
 > the engineering `TODO`/`DONE` track delivery against it.
 
 ## 1. Product vision
@@ -14,9 +14,7 @@ them edit, version, build, analyze, and deploy scoped-app code with standard
 software-engineering practices, **unlike** Studio's built-in Git, **our product**
 needs no companion scoped app on the instance and adds an AI/MCP layer for metadata, dependency, and impact analysis.
 
-One-line value statement (use at the top of README/landing):
-**"Treat ServiceNow code like real application code — versioned, testable,
-automatable, and AI-analyzable — from your own editor."**
+Bring existing ServiceNow scoped apps into Git as editable files. Use the same CLI for now-sdk and Fluent projects.
 
 ## 2. Target users (personas) & ICP
 
@@ -53,6 +51,7 @@ with early adopters (each needs a baseline + after measurement):
 
 | Alternative | Strengths | Where SyncroNow AI wins | Where it must catch up |
 |---|---|---|---|
+| **ServiceNow SDK (now-sdk / Fluent)** | Author application metadata as code | Pull existing records into files without a rewrite | Defer native SDK compilation to the SDK |
 | **ServiceNow Studio + native Git** | First-party, supported, OAuth/SSO | Local editor, build pipeline (TS/Babel/Webpack), AI/MCP analysis, multi-scope CLI | First-party trust, OAuth/SSO, support SLA |
 | **Bespoke scripts / update sets** | Zero tooling cost | Repeatable, documented, testable, automatable | "Already works for us" inertia |
 
@@ -92,24 +91,21 @@ AI layer that understands your scope.* Publish this as a one-page comparison.
 - FR-3 Multi-instance / profiles — **have** (login/use/instances, profiles).
 - FR-4 AI/MCP analysis (metadata, dependency, impact, docs) — **have** (~60 tools).
 - FR-5 Diagnostics (status, doctor, check-env) — **have**.
-- FR-6 **OAuth 2.0 / SSO auth** — **CLI done** (OAuth 2.0 password grant via SN_OAUTH_*; G1); MCP server + full SSO remain a follow-up.
-- FR-7 Download progress/resume — **GAP (G3)**.
+- FR-6 OAuth password grant is available on CLI and MCP. Validate SSO requirements separately.
+- FR-7 See [product state](PRODUCT_STATE.md) for download and recovery support.
 
-### Non-functional (have / gap)
-- NFR-1 Quality gates / tests — **have** (188 tests, gates, audit=0).
-- NFR-2 Cross-platform — **partial** (macOS/Linux; Windows needs WSL — DX1).
-- NFR-3 Secure credential storage — **partial/weak** (machine-key obfuscation;
-  Basic auth). Enterprise NFR not met.
-- NFR-4 Supportability — **GAP** (no SLA, no support channel, bus factor 1).
-- NFR-5 Distribution / install ease — **partial (D5)**: npm publish done (0.9.1
-  live with provenance) and the OS keychain is the default key backend; Homebrew
-  tap and native Windows remain.
-- NFR-6 ServiceNow version compatibility statement — **GAP**.
+### Non-functional requirements
+- NFR-1 Run `npm run check` and both [audit gates](../SECURITY.md#dependency-audit-posture) on the candidate commit.
+- NFR-2 Linux and macOS have required checks. Windows support is best effort.
+- NFR-3 Prefer the keychain or a managed key. Verify the source with `syncrona doctor`. Machine-derived storage provides limited protection.
+- NFR-4 Use GitHub Issues for support and the private reporting process in SECURITY.md for sensitive issues. No SLA applies.
+- NFR-5 npm distribution is available. Homebrew and a native Windows installer remain open.
+- NFR-6 Review the [compatibility matrix](COMPATIBILITY.md) and obtain evidence on the target family.
 
-## 7. Success metrics (KPIs) — to instrument
+## 7. Success metrics (KPIs)
 
-The project currently has **no business KPIs** ("readiness 8.5/10" is an internal
-self-score). Proposed starter KPI set:
+The [release KPI sheet](../ROADMAP.md#release-kpis) defines the current targets.
+The broader measures below are research proposals.
 
 | Goal | KPI | Source |
 |---|---|---|
@@ -125,7 +121,7 @@ off by default. Until then, run structured user interviews (§11).
 
 ## 8. Roadmap prioritized by business value (MoSCoW)
 
-Re-frames the engineering backlog (D5, G1–G17, DX1–DX24) by **adoption impact**,
+Historical priorities. See [the roadmap](../ROADMAP.md) for delivery status. This list groups the original backlog (D5, G1–G17, DX1–DX24) by **adoption impact**,
 not technical risk.
 
 - **Must (unlock the addressable market):**
@@ -150,10 +146,10 @@ not technical risk.
 | ID | Risk | Impact | Likelihood | Mitigation |
 |---|---|---|---|---|
 | **R1** | **Provenance / IP** — ownership and clearance to distribute the code publicly must be confirmed before a public release. | High (legal) | Medium | Verify IP ownership and distribution rights **before** any public release; document a clear license/CLA; "ServiceNow" is a trademark of ServiceNow, Inc. — add disclaimer. |
-| R2 | Enterprise auth (Basic only) blocks the paying segment | High | High | Ship OAuth/SSO (G1) before targeting enterprise. |
+| R2 | Enterprise SSO policies may restrict adoption | High | High | Validate supported grants and identity provider requirements with pilot teams. |
 | R3 | Bus factor 1 — single maintainer | High | Medium | Document ownership; recruit co-maintainer; reduce knowledge silos (docs are now good). |
 | R4 | ServiceNow extends native Git, eroding differentiation | Medium | Medium | Lean into the AI/MCP and multi-scope CLI moat; ship fast. |
-| R5 | Weak at-rest credential crypto / data handling | Medium | Medium | OS keychain (AR2); publish data-handling statement (SECURITY.md). |
+| R5 | Weak at-rest credential crypto / data handling | Medium | Medium | Verify the active key and review SECURITY.md with the operator. |
 | R6 | Install friction on non-npm paths | High | Medium (was High) | Retired for npm — `npx syncrona` works since 0.9.1 (2026-08-17). Homebrew tap + native Windows still open under D5. |
 | R7 | Brand fragmentation hurts discoverability | Low | High | Unify on one name across npm/repo/CLI. |
 | R8 | No user-research loop → building the wrong things | Medium | Medium | Run interviews; instrument KPIs; tie roadmap to demand. |

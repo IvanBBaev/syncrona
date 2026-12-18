@@ -5,7 +5,7 @@
 |:--:|:--:|:--:|:--:|:--:|
 <!-- badges:end -->
 
-MCP server package for automating SyncroNow AI + ServiceNow operational tasks from AI chat clients.
+Use an MCP client to inspect an existing ServiceNow scoped app, work on its files in Git and request reviewed changes.
 
 ## What it adds
 
@@ -238,7 +238,7 @@ This repository also includes a ready-to-use config at [../../../.vscode/mcp.jso
   - Executes local Node snippets in a child process — **disabled by default**: the call needs `confirmDestructive: true` *and* the guardrail policy must enable `allowFullNodeAccess` (default `false`), because in-process sandboxing of arbitrary Node code is not a real security boundary
 - `run_workspace_command`
   - Runs a local command (for example `node`, `npm`, `npx`) in the workspace for automation tasks, with a bounded `timeoutMs`
-  - Blocks unsafe shell-interpreter patterns (`bash -c`, `sh -c`, etc.) to reduce command-injection risk; confirmation is **default-deny** — only the bare commands `git`, `ls`, `cat`, `pwd`, `echo` and `syncrona` may run without `confirmDestructive: true` (and even those confirm for mutating `git` / `syncrona` subcommands); anything else, including any command given as a path such as `./git`, always requires it
+  - Checks workspace paths and command arguments. Interpreters and arbitrary executables require host execution opt-in. See the safety policy below.
 - `sn_render_analysis_markdown`
   - Renders unified analysis report into deterministic markdown
 - `sync_unified_change_workflow`
@@ -280,6 +280,13 @@ This repository also includes a ready-to-use config at [../../../.vscode/mcp.jso
 7. AI receives candidate local path(s) and can edit immediately
 8. Build and push using `syncrona build` and `syncrona push`
 
+## Testing a source checkout
+
+From the repository root, run `npm run build:deps` after installing dependencies
+and then `npm --workspace @syncrona/mcp-server test`. The workspace script
+compiles the server and isolates test state. Invoking `node --test` directly
+can exercise stale files in `dist` and bypass the isolation hook.
+
 ## Safety note
 
 `run_workspace_command` blocks unsafe shell interpreter patterns (`bash -c`, `sh -c`, etc.) to reduce command-injection risk.
@@ -288,11 +295,12 @@ All MCP tool handlers are wrapped with a top-level error boundary so failures re
 
 Every tool declares MCP `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). Clients use them to decide when to ask before a call: tools that write, delete or execute are marked `destructiveHint: true`, and only tools that change nothing are marked `readOnlyHint: true`. The hints are advisory for the client; the server-side gates below still apply.
 
-**The safety policy is a guardrail, not a security boundary.** The workspace
-command filter is a deny-list (`rm`, `sudo`, shell interpreters with `-c`,
-shell metacharacters in arguments) and can be bypassed by interpreters or
-tools it does not list (`node -e`, `python -c`, `npx <pkg>` and similar).
-Likewise, the approval metadata accepted by workflow tools
+**The safety policy is a guardrail, not a security boundary.** Read-only commands are subject to path and secret-file checks.
+The CLI has separate rules for writes, credential queries and code execution.
+Interpreters, arbitrary package runners and access outside the workspace
+require `allowFullNodeAccess` and confirmation. See the
+[host access policy](../../SECURITY.md#run_workspace_command-and-host-access).
+The approval metadata accepted by workflow tools
 (`approvalId`/`approvers`) is recorded for audit purposes but is **not
 verified** against any external system. Run the server only with credentials
 and OS permissions you would trust the calling AI agent to hold directly.

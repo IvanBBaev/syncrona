@@ -1,8 +1,8 @@
-# Public 1.0 / Enterprise readiness
+# Enterprise readiness
 
-What it takes to take SyncroNow AI from "alpha-ready" to a **public 1.0** that an
-enterprise can adopt. Companion to [BUSINESS_ANALYSIS.md](BUSINESS_ANALYSIS.md)
-(§10 enterprise gate) and the engineering `TODO`/`DONE`. Status as of 2026-08-25.
+Use the [change approval checklist](COMPATIBILITY.md#change-approval-checklist)
+to assess a target instance. Verify the release revision, permissions and
+update-set behavior on a representative non-production application.
 
 Legend: ✅ done · 🟡 AI-completable (in-repo, scheduled) · 🔴 owner-gated
 (needs an account, a credential, a live instance, or a decision) · ⏸ not
@@ -13,7 +13,7 @@ planned — reopened only when users ask for it (an issue, a pilot requirement).
   stays default (G1).
 - ✅ **OAuth 2.0 (MCP server)** — DONE: `createTokenManager` moved to
   `@syncrona/sn-transport` (shared); `servicenowCore` sends Bearer + refresh on
-  401, Basic fallback, via the same `SN_OAUTH_*` vars (3 mcp tests). The legacy
+  401, Basic fallback, via the same `SN_OAUTH_*` vars. The legacy
   `sys.scripts.do` fallback stays Basic (best-effort; CR22).
 - ✅ **Full ServiceNow auth-method coverage** — DONE: one `SN_AUTH_METHOD`-driven
   layer in `@syncrona/sn-transport`, wired identically into CLI (axios) and MCP
@@ -32,7 +32,7 @@ planned — reopened only when users ask for it (an issue, a pilot requirement).
   keychain (the DEFAULT backend, via the optional `@napi-rs/keyring`; opt out with
   `SYNCRONA_USE_KEYCHAIN=0` on headless CI without a keychain) > the legacy
   machine-derived key (automatic fallback when the keychain / `@napi-rs/keyring` is
-  unavailable, and keeps old files decrypting). The machine-derived fallback stays
+  unavailable). The machine-derived fallback stays
   obfuscation-grade; the keychain default or an explicit key gives real at-rest
   protection.
 - ✅ **Security policy & data-handling** — SECURITY.md (disclosure + what is
@@ -49,7 +49,7 @@ planned — reopened only when users ask for it (an issue, a pilot requirement).
   longer than the 8 KiB scan budget is reported as a secret rather than scanned,
   and the redaction marker embeds a digest of the plaintext so a rotated secret
   still produces a visible diff.
-- ✅ **Dependency audit gate** — both trees are 0 and both are enforced in CI:
+- ✅ **Dependency audit gate** — both thresholds are enforced in CI:
   `npm audit --omit=dev --audit-level=moderate` for shipped code, and
   `npm audit --audit-level=high` for the full tree including dev tooling, plus a
   non-blocking low+moderate report. See
@@ -107,9 +107,8 @@ planned — reopened only when users ask for it (an issue, a pilot requirement).
   matrix row above stays 🔴 until G11 puts it in CI.
 
 ## 4. Quality, CI/CD, governance
-- ✅ **Gates** — `npm run check` green (381 tests: 206 core + 175 mcp); coverage ratchet
-  (core 70/57/61/70, mcp 70% lines+branches); tool-contract + docs-drift +
-  release-checklist gates.
+- **Evidence** — run `npm run check` on the release revision. Retain the
+  package test summaries, coverage gate results and both CI audit reports.
 - ✅ **CI matrix** — GitHub Actions on ubuntu + macOS, full chain + audit gate;
   least-privilege `permissions: contents: read`.
 - ✅ **CI hardening** — least-privilege permissions + GitHub Actions pinned to commit SHAs.

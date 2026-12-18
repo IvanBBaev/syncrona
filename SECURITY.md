@@ -281,11 +281,11 @@ top of it that the model cannot satisfy:
 Both dependency trees are audited on every push and pull request, at different
 thresholds, because they are exposed to different things.
 
-| Tree | Command | Threshold | Blocking | Last measured |
-| --- | --- | --- | --- | --- |
-| Production (shipped) | `npm audit --omit=dev` | `moderate` | yes | **0 vulnerabilities**, 2026-08-25 |
-| Full (production + dev) | `npm audit` | `high` | yes | **0 vulnerabilities**, 2026-08-25 |
-| Full, sub-threshold report | `npm audit --audit-level=low` | `low` | no — informational | **0 vulnerabilities**, 2026-08-25 |
+| Tree | Command | Threshold | Blocking |
+| --- | --- | --- | --- |
+| Production (shipped) | `npm audit --omit=dev` | `moderate` | yes |
+| Full (production + dev) | `npm audit` | `high` | yes |
+| Full, sub-threshold report | `npm audit --audit-level=low` | `low` | no — informational |
 
 **Why production is gated more tightly than dev.** Production dependencies run on
 your machine, in the same process as your ServiceNow credentials, against your

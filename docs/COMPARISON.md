@@ -1,5 +1,7 @@
 # SyncroNow AI vs the alternatives
 
+Bring existing ServiceNow scoped apps into Git as editable files. Use the same CLI for now-sdk and Fluent projects.
+
 A one-page comparison for teams deciding how to manage ServiceNow scoped-app
 code. (Companion to [BUSINESS_ANALYSIS.md](BUSINESS_ANALYSIS.md) §4.)
 
