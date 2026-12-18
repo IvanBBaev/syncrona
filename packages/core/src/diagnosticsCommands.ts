@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { getStoreKeySource } from "@syncrona/credential-store";
 import { Sync } from "@syncrona/types";
 import { promises as fsp, readFileSync } from "fs";
 import { execFileSync } from "child_process";
@@ -127,10 +128,19 @@ function missingCredentialEnvVars(credentials: SNCredentials): string[] {
   return missing;
 }
 
+function logKeySource(): void {
+  try {
+    logger.info(`Credential key source: ${getStoreKeySource()}`);
+  } catch {
+    logger.warn("Credential key source unavailable. Check your store key configuration.");
+  }
+}
+
 export async function statusCommand(
   args: Sync.SharedCmdArgs & { debugCredentials?: boolean }
 ): Promise<StatusSummary> {
   setLogLevel(args);
+  logKeySource();
   const credentials = resolveCredentials(args.instanceProfile);
   const instance = credentials.instance;
   const user = credentials.user;
@@ -290,6 +300,7 @@ async function printCredentialDiagnostics(profile?: string): Promise<void> {
 
 export async function doctorCommand(args: Sync.SharedCmdArgs): Promise<{ ok: boolean; checks: DoctorCheck[] }> {
   setLogLevel(args);
+  logKeySource();
   const checks: DoctorCheck[] = [];
 
   const configPath = ConfigManager.checkConfigPath();

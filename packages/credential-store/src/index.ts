@@ -161,8 +161,7 @@ export function getMachineKey(): Buffer {
  *   3. Machine-derived key — the legacy obfuscation-grade fallback, used
  *      automatically when the keychain / @napi-rs/keyring is unavailable.
  *
- * Reads fall back to the legacy machine key so stores written before this
- * change keep decrypting; the next `login` re-encrypts with the resolved key.
+ * Reads use only the selected key. Legacy migration is an explicit operation.
  * ------------------------------------------------------------------------- */
 
 const STORE_KEY_ENV = "SYNCRONA_STORE_KEY";
@@ -320,7 +319,7 @@ function releaseProvisionLock(): void {
  * each write its own random key, and the second write silently overwrites the
  * first — every credential file already encrypted with the overwritten key
  * becomes PERMANENTLY undecryptable once that process exits, because a random
- * key exists nowhere else and decryptWithFallback only retries the
+ * key exists nowhere else and decryptStored only retries the
  * deterministic machine key. So the generate+set runs under a cross-process
  * lock with a re-read after acquiring it: the loser of the race adopts the
  * winner's key instead of clobbering it. If the lock cannot be acquired, fall
@@ -425,23 +424,41 @@ export function decrypt(ciphertext: string, key: Buffer): string {
   return decipher.update(encrypted).toString("utf8") + decipher.final("utf8");
 }
 
-/**
- * Decrypt with the resolved store key, retrying with the legacy machine-derived
- * key so credential files written before AR2 keep opening.
- */
-function decryptWithFallback(ciphertext: string): string {
-  try {
-    return decrypt(ciphertext, getStoreKey());
-  } catch (primaryError) {
-    if (getStoreKeySource() !== "machine") {
+function decryptStored(ciphertext: string): string {
+  return decrypt(ciphertext, getStoreKey());
+}
+
+/** Explicit, local migration. Validate the whole batch before replacing any file.
+ * Re-running after a partial I/O failure skips files already on the selected key. */
+export async function rewrapLegacyCredentials(): Promise<number> {
+  const key = getStoreKey();
+  if (getStoreKeySource() === "machine") {
+    throw new Error("Configure an explicit store key or OS keychain before rewrapping.");
+  }
+  const pending: { file: string; original: string; encrypted: string }[] = [];
+  for (const dir of [getCredentialsDir(), getJiraDir()]) {
+    const names = await fsp.readdir(dir).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    });
+    for (const name of names.filter((entry) => entry.endsWith(".enc"))) {
+      const file = path.join(dir, name);
+      if (!(await fsp.lstat(file)).isFile()) throw new Error("Expected a regular credential file.");
+      const original = await fsp.readFile(file, "utf8");
       try {
-        return decrypt(ciphertext, getMachineKey());
+        decrypt(original.trim(), key);
       } catch {
-        // legacy key did not match either — surface the primary error below
+        const data = decrypt(original.trim(), getMachineKey());
+        JSON.parse(data);
+        pending.push({ file, original, encrypted: encrypt(data, key) });
       }
     }
-    throw primaryError;
   }
+  for (const { file, original, encrypted } of pending) {
+    if (await fsp.readFile(file, "utf8") !== original) throw new Error("Credentials changed during migration.");
+    await writeFileAtomic(file, encrypted);
+  }
+  return pending.length;
 }
 
 async function ensureDirs(): Promise<void> {
@@ -569,7 +586,7 @@ export async function loadCredentials(
       `No credentials found for "${instance}". Run: syncrona login ${instance}`
     );
   }
-  const data = decryptWithFallback(raw.trim());
+  const data = decryptStored(raw.trim());
   return normalizeStoredCredentials(
     JSON.parse(data) as Partial<StoredCredentials>,
     instance
@@ -728,7 +745,7 @@ export function loadCredentialsSync(
   }
   try {
     const raw = readFileSync(filePath, "utf8").trim();
-    const data = decryptWithFallback(raw);
+    const data = decryptStored(raw);
     return normalizeStoredCredentials(
       JSON.parse(data) as Partial<StoredCredentials>,
       instance
@@ -742,7 +759,7 @@ export function loadCredentialsSync(
  * Jira credential family
  *
  * Mirrors the ServiceNow credential API above and reuses the exact same crypto
- * (getStoreKey + encrypt/decrypt + decryptWithFallback). Jira logins are keyed by
+ * (getStoreKey + encrypt/decrypt + decryptStored). Jira logins are keyed by
  * a free-form *profile* name (default "default") rather than an instance host, so
  * a developer can keep more than one Jira site configured. Files live under
  * ~/.syncrona/jira/<profile>.enc, separate from the ServiceNow credentials dir.
@@ -856,7 +873,7 @@ export async function loadJiraCredentials(
     return null;
   }
   try {
-    const data = decryptWithFallback(raw.trim());
+    const data = decryptStored(raw.trim());
     return normalizeStoredJira(JSON.parse(data) as Partial<StoredJiraCredentials>, normalized);
   } catch {
     return null;
@@ -952,7 +969,7 @@ export function jiraCredentialHealth(profile?: string): JiraCredentialHealth {
     return (err as NodeJS.ErrnoException)?.code === "ENOENT" ? "missing" : "undecryptable";
   }
   try {
-    JSON.parse(decryptWithFallback(raw));
+    JSON.parse(decryptStored(raw));
     return "ok";
   } catch {
     return "undecryptable";
@@ -973,7 +990,7 @@ export function loadJiraCredentialsSync(
   }
   try {
     const raw = readFileSync(filePath, "utf8").trim();
-    const data = decryptWithFallback(raw);
+    const data = decryptStored(raw);
     return normalizeStoredJira(JSON.parse(data) as Partial<StoredJiraCredentials>, normalized);
   } catch {
     return null;

@@ -8,9 +8,7 @@
 //     MUTATING_TOOLS and change the integration user's session on the instance
 //     with no confirmation flag at all, so a reader hardening an MCP deployment
 //     was told a control existed that does not.
-//   * SECURITY.md promised the diagnostic log gets "best-effort redaction of
-//     known credential fields". The file transport applies uncolorize +
-//     timestamp + printf and nothing else — there is no redactor.
+//   * Diagnostic logging uses the shared detector and owner-only permissions.
 //   * README documented a `pull` command that does not exist and claimed that
 //     switching `flat` on re-lays an existing workspace on the next `refresh`;
 //     nothing converts an existing tree.
@@ -55,23 +53,17 @@ test('SECURITY.md does not claim a blanket confirmDestructive gate', () => {
   );
 });
 
-test('SECURITY.md does not claim the diagnostic log is redacted', () => {
+test('SECURITY.md describes diagnostic log filtering and permissions', () => {
   const logger = fs.readFileSync(
     path.join(repoRoot, 'packages', 'core', 'src', 'Logger.ts'),
     'utf8',
   );
   const transport = logger.slice(logger.indexOf('diagnosticFileTransport'), logger.indexOf('class SyncLogger'));
   assert.ok(transport.includes('transports.File'), 'expected the diagnostic file transport');
-  assert.equal(
-    /redact/i.test(transport),
-    false,
-    'if a redacting format is ever added to the file transport, update SECURITY.md and this test together',
-  );
-  assert.equal(
-    /logger applies\s+best-effort redaction|redaction of known credential fields/.test(security),
-    false,
-    'SECURITY.md must not promise redaction the transport does not perform',
-  );
+  assert.match(transport, /looksLikeSecretValue\(message\) \? "\[REDACTED\]"/);
+  assert.match(transport, /mode: 0o600/);
+  assert.match(security, /redacts entire messages flagged by the shared secret detector/);
+  assert.match(security, /use mode 0600/);
 });
 
 test('README does not document a `pull` command — no such CLI command exists', () => {

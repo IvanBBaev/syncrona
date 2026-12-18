@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "fs";
 import os from "os";
 import path from "path";
 import {
+  rewrapLegacyCredentials,
   getStoreKey,
   getStoreKeySource,
   getMachineKey,
@@ -124,17 +125,18 @@ describe("instanceToFilename / filenameToInstance encoding", () => {
   });
 });
 
-describe("decryptWithFallback (legacy machine-key reads)", () => {
-  it("opens a file written with the machine key after switching to an explicit key", async () => {
+describe("explicit machine-key migration", () => {
+  it("fails closed until rewrapped and is idempotent", async () => {
     const INSTANCE = "legacy.service-now.com";
-    // Write while the machine key is active.
     await saveCredentials(INSTANCE, "admin", "legacy-pw");
-
-    // Now provide an explicit (different) key: decrypt must retry the machine key.
-    process.env[STORE_KEY] = "f".repeat(64);
+    await expect(rewrapLegacyCredentials()).rejects.toThrow(/keychain/);
+    process.env[STORE_KEY] = randomBytes(32).toString("hex");
     clearStoreKeyCache();
     expect(getStoreKeySource()).toBe("env");
-
+    await expect(loadCredentials(INSTANCE)).rejects.toThrow();
+    expect(loadCredentialsSync(INSTANCE)).toBeNull();
+    expect(await rewrapLegacyCredentials()).toBe(1);
+    expect(await rewrapLegacyCredentials()).toBe(0);
     const loaded = await loadCredentials(INSTANCE);
     expect(loaded).toEqual({
       instance: INSTANCE,

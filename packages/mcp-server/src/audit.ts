@@ -145,6 +145,10 @@ export function __resetAuditChainKeyForTests(): void {
   cachedChainKey = undefined;
 }
 
+export function hasAuditKey(): boolean {
+  return auditChainKey() !== null;
+}
+
 function hashAuditLine(line: string): string {
   const key = auditChainKey();
   if (key) {
@@ -211,23 +215,26 @@ function isSymlinkPath(target: string): boolean {
   }
 }
 
+// Domain-separate the marker from audit records and bind it to this log.
+function markerTag(file: string, marker: HighWater): string {
+  return hashAuditLine(JSON.stringify(["high-water-v1", path.resolve(file), marker.seq, marker.hash, marker.prefix]));
+}
+
 function readHighWater(auditFile: string): HighWater | null {
   try {
     const p = highWaterPath(auditFile);
     if (!existsSync(p) || isNonRegularFile(p)) {
       return null;
     }
-    const parsed = JSON.parse(readFileSync(p, "utf-8")) as Record<string, unknown>;
-    if (parsed && typeof parsed.seq === "number") {
-      return {
-        seq: parsed.seq,
-        hash: typeof parsed.hash === "string" ? parsed.hash : undefined,
-        prefix: typeof parsed.prefix === "number" ? parsed.prefix : undefined,
-      };
+    const parsed = JSON.parse(readFileSync(p, "utf-8")) as HighWater & { tag?: string };
+    if (!Number.isSafeInteger(parsed.seq) || parsed.seq < 0 ||
+        (parsed.tag !== undefined && parsed.tag !== markerTag(auditFile, parsed))) {
+      throw new Error("invalid audit marker");
     }
-    return null;
-  } catch (_) {
-    return null;
+    if (parsed.tag === undefined) logger.warn("audit.legacy_unsigned_marker", { auditFile });
+    return parsed;
+  } catch {
+    throw new Error("Audit high-water marker is invalid or unreadable.");
   }
 }
 
@@ -241,7 +248,7 @@ function writeHighWater(auditFile: string, hw: HighWater): void {
     if (isNonRegularFile(p)) {
       throw new Error(`refusing to write audit high-water through a non-regular file: ${p}`);
     }
-    writeFileSync(p, JSON.stringify(hw), "utf-8");
+    writeFileSync(p, JSON.stringify({ ...hw, tag: markerTag(auditFile, hw) }), { encoding: "utf-8", mode: 0o600 });
   } catch (error) {
     // SEC-5 follow-up (REV-143): the old handler was empty, so a marker that could not be
     // written — including one refused as a planted symlink — disabled the truncation

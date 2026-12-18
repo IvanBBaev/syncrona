@@ -278,7 +278,7 @@ const MODULE_FLOORS = [
   // test moved the pair up: CI on the same commit then printed 92.20 on three jobs
   // and 92.24 on one, again with an identical uncovered-line list. The lower run is
   // 201/218 under lcov (twice, locally), so the higher run is 202/219.
-  { pattern: 'dist/audit.js', line: 94, branch: 88 }, // measured 96.83 / 92.51 (also 96.83 / 92.54, 96.83 / 92.58: V8 range granularity, 210/227 vs 211/228 vs 212/229 branches and 885/914 lines in all three readings on unchanged source, the lower reading re-measured with --test-reporter=lcov under the gate's flags; 92.54 seen locally on 2026-10-19)
+  { pattern: 'dist/audit.js', line: 94, branch: 88 }, // measured 97.40 / 93.94
   // Preflight, dry-run and the mutating-tool wrappers.
   // DX17 moved this file's sync.config.js parsing out to `workspaceLayout.js` (the
   // flat/record-folder layout seam), so `getSourceDirectory` is now a one-line
@@ -354,7 +354,7 @@ const MODULE_FLOORS = [
   // ubuntu pair is 296/315, which renders 93.97. Neither forced pair has been
   // observed on CI yet: the first ubuntu run after this lands must confirm it, and
   // replace it with the printed reading if it differs.
-  { pattern: 'dist/servicenowCore.js', line: 96, branch: 88 }, // measured 99.68 / 94.60
+  { pattern: 'dist/servicenowCore.js', line: 96, branch: 88 }, // measured 99.68 / 94.72
   { pattern: 'dist/scopePaths.js', line: 99, branch: 92 }, // measured 100.00 / 95.00
   // ER-06: auto-pull became opt-in with a scope filter, a production skip and an
   // invalid-config skip (55/58 branches, 176/178 lines).

@@ -600,8 +600,14 @@ export async function logoutCommand(
   }
 }
 
-export async function instancesCommand(args: Sync.SharedCmdArgs): Promise<void> {
+export async function instancesCommand(args: Sync.SharedCmdArgs & { rewrap?: boolean }): Promise<void> {
   setLogLevel(args);
+  if (args.rewrap === true) {
+    const { rewrapLegacyCredentials } = await import("@syncrona/credential-store");
+    const count = await rewrapLegacyCredentials();
+    logger.info(`Rewrapped ${count} credential file(s).`);
+    return;
+  }
 
   const all = await listInstances();
   const active = await getActiveInstance();

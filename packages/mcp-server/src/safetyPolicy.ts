@@ -67,6 +67,7 @@ const DESTRUCTIVE_CLI_SUBCOMMANDS = new Set([
 const FLAG_GATED_CLI_SUBCOMMANDS = new Map<string, string>([
   ["init", "--new"],
   ["repair", "--apply"],
+  ["instances", "--rewrap"],
 ]);
 // `fluent <action>` is decided per action, default-deny: only these actions run
 // unconfirmed, and every other action — including one the CLI adds later — confirms.

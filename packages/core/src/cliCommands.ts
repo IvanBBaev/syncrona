@@ -709,6 +709,9 @@ export const CLI_COMMANDS: CliCommandModule[] = [
   },
   {
     command: "instances",
+    options: {
+      rewrap: { type: "boolean", describe: "Migrate machine-key ServiceNow and Jira files to the configured strong key" },
+    },
     describe: "List all instances saved in the global credential store",
     includeSharedOptions: false,
     handler: typedHandler<Sync.SharedCmdArgs>((args) => instancesCommand(args)),

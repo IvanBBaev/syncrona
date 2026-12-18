@@ -358,9 +358,14 @@ encryption key is resolved with this precedence:
    useless without keychain access.
 3. **Machine-derived key (fallback)** — derived from your machine hostname and
    username, used automatically when the keychain / `@napi-rs/keyring` is
-   unavailable. This is **obfuscation-grade, not strong cryptography**. Reads
-   retry with this key so stores written before the keychain default keep
-   decrypting.
+   unavailable. This is **obfuscation-grade, not strong cryptography**. Reads use only the selected key.
+
+To migrate a trusted legacy store, back it up privately and stop other writers.
+On the original machine, configure a strong key, check the source with
+`syncrona doctor` and run `syncrona instances --rewrap`. This explicitly
+migrates ServiceNow and Jira files encrypted with the machine key. It skips
+files already readable using the active key. It cannot rotate a lost strong
+key. Restore access to that key or log in again. Never commit the backup.
 
 > ⚠️ With the machine-derived fallback key, anyone who can read the `.enc` file
 > **and** run code as your user on the same machine (or who knows your hostname +

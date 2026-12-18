@@ -169,6 +169,8 @@ describe("Logger diagnostic file transport (G7)", () => {
     logger.setLogLevel("info");
 
     const marker = `diagnostic-marker-${Date.now()}`;
+    const sample = `password=private-${Date.now()}`;
+    logger.info(sample);
     logger.info(marker);
 
     // winston's File transport flushes asynchronously; poll briefly for the line.
@@ -176,6 +178,9 @@ describe("Logger diagnostic file transport (G7)", () => {
     const started = Date.now();
     const check = (): void => {
       if (fs.existsSync(logFile) && fs.readFileSync(logFile, "utf-8").includes(marker)) {
+        const contents = fs.readFileSync(logFile, "utf-8");
+        expect(contents).toContain("[REDACTED]");
+        expect(contents).not.toContain(sample);
         done();
         return;
       }

@@ -85,12 +85,25 @@ understand what it touches:
 - **Opt-in diagnostic log.** The CLI does not write logs to disk by default.
   Setting `SYNCRONA_DIAGNOSTIC_LOG=1` appends CLI output to
   `~/.syncrona/logs/cli.log` (size-bounded with rotation) for support — it
-  contains the same messages shown on the console. **No redactor runs over that
-  file**: the transport writes each console line verbatim (colour codes stripped,
-  timestamp added), so what stays out of the log is only what the call sites keep
-  out of the message — secrets are masked where the code logs them, but an error
-  payload, instance data, or a value logged by a dependency is written as-is.
-  Treat the log as sensitive and leave it off unless you are diagnosing an issue.
+  redacts entire messages flagged by the shared secret detector. Log files
+  use mode 0600. Heuristics can miss sensitive content. Keep logging off by
+  default and review logs before sharing them.
+
+### Audit integrity limits
+
+Audit records use a chain of hashes. A separate high-water marker binds
+the file path, last sequence, hash and legacy prefix. An available key adds
+HMAC authentication. A startup warning identifies an unkeyed chain.
+A machine-derived key is reproducible by someone with the machine details.
+Use the OS keychain or a secret-managed random key for stronger assurance.
+Legacy unsigned markers are logged and upgraded on the next append.
+Local checks cannot establish completeness after deletion of both files,
+rollback of both files to an earlier valid pair, downgrade to legacy state
+or compromise of the key. Forward audit evidence to independent storage.
+
+The MCP ServiceNow transport requires HTTPS except for numeric loopback
+addresses used by local simulators. A strong credential key never silently
+falls back to machine-derived decryption. See the [migration steps](README.md#credential-storage-security).
 
 ## AI / MCP data flow
 

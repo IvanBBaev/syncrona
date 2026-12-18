@@ -500,3 +500,23 @@ test('REV-147/REV-190 still redact real credential material', () => {
     assert.equal(sanitizeForAudit(value), '<redacted>', `not redacted: ${value}`);
   }
 });
+
+test('a modified high-water counter fails integrity and cannot be silently replaced', () => {
+  const root = mkTmpDir('syncrona-marker-');
+  const file = path.join(root, 'audit.log');
+  const before = process.env.SYNCRONA_AUDIT_STATE_DIR;
+  process.env.SYNCRONA_AUDIT_STATE_DIR = path.join(root, 'state');
+  try {
+    assert.equal(writeAuditEvent(root, file, { event: 'x' }).ok, true);
+    const marker = markerPath(process.env.SYNCRONA_AUDIT_STATE_DIR, file);
+    const parsed = JSON.parse(fs.readFileSync(marker, 'utf8'));
+    assert.match(parsed.tag, /^[a-f0-9]{64}$/);
+    fs.writeFileSync(marker, JSON.stringify({ ...parsed, seq: 0 }));
+    assert.equal(checkAuditLogIntegrity(root, file).ok, false);
+    assert.equal(writeAuditEvent(root, file, { event: 'y' }).ok, false);
+  } finally {
+    if (before === undefined) delete process.env.SYNCRONA_AUDIT_STATE_DIR;
+    else process.env.SYNCRONA_AUDIT_STATE_DIR = before;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

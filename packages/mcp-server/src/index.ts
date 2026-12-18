@@ -8,7 +8,7 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { isEffectiveDryRun, isMutatingTool, isReadOnlyMutatingCall } from "./safetyPolicy";
-import { checkAuditLogIntegrity } from "./audit";
+import { checkAuditLogIntegrity, hasAuditKey } from "./audit";
 import { logger } from "./logger";
 import { loadMetricEvents } from "./metricsStore";
 import { validateToolArguments } from "./inputValidation";
@@ -414,6 +414,7 @@ async function main() {
     replaceToolMetrics(persistedMetrics);
   }
 
+  if (!hasAuditKey()) logger.warn("audit.unkeyed_chain");
   const integrity = checkAuditLogIntegrity(AUDIT_DIR, AUDIT_FILE);
   setAuditIntegrityStatus(integrity.status);
   if (integrity.status === "quarantined") {

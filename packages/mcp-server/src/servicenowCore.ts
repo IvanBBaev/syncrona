@@ -1017,10 +1017,16 @@ function instanceKey(instance: string): string {
 }
 
 export function instanceToBaseUrl(instance: string): string {
-  if (instance.startsWith("http://") || instance.startsWith("https://")) {
-    return `${instance.replace(/\/$/, "")}/`;
+  const raw = instance.trim();
+  const url = new URL(raw.includes("://") ? raw : `https://${raw}`);
+  const loopback = url.hostname === "127.0.0.1" || url.hostname === "[::1]";
+  if (url.protocol !== "https:" && !(loopback && url.protocol === "http:")) {
+    throw new Error("ServiceNow requires HTTPS outside numeric loopback.");
   }
-  return `https://${instance.replace(/\/$/, "")}/`;
+  if (url.username || url.password || url.search || url.hash) {
+    throw new Error("Use a ServiceNow base URL without credentials, query or fragment.");
+  }
+  return `${url.href.replace(/\/+$/, "")}/`;
 }
 
 export { shouldRetryStatus };

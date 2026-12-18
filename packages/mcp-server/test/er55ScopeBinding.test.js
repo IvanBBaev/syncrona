@@ -355,3 +355,8 @@ test('ER-55 secret paths: MCP state, the file store and SYNCRONA_SECRETS_FILE ar
     else process.env.SYNCRONA_SECRETS_FILE = previous;
   }
 });
+
+test('credential migration requires approval while listing instances remains read-only', () => {
+  assert.equal(isDestructiveWorkspaceCommand('syncrona', ['instances', '--rewrap']), true);
+  assert.equal(isDestructiveWorkspaceCommand('syncrona', ['instances']), false);
+});

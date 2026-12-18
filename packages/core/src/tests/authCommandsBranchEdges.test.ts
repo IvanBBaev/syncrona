@@ -709,3 +709,15 @@ describe("instancesCommand / useCommand — branch edges", () => {
     expect(mockSetActiveInstance).not.toHaveBeenCalled();
   });
 });
+
+it("rewrap is explicit and returns without listing profiles", async () => {
+  const rewrap = jest.fn(async () => 2);
+  jest.unstable_mockModule("@syncrona/credential-store", () => ({ rewrapLegacyCredentials: rewrap }));
+  try {
+    await instancesCommand({ logLevel: "info", rewrap: true });
+    expect(rewrap).toHaveBeenCalledTimes(1);
+    expect(mockLoggerInfo).toHaveBeenCalledWith("Rewrapped 2 credential file(s).");
+  } finally {
+    jest.unstable_unmockModule("@syncrona/credential-store");
+  }
+});

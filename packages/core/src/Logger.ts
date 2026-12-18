@@ -2,6 +2,7 @@
 import fs from "fs";
 import path from "path";
 import { getSyncronaDir } from "@syncrona/credential-store";
+import { looksLikeSecretValue } from "@syncrona/redaction";
 import chalk from "chalk";
 import winston, { format, transports } from "winston";
 
@@ -48,15 +49,23 @@ function diagnosticFileTransport(): winston.transport | null {
     // store: the directories this creates are 0700 and the file is 0600.
     const dir = path.join(getSyncronaDir(), "logs");
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const filename = path.join(dir, "cli.log");
+    if (fs.existsSync(filename)) {
+      if (!fs.lstatSync(filename).isFile()) return null;
+      fs.chmodSync(filename, 0o600);
+    }
     return new transports.File({
-      filename: path.join(dir, "cli.log"),
+      filename,
       options: { flags: "a", mode: 0o600 },
       maxsize: DIAGNOSTIC_LOG_MAX_BYTES,
       maxFiles: DIAGNOSTIC_LOG_MAX_FILES,
       format: format.combine(
         format.uncolorize(),
         format.timestamp(),
-        format.printf((entry) => `${entry.timestamp} ${entry.level} ${entry.message}`)
+        format.printf((entry) => {
+          const message = String(entry.message);
+          return `${entry.timestamp} ${entry.level} ${looksLikeSecretValue(message) ? "[REDACTED]" : message}`;
+        })
       ),
     });
   } catch (_) {

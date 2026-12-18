@@ -56,7 +56,10 @@ The encryption key is resolved by `getStoreKey()` with the precedence:
    the same host can decrypt files written with it. Used only when the keychain /
    `@napi-rs/keyring` is unavailable (or explicitly disabled).
 
-Reads fall back to the machine-derived key so pre-existing files keep
-decrypting. `getStoreKeySource()` reports which path won (`"env"` /
+Reads use only the active key. On the original host, back up a trusted
+store privately, stop writers, configure a strong key and explicitly run
+`syncrona instances --rewrap` to migrate legacy ServiceNow and Jira files.
+The migration validates decryption before replacing any file. Each replacement
+is atomic. A failed batch may be retried. `getStoreKeySource()` reports which path won (`"env"` /
 `"keychain"` / `"machine"`). See the core README "Credential storage security"
 section for hardening recommendations.

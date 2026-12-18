@@ -132,7 +132,9 @@ test('parseDotEnv handles CRLF line endings', () => {
 
 test('instanceToBaseUrl variants: bare host, http, https, trailing slash', () => {
   assert.equal(instanceToBaseUrl('dev1.service-now.com'), 'https://dev1.service-now.com/');
-  assert.equal(instanceToBaseUrl('http://dev1.service-now.com'), 'http://dev1.service-now.com/');
+  assert.throws(() => instanceToBaseUrl('http://dev1.service-now.com'), /HTTPS/);
+  assert.throws(() => instanceToBaseUrl('HTTPS://user@dev1.service-now.com'), /credentials/);
+  assert.equal(instanceToBaseUrl('http://127.0.0.1:8123'), 'http://127.0.0.1:8123/');
   assert.equal(instanceToBaseUrl('https://dev1.service-now.com'), 'https://dev1.service-now.com/');
   assert.equal(instanceToBaseUrl('https://dev1.service-now.com/'), 'https://dev1.service-now.com/');
   assert.equal(instanceToBaseUrl('dev1.service-now.com/'), 'https://dev1.service-now.com/');

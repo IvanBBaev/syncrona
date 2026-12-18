@@ -122,16 +122,18 @@ describe("at-rest key resolution (AR2)", () => {
     ).rejects.toThrow(/SYNCRONA_STORE_KEY/);
   });
 
-  it("falls back to the machine key for files written before AR2", async () => {
+  it("requires explicit migration for files written before AR2", async () => {
     // 1. Write with the legacy machine-derived key (no explicit key set).
     const legacy = await loadAuthWithHome(tempHome);
     await legacy.saveCredentials("dev.service-now.com", "admin", "secret");
     expect(legacy.getStoreKeySource()).toBe("machine");
 
     // 2. Now an explicit key is configured; the new key can't decrypt the old
-    //    file, so the reader must fall back to the machine key.
+    //    file, so normal reads must fail until explicit migration.
     process.env.SYNCRONA_STORE_KEY = KEY_B;
     const upgraded = await loadAuthWithHome(tempHome);
+    await expect(upgraded.loadCredentials("dev.service-now.com")).rejects.toThrow();
+    expect(await upgraded.rewrapLegacyCredentials()).toBe(1);
     const loaded = await upgraded.loadCredentials("dev.service-now.com");
 
     expect(loaded).toEqual({
