@@ -312,7 +312,7 @@ Every command belongs to a scope tier ([VERSIONING.md](docs/VERSIONING.md#scope-
 | `push`             | **none** | Builds and pushes all files in your local SyncroNow AI project to the ServiceNow instance in your `.env` file. Takes an optional path argument (`push src/sys_script/MyBusinessRule`, absolute or relative to the current directory) to push just that file or folder; the path must resolve inside the configured source or build directory, otherwise the push is refused with a warning. `--create` also creates (or adopts) records for files not in the manifest yet (`--no-create` overrides `createRecords: true` in `sync.config.js`); `--prune` deletes in-scope records whose tracked files git shows deleted (destructive, confirmed unless `--ci`; `--allow-mass-delete` lifts the volume limit). Before writing, push reads each record back and refuses one saved on the instance since the pull or one outside the app scope; `--force` overwrites the instance's change (the scope check still runs). It also refuses to capture into the application's Default update set (`--allow-default-update-set` lifts that), another application's set or a closed one. | `npx syncrona push`                 |
 | `download <scope>` | **none** | Downloads the specified scoped app, overwriting all local files in the way. **Only use this if you know what you are doing!**                               | `npx syncrona download my_test_app` |
 | `build`            | **none** | Builds the local SyncroNow AI project and stores the files locally                                                                                             | `npx syncrona build`                |
-| `deploy`           | **none** | Deploys the files in the build folder to the ServiceNow instance. Use `--ci` to skip the interactive prompts in noninteractive runs — it deploys the diff manifest when `build --diff` produced one, and the full build scope otherwise. | `npx syncrona deploy`               |
+| `deploy`           | **none** | Deploys built files under the collaboration lock with update-set, scope and conflict checks. Use `--ci` to skip the interactive prompts in noninteractive runs — it deploys the diff manifest when `build --diff` produced one, and the full build scope otherwise. | `npx syncrona deploy`               |
 | `docs`             | **none** | Generates or logically updates Markdown documentation and Mermaid diagrams describing the downloaded scope (overview, tables, per-record files).            | `npx syncrona docs`                 |
 | `repair`           | **none** | Reconciles the manifest with local files: reports (default) or re-downloads files the manifest expects but are missing locally, and optionally prunes orphan files — files under the source directory that carry the manifest's `<table>/<record>/<field>.<ext>` layout (or its flat `<table>/<record>~<field>.<ext>` form) but that no manifest record claims. Hand-written sources, dot-directories, files of tables the manifest does not list, and anything of another shape are never orphans. Use `--apply` to re-download missing files (it also re-fetches secret-rule values such as `sys_properties.value`, restoring a non-secret value and keeping a password one withheld), `--prune` (with `--apply`) to delete orphans, and `--ci` for non-interactive runs. `--prune` deletes only orphans that git holds committed and unchanged, byte for byte, so git can restore them — new or edited files, files that match HEAD only after a line-ending or clean-filter conversion, and the files of records awaiting `push --create` even when committed, are kept and listed; `--apply --prune --dry-run` previews the decision — and is refused outright outside a git repository, without a commit, or when `sourceDirectory` resolves to the project root. | `npx syncrona repair`               |
 | `status`           | **none** | Shows extended workspace status: instance/user/scope, config paths, env readiness, and connectivity diagnostics. Exits 1 when credentials are missing or the instance cannot be reached.                                           | `npx syncrona status`               |
@@ -431,7 +431,7 @@ automation:
   written the check is skipped; after the push, push re-reads the set and exits
   non-zero if it changed during the run. `--dry-run` previews the decision.
   Watch mode (`syncrona dev`) runs it before each batch of saves (same flag);
-  `deploy` does not run this check. **Behaviour
+  `deploy` requires an open, non-Default update set for this application. Select it in ServiceNow before deploying. **Behaviour
   change (ER-08):** a push into the Default set used to go through silently;
   it now needs this flag.
 - `--push-concurrency <n>` (`--concurrency <n>`) — max records pushed in parallel
@@ -497,10 +497,14 @@ automation:
   has no conditional update, so a save that lands between the read-back and the
   PATCH is still overwritten: the check narrows the window to one push, it does
   not close it. Watch mode (`syncrona dev`) runs the same check without
-  `--force`; `deploy` does not run it. With `--prune`, the same read-back runs
+  `--force`. Deploy takes the same collaboration lock and runs the same check.
+  A missing or foreign baseline produces a warning for PATCH, including in CI. With `--prune`, the same read-back runs
   before any DELETE: a record saved on the instance since the pull is not
   deleted unless `--force`, and when the push refuses any record, no record is
-  deleted in that run. Declining a confirmation prompt exits with code 130.
+  deleted in that run. Missing or foreign baselines and missing remote counters
+  also block deletion unless explicitly overridden with `--force`. The CLI
+  rechecks the approved batch after confirmation, before its first DELETE.
+  See [write safety and migration](docs/WRITE_SAFETY.md). Declining a confirmation prompt exits with code 130.
 
 ```bash
 npx syncrona push --update-set "PRJ-123 changes" --scope-swap
