@@ -308,3 +308,12 @@ to submit it under that license. There is no separate CLA.
 - Tests must be order-independent: restore `global.fetch`, close servers in
   `finally`, and reset module caches via the provided seams
   (`clearServiceNowSecretsCache`, `clearScopedApiPrefixCache`).
+
+### Lockfile portability
+
+Run `node scripts/check-lockfile.mjs` after dependency changes. The lint step
+also checks the integrity field of every installed non-link dependency and
+the full keyring platform matrix. Regenerate a damaged lockfile from a clean
+checkout without a platform-specific node_modules tree. Review registry and
+version changes before committing. The check validates metadata, while npm
+verifies the downloaded content.
