@@ -485,7 +485,20 @@ async function writeFileAtomic(target: string, contents: string): Promise<void> 
   try {
     await fsp.writeFile(tmpPath, contents, { encoding: "utf8", mode: 0o600, flag: "wx" });
     await fsp.chmod(tmpPath, 0o600);
-    await fsp.rename(tmpPath, target);
+    // A competing Windows handle can temporarily deny replacement. Retry
+    // only the rename, keeping both the previous file and our private temp
+    // intact. Never unlink the destination to work around a sharing error.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await fsp.rename(tmpPath, target);
+        return;
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (process.platform !== "win32" || attempt >= 4 ||
+            (code !== "EPERM" && code !== "EACCES" && code !== "EBUSY")) throw error;
+        await new Promise<void>((resolve) => setTimeout(resolve, 10 * 2 ** attempt));
+      }
+    }
   } catch (e) {
     try {
       await fsp.rm(tmpPath, { force: true });

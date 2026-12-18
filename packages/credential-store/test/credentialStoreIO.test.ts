@@ -218,6 +218,39 @@ test("setActiveInstance writes config atomically and leaves no temp residue", as
   expect(leftovers).toEqual([]);
 });
 
+describe("atomic replacement under handle contention", () => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+
+  afterEach(() => {
+    Object.defineProperty(process, "platform", platform);
+    jest.restoreAllMocks();
+  });
+
+  test.each(["EPERM", "EACCES", "EBUSY"])("Windows retries a temporary %s on the same file", async (code) => {
+    await setActiveInstance(INSTANCE);
+    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+    const rename = jest.spyOn(fsp, "rename").mockRejectedValueOnce(Object.assign(new Error("busy"), { code }));
+    await setActiveInstance("next.service-now.com");
+    expect(rename.mock.calls[1]).toEqual(rename.mock.calls[0]);
+    expect(await getActiveInstance()).toBe("next.service-now.com");
+  });
+
+  test.each([
+    ["win32", "EPERM", 5],
+    ["win32", "EIO", 1],
+    ["linux", "EPERM", 1],
+  ] as const)("%s preserves the prior config after a persistent %s", async (osName, code, calls) => {
+    await setActiveInstance(INSTANCE);
+    Object.defineProperty(process, "platform", { ...platform, value: osName });
+    const failure = Object.assign(new Error("rename failed"), { code });
+    const rename = jest.spyOn(fsp, "rename").mockRejectedValue(failure);
+    await expect(setActiveInstance("next.service-now.com")).rejects.toBe(failure);
+    expect(rename).toHaveBeenCalledTimes(calls);
+    expect(await getActiveInstance()).toBe(INSTANCE);
+    expect(readdirSync(getSyncronaDir()).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+  });
+});
+
 test("resolveCredentialsFromStore returns null when nothing matches", async () => {
   expect(await resolveCredentialsFromStore()).toBeNull();
   expect(await resolveCredentialsFromStore("ghost.service-now.com")).toBeNull();
