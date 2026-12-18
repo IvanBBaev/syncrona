@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+const { pathToFileURL } = require('node:url');
 //
 // ER-35 / D11 — the weekly funnel snapshot reports each metric and its change.
 const { test, before } = require('node:test');
@@ -12,7 +13,7 @@ const scriptPath = path.resolve(__dirname, '..', '..', '..', 'scripts', 'funnel-
 
 let mod;
 before(async () => {
-  mod = await import(scriptPath);
+  mod = await import(pathToFileURL(scriptPath).href);
 });
 
 const snapshot = (overrides = {}) => ({

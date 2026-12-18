@@ -270,8 +270,8 @@ test('REV-143 keeps the high-water marker in a per-user state dir, not os.tmpdir
     const marker = markerPath(stateDir, auditFile);
     assert.equal(fs.existsSync(marker), true, 'high-water marker not written to the state dir');
     assert.equal(JSON.parse(fs.readFileSync(marker, 'utf-8')).seq, 1);
-    // The state dir must not be readable by other local users.
-    assert.equal(fs.statSync(stateDir).mode & 0o777, 0o700);
+    // Windows uses ACLs and does not expose POSIX permission bits.
+    if (process.platform !== 'win32') assert.equal(fs.statSync(stateDir).mode & 0o777, 0o700);
   } finally {
     if (prevXdg === undefined) {
       delete process.env.XDG_STATE_HOME;
@@ -514,6 +514,29 @@ test('a modified high-water counter fails integrity and cannot be silently repla
     fs.writeFileSync(marker, JSON.stringify({ ...parsed, seq: 0 }));
     assert.equal(checkAuditLogIntegrity(root, file).ok, false);
     assert.equal(writeAuditEvent(root, file, { event: 'y' }).ok, false);
+  } finally {
+    if (before === undefined) delete process.env.SYNCRONA_AUDIT_STATE_DIR;
+    else process.env.SYNCRONA_AUDIT_STATE_DIR = before;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the first append after an unsigned legacy marker upgrades it without resetting the chain', () => {
+  const root = mkTmpDir('syncrona-legacy-');
+  const file = path.join(root, 'audit.log');
+  const before = process.env.SYNCRONA_AUDIT_STATE_DIR;
+  process.env.SYNCRONA_AUDIT_STATE_DIR = path.join(root, 'state');
+  try {
+    assert.equal(writeAuditEvent(root, file, { event: 'first' }).ok, true);
+    const marker = markerPath(process.env.SYNCRONA_AUDIT_STATE_DIR, file);
+    const legacy = JSON.parse(fs.readFileSync(marker, 'utf8'));
+    delete legacy.tag;
+    fs.writeFileSync(marker, JSON.stringify(legacy));
+    assert.equal(writeAuditEvent(root, file, { event: 'next' }).ok, true);
+    const upgraded = JSON.parse(fs.readFileSync(marker, 'utf8'));
+    assert.equal(upgraded.seq, legacy.seq + 1);
+    assert.match(upgraded.tag, /^[a-f0-9]{64}$/);
+    assert.equal(checkAuditLogIntegrity(root, file).ok, true);
   } finally {
     if (before === undefined) delete process.env.SYNCRONA_AUDIT_STATE_DIR;
     else process.env.SYNCRONA_AUDIT_STATE_DIR = before;

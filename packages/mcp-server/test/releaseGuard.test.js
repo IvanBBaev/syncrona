@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+const { pathToFileURL } = require('node:url');
 //
 // ER-09 / D5 — release guards: a tag must match the lockstep version and sit
 // on main, and a manual release runs only from main.
@@ -10,7 +11,7 @@ const scriptPath = path.resolve(__dirname, '..', '..', '..', 'scripts', 'release
 
 let mod;
 before(async () => {
-  mod = await import(scriptPath);
+  mod = await import(pathToFileURL(scriptPath).href);
 });
 
 const lockstep = { syncrona: '1.3.0', '@syncrona/types': '1.3.0', '@syncrona/mcp-server': '1.3.0' };

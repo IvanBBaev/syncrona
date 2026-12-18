@@ -1224,8 +1224,8 @@ test('scope code and artifact paths are normalized safely', () => {
   assert.equal(normalizeScopeCode(' X-Acme.Sync '), 'x_acme_sync');
 
   const paths = getScopeKnowledgePaths('X-Acme.Sync');
-  assert.equal(paths.markdownPath.endsWith('/.syncrona-mcp/scopes/x_acme_sync.md'), true);
-  assert.equal(paths.jsonPath.endsWith('/.syncrona-mcp/scopes/x_acme_sync.json'), true);
+  assert.equal(paths.markdownPath.endsWith(path.normalize('/.syncrona-mcp/scopes/x_acme_sync.md')), true);
+  assert.equal(paths.jsonPath.endsWith(path.normalize('/.syncrona-mcp/scopes/x_acme_sync.json')), true);
 });
 
 test('sanitizeForAudit redacts secrets and script body', () => {
@@ -2120,18 +2120,18 @@ test('async scope knowledge discovery retries transient file I/O errors', { conc
 
 test('table dependency report helper returns deterministic file paths', () => {
   const paths = getTableDependencyReportPaths('X_DEMO Scope');
-  assert.equal(paths.markdownPath.endsWith('/.syncrona-mcp/reports/x_demo_scope-table-dependencies.md'), true);
-  assert.equal(paths.jsonPath.endsWith('/.syncrona-mcp/reports/x_demo_scope-table-dependencies.json'), true);
+  assert.equal(paths.markdownPath.endsWith(path.normalize('/.syncrona-mcp/reports/x_demo_scope-table-dependencies.md')), true);
+  assert.equal(paths.jsonPath.endsWith(path.normalize('/.syncrona-mcp/reports/x_demo_scope-table-dependencies.json')), true);
 });
 
 test('workflow simulation report helper returns deterministic file paths', () => {
   const paths = getWorkflowSimulationReportPaths('X_DEMO Scope', 'My Simulation #1');
   assert.equal(
-    paths.markdownPath.endsWith('/.syncrona-mcp/reports/x_demo_scope-workflow-simulation-my_simulation_1.md'),
+    paths.markdownPath.endsWith(path.normalize('/.syncrona-mcp/reports/x_demo_scope-workflow-simulation-my_simulation_1.md')),
     true
   );
   assert.equal(
-    paths.jsonPath.endsWith('/.syncrona-mcp/reports/x_demo_scope-workflow-simulation-my_simulation_1.json'),
+    paths.jsonPath.endsWith(path.normalize('/.syncrona-mcp/reports/x_demo_scope-workflow-simulation-my_simulation_1.json')),
     true
   );
 });
@@ -2187,7 +2187,7 @@ test('integration helper runs one-command table dependency report generation', a
 
       assert.equal(report.isError, false);
       assert.equal(report.payload.validation.valid, true);
-      assert.equal(String(report.payload.paths.markdownPath).includes('.syncrona-mcp/reports/x_demo-table-dependencies.md'), true);
+      assert.equal(String(report.payload.paths.markdownPath).includes(path.normalize('.syncrona-mcp/reports/x_demo-table-dependencies.md')), true);
     }
   );
 

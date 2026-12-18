@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+const { pathToFileURL } = require('node:url');
 //
 // ER-11 / D3 — pull request commits carry a DCO sign-off by their author.
 const { test, before } = require('node:test');
@@ -12,7 +13,7 @@ const scriptPath = path.resolve(__dirname, '..', '..', '..', 'scripts', 'check-d
 
 let mod;
 before(async () => {
-  mod = await import(scriptPath);
+  mod = await import(pathToFileURL(scriptPath).href);
 });
 
 const commit = (overrides) => ({

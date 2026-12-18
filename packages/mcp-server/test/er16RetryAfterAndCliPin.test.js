@@ -100,7 +100,7 @@ test('a retryable status without Retry-After still retries on the jittered backo
 });
 
 const NO_LOCAL = { localCoreCli: '/nonexistent/core/dist/index.js', exists: () => false };
-const PKG = path.join('/proj', 'node_modules', 'syncrona', 'package.json');
+const PKG = path.resolve('/proj', 'node_modules', 'syncrona', 'package.json');
 
 test('resolveSyncroCli prefers the monorepo sibling build when it exists', () => {
   const launch = resolveSyncroCli('/proj', { localCoreCli: '/repo/core/dist/index.js', exists: () => true });
@@ -118,7 +118,7 @@ test('resolveSyncroCli runs the installed bin with node when versions match', ()
     readJson: () => ({ version: '1.2.3', bin: { syncrona: './dist/index.js' } }),
     serverVersion: '1.2.0',
   });
-  const bin = path.join('/proj', 'node_modules', 'syncrona', 'dist', 'index.js');
+  const bin = path.resolve('/proj', 'node_modules', 'syncrona', 'dist', 'index.js');
   assert.deepEqual(launch, { command: 'node', prefix: [bin], source: bin });
 });
 
@@ -129,7 +129,7 @@ test('resolveSyncroCli accepts a string bin field', () => {
     readJson: () => ({ version: '1.2.0', bin: 'cli.js' }),
     serverVersion: '1.2.0',
   });
-  assert.equal(launch.prefix[0], path.join('/proj', 'node_modules', 'syncrona', 'cli.js'));
+  assert.equal(launch.prefix[0], path.resolve('/proj', 'node_modules', 'syncrona', 'cli.js'));
 });
 
 test('resolveSyncroCli fails clearly on a major.minor mismatch', () => {

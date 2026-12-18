@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+const { pathToFileURL } = require('node:url');
 //
 // REV-103 — the dependency-cruiser boundary self-test must do more than prove
 // each rule's `from` scope is non-empty; it must prove each rule can actually be
@@ -14,7 +15,7 @@ const selftestPath = path.resolve(__dirname, '..', '..', '..', 'scripts', 'depcr
 let selftest;
 before(async () => {
   // The script is ESM; a CommonJS test loads it via dynamic import.
-  selftest = await import(selftestPath);
+  selftest = await import(pathToFileURL(selftestPath).href);
 });
 
 test('every forbidden rule fires on its intentionally-violating fixture', async () => {

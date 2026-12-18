@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+const { pathToFileURL } = require('node:url');
 //
 // ER-33 / D8 — the Pages artifact is an allowlist: business and planning
 // documents stay in the repository but are never published, and a new
@@ -11,7 +12,7 @@ const scriptPath = path.resolve(__dirname, '..', '..', '..', 'scripts', 'pages-a
 
 let mod;
 before(async () => {
-  mod = await import(scriptPath);
+  mod = await import(pathToFileURL(scriptPath).href);
 });
 
 test('the D8 business and planning documents are internal, never public', () => {

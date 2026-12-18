@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+const { pathToFileURL } = require('node:url');
 //
 // REV-107 — the tarball-content gate used to smoke-run ONLY the core CLI, and it
 // did so against a symlink of the whole workspace node_modules, so a published
@@ -21,7 +22,7 @@ let mod;
 before(async () => {
   // The script is ESM; a CommonJS test loads it via dynamic import. Its main
   // guard means importing does NOT trigger `npm pack`.
-  mod = await import(scriptPath);
+  mod = await import(pathToFileURL(scriptPath).href);
 });
 
 test('SMOKE_TARGETS covers both publishable bins, not just the core CLI', () => {

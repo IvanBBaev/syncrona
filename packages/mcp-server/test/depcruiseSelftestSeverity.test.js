@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+const { pathToFileURL } = require('node:url');
 //
 // REV-132 / REV-139 — the boundary self-test had two blind spots that let the
 // whole architecture contract be disabled with both gates green:
@@ -24,7 +25,7 @@ const selftestPath = path.resolve(__dirname, '..', '..', '..', 'scripts', 'depcr
 let selftest;
 before(async () => {
   // The script is ESM; a CommonJS test loads it via dynamic import.
-  selftest = await import(selftestPath);
+  selftest = await import(pathToFileURL(selftestPath).href);
 });
 
 test('findNonErrorRules reports every rule that cannot fail the build', () => {

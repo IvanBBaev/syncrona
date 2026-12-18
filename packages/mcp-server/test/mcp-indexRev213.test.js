@@ -148,7 +148,9 @@ test('getSemanticIndexAsync: the non-blocking twin applies the same traversal ru
   }
 });
 
-test('semantic index: a source file the OS refuses to read is skipped rather than failing the whole index', async () => {
+test('semantic index: a source file the OS refuses to read is skipped rather than failing the whole index', {
+  skip: process.platform === 'win32' && 'Named pipes cannot serve as Unix socket entries in the source directory',
+}, async () => {
   const { root, src } = mkProject();
   const sockPath = path.join(src, 'unreadable.ts');
   const server = net.createServer();

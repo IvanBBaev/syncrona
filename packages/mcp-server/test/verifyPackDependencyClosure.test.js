@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+const { pathToFileURL } = require('node:url');
 //
 // REV-134 — the bin smoke used to symlink EVERY entry of the workspace's and the
 // repo root's node_modules into the staged tarball. A published install only
@@ -20,7 +21,7 @@ let mod;
 before(async () => {
   // The script is ESM; a CommonJS test loads it via dynamic import. Its main
   // guard means importing does NOT trigger `npm pack`.
-  mod = await import(scriptPath);
+  mod = await import(pathToFileURL(scriptPath).href);
 });
 
 /**

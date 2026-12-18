@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+const { pathToFileURL } = require('node:url');
 //
 // ER-19 / OPS R-02 — the release publishes packed tarballs leaves first, skips
 // versions npm already has, and checks every tarball against SHA256SUMS.
@@ -14,7 +15,7 @@ const scriptPath = path.resolve(__dirname, '..', '..', '..', 'scripts', 'publish
 
 let mod;
 before(async () => {
-  mod = await import(scriptPath);
+  mod = await import(pathToFileURL(scriptPath).href);
 });
 
 const names = (list) => list.map((pkg) => pkg.name);
