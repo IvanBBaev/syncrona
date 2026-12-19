@@ -33,7 +33,7 @@
     "  src/PluginManager.ts        (78 mutants) resolves and executes third-party",
     "                             plugin code in-process; survivors are",
     "                             arbitrary-code-execution-shaped.",
-    "  src/pushPipeline.ts:2001-2425 (272 mutants) only the `push --prune`",
+    "  src/pushPipeline.ts:2018-2442 (272 mutants) only the `push --prune`",
     "                             section: the git-deleted candidate set and the",
     "                             mass-delete refusal (25 records / 20% / floor of",
     "                             5). A survivor deletes instance records the user",
@@ -106,7 +106,7 @@
     "src/PluginManager.ts",
     "src/Watcher.ts",
     "src/pushCommand.ts",
-    "src/pushPipeline.ts:2001-2425"
+    "src/pushPipeline.ts:2018-2442"
   ],
   "reporters": ["clear-text", "progress", "json"],
   "jsonReporter": {

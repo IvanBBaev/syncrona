@@ -541,7 +541,7 @@ describe("pushCommand --prune", () => {
     const refusals = new Map([["sys_script|1", { message: "saved on the instance since the pull" }]]);
     mockPreflightPushGuard.mockResolvedValueOnce(refusals);
     await runPush({ diff: "main" });
-    expect(mockPreflightPushGuard).toHaveBeenCalledWith([rec("1")], { force: false });
+    expect(mockPreflightPushGuard).toHaveBeenCalledWith([rec("1")], { force: false }, true);
     const held = mockPruneRecords.mock.calls[0][0] as { plans: { action: string; message?: string }[] };
     expect(held.plans).toEqual([
       expect.objectContaining({
@@ -558,7 +558,7 @@ describe("pushCommand --prune", () => {
       persistScopeId: false,
       force: true,
     });
-    expect(mockPreflightPushGuard).toHaveBeenCalledWith([rec("1")], { force: true });
+    expect(mockPreflightPushGuard).toHaveBeenCalledWith([rec("1")], { force: true }, true);
     const plan = mockPruneRecords.mock.calls[0][0] as { plans: { action: string }[] };
     expect(plan.plans.map((p) => p.action)).toEqual(["delete"]);
   });

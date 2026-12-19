@@ -48,6 +48,7 @@ jest.unstable_mockModule("../progress.js", () => ({
   getProgTick: () => undefined,
 }));
 
+let previewDictionaryUpdate: typeof import("../pushPipeline.js").previewDictionaryUpdate;
 let pushFiles: typeof import("../pushPipeline.js").pushFiles;
 
 const TABLE = "sys_dictionary";
@@ -98,7 +99,7 @@ const fileContents: Record<string, string> = {};
 
 describe("pushing an edited data-model sidecar (R4)", () => {
   beforeAll(async () => {
-    ({ pushFiles } = await import("../pushPipeline.js"));
+    ({ pushFiles, previewDictionaryUpdate } = await import("../pushPipeline.js"));
   });
 
   beforeEach(() => {
@@ -125,7 +126,7 @@ describe("pushing an edited data-model sidecar (R4)", () => {
   });
 
   it("AT-R4-2: an edited max_length is the only column sent", async () => {
-    const results = await pushFiles([sidecarOnly()]);
+    const results = await pushFiles([sidecarOnly()], undefined, { force: false, allowSchemaChange: true }, new Map());
 
     expect(results[0].success).toBe(true);
     expect(updateRecord).toHaveBeenCalledTimes(1);
@@ -183,7 +184,8 @@ describe("pushing an edited data-model sidecar (R4)", () => {
     expect(updateRecord).not.toHaveBeenCalled();
   });
 
-  it("sends a column the instance did not return, having no value to compare", async () => {
+  it("sends an ordinary column the instance did not return", async () => {
+    fileContents[SIDECAR_PATH] = JSON.stringify(PULLED);
     const { column_label: _hidden, ...row } = INSTANCE_ROW;
     tableAPIGet.mockResolvedValue({ data: { result: [row] } });
 
@@ -191,7 +193,6 @@ describe("pushing an edited data-model sidecar (R4)", () => {
 
     expect({ ...(updateRecord.mock.calls[0][2] as object) }).toEqual({
       column_label: "Foo",
-      max_length: "80",
     });
   });
 
@@ -214,22 +215,70 @@ describe("pushing an edited data-model sidecar (R4)", () => {
       },
     });
 
+    fileContents[SIDECAR_PATH] = JSON.stringify(PULLED);
     await pushFiles([withCalculation()]);
 
     expect({ ...(updateRecord.mock.calls[0][2] as object) }).toEqual({
       calculation: "current.u_foo;",
-      max_length: "80",
     });
     expect(String(tableAPIGet.mock.calls[0][2]).split(",")).not.toContain("calculation");
   });
 
-  it("sends the whole sidecar, as before, for a table that is not opted in", async () => {
+  it.each(["20", "80"])("refuses a change to length %s even with force", async (length) => {
+    fileContents[SIDECAR_PATH] = JSON.stringify({ ...PULLED, max_length: length });
+    const [result] = await pushFiles([sidecarOnly()], undefined, { force: true }, new Map());
+    expect(result).toMatchObject({ success: false, retryable: false });
+    expect(result.message).toMatch(/max_length.*--allow-schema-change/);
+    expect(updateRecord).not.toHaveBeenCalled();
+  });
+
+  it("checks schema even outside dataModelTables and omits unchanged schema fields", async () => {
     mockGetConfig.mockReturnValue({ pushConcurrency: 1, dataModelTables: [] });
-
+    expect((await pushFiles([sidecarOnly()]))[0].success).toBe(false);
+    expect(updateRecord).not.toHaveBeenCalled();
+    fileContents[SIDECAR_PATH] = JSON.stringify(PULLED);
     await pushFiles([sidecarOnly()]);
+    expect(updateRecord.mock.calls[0][2]).toEqual({ column_label: "Foo", element: "u_foo", name: "x_demo_task" });
+  });
 
-    expect(tableAPIGet).not.toHaveBeenCalled();
-    expect(updateRecord.mock.calls[0][2]).toEqual({ ...PULLED, max_length: "80" });
+  it.each(["reference", "internal_type"])("checks direct %s files with no sidecar", async (name) => {
+    const record = { table: TABLE, sysId: "d1", fields: { [name]: ctx(CALCULATION_PATH, name) } };
+    tableAPIGet.mockResolvedValue({ data: { result: [{ [name]: { value: "old" } }] } });
+    expect(await previewDictionaryUpdate(record)).toMatchObject({ kind: "schema-change" });
+    expect((await pushFiles([record]))[0].success).toBe(false);
+    expect(updateRecord).not.toHaveBeenCalled();
+  });
+
+  it("never overwrites a hidden schema column even with approval", async () => {
+    tableAPIGet.mockResolvedValue({ data: { result: [{ ...INSTANCE_ROW, max_length: undefined }] } });
+    const [result] = await pushFiles([sidecarOnly()], undefined, { force: true, allowSchemaChange: true }, new Map());
+    expect(result.message).toMatch(/Cannot verify sys_dictionary.max_length/);
+    expect(await previewDictionaryUpdate(sidecarOnly())).toMatchObject({ kind: "unreadable" });
+    expect(updateRecord).not.toHaveBeenCalled();
+  });
+
+  it("holds deletes before a refused dictionary change and keeps scope refusals", async () => {
+    const { preflightPushGuard } = await import("../pushPipeline.js");
+    const id = "1".repeat(32);
+    const rec = { ...sidecarOnly(), sysId: id };
+    const key = TABLE + "/" + id;
+    const manifest = mockGetManifest() as object;
+    mockGetManifest.mockReturnValue({ ...manifest, scopeId: "app" });
+    tableAPIGet.mockResolvedValue({ data: { result: [{ ...INSTANCE_ROW, sys_id: id, sys_scope: "app" }] } });
+    expect((await preflightPushGuard([rec], { force: true }, true)).get(key)?.kind).toBe("schema-change");
+    const allowed = { force: true, allowSchemaChange: true };
+    expect((await preflightPushGuard([rec], allowed, true)).size).toBe(0);
+    tableAPIGet.mockResolvedValue({ data: { result: [{ sys_id: id, sys_scope: "other" }] } });
+    expect((await preflightPushGuard([rec], allowed, true)).get(key)?.kind).toBe("scope");
+    expect(updateRecord).not.toHaveBeenCalled();
+  });
+
+  it("previews unchanged and unbuildable rows without writing", async () => {
+    fileContents[SIDECAR_PATH] = JSON.stringify(PULLED);
+    expect(await previewDictionaryUpdate(sidecarOnly())).toBeUndefined();
+    getFinalFileContents.mockRejectedValueOnce(new Error("invalid file"));
+    expect(await previewDictionaryUpdate(sidecarOnly())).toMatchObject({ kind: "unreadable" });
+    expect(updateRecord).not.toHaveBeenCalled();
   });
 
   it("does not read the instance when metaPush: false leaves only field files", async () => {

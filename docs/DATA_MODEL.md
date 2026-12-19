@@ -269,18 +269,27 @@ table the push first reads the record's current values (one GET of the sidecar
 columns). It then PATCHes **only the columns whose local value differs from the
 current instance value**. Re-sending an unchanged `internal_type` or
 `max_length` would re-run the dictionary business rules. If that read fails,
-the record fails and nothing is sent. Field files are always sent.
+the record fails and nothing is sent. Ordinary field files are still sent. Dictionary schema fields follow the rules below.
 
 The column compare is two-way (local sidecar against the current instance
 row), not a three-way merge. Before it, the push checks the record's
 `sys_mod_count` against the baseline stored in the manifest at the last
 `download` or `refresh`: a record someone saved on the instance since then is
-refused and nothing is sent, unless you pass `--force` (see `push --force` in
-the README). With `--force`, or for a record the manifest holds no baseline
+refused and nothing is sent, unless you pass `--force` (see the [CLI reference](CLI_REFERENCE.md)). With `--force`, or for a record the manifest holds no baseline
 for, a column changed on the instance still differs from your sidecar, so it
-is sent and overwrites that change. `refresh` does not overwrite existing
+can overwrite that change, subject to the schema guard below. `refresh` does not overwrite existing
 files, so re-download a data-model record that others may have changed before
 you edit it.
+
+For existing `sys_dictionary` rows, run `syncrona push --dry-run` and review
+the `schema-change` rows. Changes to `internal_type`, `reference` or
+`max_length` (including increases) require `syncrona push --allow-schema-change`.
+Limit the push to the files you reviewed. This applies to field files and
+sidecars even outside `dataModelTables`. Unchanged schema columns are omitted.
+A hidden schema column prevents the update even with the flag. Resolve read
+access first. The flag preserves conflict and scope checks. Neither `--force`
+nor unattended mode grants schema approval. Watch and deploy refuse these
+changes. This check covers updates to existing records, not new definitions.
 
 An unknown key in a sidecar is a hard error, as for every sidecar. Nothing is
 sent for that record.

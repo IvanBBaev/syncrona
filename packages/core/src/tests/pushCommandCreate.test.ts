@@ -9,6 +9,7 @@ export {};
 // The pipeline functions are mocked; pushCreate.test.ts covers them.
 
 const mockCheckScope = jest.fn();
+const mockPreview = jest.fn();
 const mockGetAppFileList = jest.fn();
 const mockGetAppFileListWithCandidates = jest.fn();
 const mockPlanRecordCreation = jest.fn();
@@ -42,6 +43,7 @@ jest.unstable_mockModule("../appUtils.js", () => ({
   checkCreationBodies: (...args: unknown[]) => mockCheckCreationBodies(...args),
   createRecords: (...args: unknown[]) => mockCreateRecords(...args),
   pushFiles: (...args: unknown[]) => mockPushFiles(...args),
+  previewDictionaryUpdate: mockPreview,
   preflightPushGuard: (...args: unknown[]) => mockPreflightPushGuard(...args),
   createAndAssignUpdateSet: (...args: unknown[]) => mockCreateAndAssignUpdateSet(...args),
 }));
@@ -226,6 +228,24 @@ describe("pushCommand --create", () => {
     });
     await runPush();
     expect(mockGetAppFileListWithCandidates).not.toHaveBeenCalled();
+  });
+
+  it("labels dry-run dictionary changes and read failures without sending writes", async () => {
+    mockGetAppFileList.mockResolvedValue([rec("1", "sys_dictionary"), rec("2", "sys_dictionary"), rec("3", "sys_dictionary")]);
+    mockPreview.mockResolvedValueOnce({ kind: "schema-change", message: "max_length" })
+      .mockResolvedValueOnce({ kind: "unreadable", message: "blocked" })
+      .mockResolvedValueOnce(undefined);
+    await runPush({ dryRun: true });
+    const output = mockLoggerInfo.mock.calls.map(([text]) => text).join("\n");
+    expect(output).toMatch(/schema-change/);
+    expect(output).toMatch(/error/);
+    expect(output).toMatch(/update/);
+    expect(mockPushFiles).not.toHaveBeenCalled();
+  });
+
+  it("forwards the schema opt-in independently of force", async () => {
+    await runPush({ allowSchemaChange: true });
+    expect(mockPushFiles.mock.calls[0][2]).toEqual({ force: false, allowSchemaChange: true });
   });
 
   // AT-R1-6: the dry run shows an Action column and never creates anything.

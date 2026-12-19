@@ -574,35 +574,24 @@ export const expandMetaSidecar = (
   };
 };
 
-/**
- * R4: drop the sidecar columns of a data-model record whose value already
- * matches the CURRENT instance value, so the update carries only the columns
- * that differ.
- *
- * A data-model sidecar holds every column of the record, and an ordinary
- * sidecar push sends them all. For a dictionary entry that is not harmless:
- * re-sending an unchanged `internal_type`, `reference` or `max_length` runs the
- * dictionary business rules again (and can alter the physical table). One GET
- * of the columns the push would send drops the ones that already match.
- *
- * This is a two-way compare (local sidecar vs current row), not a three-way
- * merge. A record saved on the instance since the last pull is refused earlier,
- * by the ER-07 guard (pushGuard.ts); with `--force`, or without a baseline, a
- * column someone changed there still differs from the local sidecar, so it IS
- * sent and overwrites that change. DATA_MODEL.md "Editing and pushing" says so.
- *
- * Field files are always sent as they are. Throws when the record cannot be
- * read: sending every column blind is the behaviour this exists to avoid.
- */
-const withoutUnchangedMetaColumns = async (
+const schemaColumns = new Set(["internal_type", "reference", "max_length"]);
+
+// Compare dictionary schema even for ordinary field files and workspaces
+// outside dataModelTables. Other columns retain the R4 sidecar opt-in.
+const compareUpdate = async (
   client: SNClient,
   rec: Sync.BuildableRecord,
   fields: Record<string, string>
-): Promise<{ fields: Record<string, string>; unchanged: string[] }> => {
-  const metaColumns = Object.keys(fields).filter(
-    (column) => !Object.prototype.hasOwnProperty.call(rec.fields, column)
+) => {
+  const comparesSidecar = META_FILE_NAME in rec.fields &&
+    getDataModelTables(ConfigManager.getConfig() as Sync.Config).includes(rec.table);
+  const schema = Object.keys(fields).filter(
+    (name) => rec.table === "sys_dictionary" && schemaColumns.has(name)
   );
-  if (metaColumns.length === 0) return { fields, unchanged: [] };
+  const metaColumns = Object.keys(fields).filter(
+    (name) => schema.includes(name) || (comparesSidecar && !Object.hasOwn(rec.fields, name))
+  );
+  if (!metaColumns.length) return { fields, unchanged: [], schema };
   const rows = await unwrapSNResponse<Record<string, unknown>[]>(
     client.tableAPIGet(
       rec.table,
@@ -618,6 +607,11 @@ const withoutUnchangedMetaColumns = async (
         "columns; nothing was sent. Check that the record still exists and is readable."
     );
   }
+  for (const name of schema) {
+    if (!Object.hasOwn(row, name) || row[name] === undefined) {
+      throw new Error(`Cannot verify sys_dictionary.${name}. Check column read access before pushing.`);
+    }
+  }
   const changed: Record<string, string> = Object.create(null);
   const unchanged: string[] = [];
   for (const [column, value] of Object.entries(fields)) {
@@ -630,8 +624,25 @@ const withoutUnchangedMetaColumns = async (
       changed[column] = value;
     }
   }
-  return { fields: changed, unchanged };
+  return { fields: changed, unchanged, schema: schema.filter((name) => Object.hasOwn(changed, name)) };
 };
+
+const schemaWarning = (columns: string[]) =>
+  `Schema change to ${columns.join(", ")} requires push --allow-schema-change after review.`;
+
+// Dry run and the pre-delete check use the same rendered values as PATCH.
+// Recheck at write time so a changed file cannot reuse a preview verdict.
+export async function previewDictionaryUpdate(rec: Sync.BuildableRecord): Promise<GuardRefusal | undefined> {
+  try {
+    const built = await buildRec(rec);
+    if (!built.success) return { kind: "unreadable", message: built.message };
+    const { fields } = expandMetaSidecar(rec, built.builtRec);
+    const { schema } = await compareUpdate(defaultClient(), rec, fields);
+    if (schema.length) return { kind: "schema-change", message: schemaWarning(schema) };
+  } catch (error) {
+    return { kind: "unreadable", message: errorMessage(error) };
+  }
+}
 
 /**
  * PATCH a record's columns, retrying the failures the shared request policy
@@ -756,6 +767,7 @@ const pushRecordStages = async (
   rec: Sync.BuildableRecord,
   label: string,
   afterBuild: () => void,
+  allowSchemaChange: boolean,
   onAccepted?: (row: Record<string, unknown> | undefined) => void
 ): Promise<PushFileResult> => {
   const built = await buildRec(rec);
@@ -777,25 +789,16 @@ const pushRecordStages = async (
     );
   }
 
-  let columns = expansion.fields;
-  const comparesSidecar =
-    META_FILE_NAME in rec.fields &&
-    getDataModelTables(ConfigManager.getConfig() as Sync.Config).includes(rec.table);
-  if (comparesSidecar) {
-    try {
-      const diff = await withoutUnchangedMetaColumns(client, rec, columns);
-      if (diff.unchanged.length > 0) {
-        logger.debug(
-          `${label} : ${diff.unchanged.length} metadata column(s) already match ` +
-            "the instance and are not sent."
-        );
-      }
-      columns = diff.fields;
-    } catch (e) {
-      // The instance could not be read; whether a later attempt can is unknown,
-      // so the result carries no retryable verdict.
-      return { success: false, message: `${label} : ${errorMessage(e)}` };
+  let columns: Record<string, string>;
+  try {
+    const diff = await compareUpdate(client, rec, expansion.fields);
+    if (diff.schema.length && !allowSchemaChange) return permanentFailure(label, schemaWarning(diff.schema));
+    if (diff.unchanged.length) {
+      logger.debug(`${label} : ${diff.unchanged.length} metadata column(s) already match the instance and are not sent.`);
     }
+    columns = diff.fields;
+  } catch (e) {
+    return { success: false, message: `${label} : ${errorMessage(e)}` };
   }
 
   // A sidecar-only record whose every column was skipped, or (R4) whose every
@@ -867,7 +870,7 @@ export const pushFiles = async (
               if (pending.size >= concurrency) void flush();
             }
           : undefined;
-        const result = await pushRecordStages(client, rec, label, advance, onAccepted);
+        const result = await pushRecordStages(client, rec, label, advance, guard?.allowSchemaChange === true, onAccepted);
         advance();
         return result;
       },
@@ -883,10 +886,24 @@ export const pushFiles = async (
  * so `push` can decide before it deletes a record whether this run's writes
  * will go through. Pass the result to `pushFiles`.
  */
-export const preflightPushGuard = (
+export const preflightPushGuard = async (
   recs: Sync.BuildableRecord[],
-  guard: GuardOptions
-): Promise<Map<string, GuardRefusal>> => guardBeforePush(defaultClient(), recs, guard);
+  guard: GuardOptions,
+  beforePrune = false
+): Promise<Map<string, GuardRefusal>> => {
+  const refused = await guardBeforePush(defaultClient(), recs, guard);
+  if (beforePrune) {
+    for (const rec of recs) {
+      const key = guardKey(rec.table, rec.sysId);
+      if (rec.table !== "sys_dictionary" || refused.has(key)) continue;
+      const issue = await previewDictionaryUpdate(rec);
+      if (issue && !(issue.kind === "schema-change" && guard.allowSchemaChange === true)) {
+        refused.set(key, issue);
+      }
+    }
+  }
+  return refused;
+};
 
 const guardBeforePush = async (
   client: SNClient,

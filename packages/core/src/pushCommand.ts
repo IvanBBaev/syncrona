@@ -1035,13 +1035,22 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
                 tablesWithPlannedErrors(creation)
               )
             : undefined;
-        const showAction = create || prune;
+        const actions = new Map<Sync.BuildableRecord, string>();
+        for (const rec of fileList) {
+          if (rec.table !== "sys_dictionary") continue;
+          const issue = await AppUtils.previewDictionaryUpdate(rec);
+          if (issue) {
+            actions.set(rec, issue.kind === "schema-change" ? issue.kind : "error");
+            logger.warn(`${rec.table} > ${rec.sysId} : ${issue.message}`);
+          }
+        }
+        const showAction = create || prune || actions.size > 0;
         if (fileList.length > 0 || creation || prunePlan) {
           const rows = fileList.map((rec) => {
             const fieldNames = Object.keys(rec.fields);
             const recordName = rec.fields[fieldNames[0]]?.name || rec.sysId;
             const row = [rec.table, recordName, String(fieldNames.length), rec.sysId];
-            return showAction ? ["update", ...row] : row;
+            return showAction ? [actions.get(rec) ?? "update", ...row] : row;
           });
           for (const plan of creation?.plans ?? []) {
             const { table, recordName, files } = plan.candidate;
@@ -1333,9 +1342,12 @@ export async function pushCommand(args: Sync.PushCmdArgs): Promise<void> {
       // conflict check only). ER-54 (CORE-01): the read-back runs before the
       // DELETEs, so a push that refuses a record deletes nothing — a rename
       // whose new record is refused must not lose the old one.
-      const guard = { force: args.force === true };
+      const guard = {
+        force: args.force === true,
+        ...(args.allowSchemaChange === true ? { allowSchemaChange: true } : {}),
+      };
       const guardRefusals =
-        fileList.length > 0 ? await AppUtils.preflightPushGuard(fileList, guard) : new Map();
+        fileList.length > 0 ? await AppUtils.preflightPushGuard(fileList, guard, !!prunePlan) : new Map();
       const pruneResults = prunePlan
         ? await AppUtils.pruneRecords(
             holdPrunesAfterGuardRefusals(

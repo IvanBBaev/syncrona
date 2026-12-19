@@ -59,7 +59,7 @@ jobs:
             incremental-file: packages/core/reports/stryker-incremental.json
             report: packages/core/reports/mutation/core.json
             workspace: core
-            targets: src/pushPipeline.ts:2001-2425
+            targets: src/pushPipeline.ts:2018-2442
             workers: 3
             fail-under: 60
           - package: mcp-server

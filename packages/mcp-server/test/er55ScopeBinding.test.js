@@ -276,9 +276,9 @@ test('ER-55 approval: malformed legacy approval settings still fail closed', () 
 test('ER-55 approval: the summary warns about risky push flags and digests the script', () => {
   const push = summarizeCall('run_workspace_command', {
     command: 'npx',
-    args: ['syncrona', 'push', '--prune', '--force'],
+    args: ['syncrona', 'push', '--prune', '--force', '--allowSchemaChange=true'],
   });
-  assert.match(push, /^run_workspace_command — WARNING push flags: --prune --force;/);
+  assert.match(push, /^run_workspace_command — WARNING push flags: --prune --force --allow-schema-change;/);
   const script = 'x'.repeat(2000);
   const summary = summarizeCall('sn_execute_background_script', { script });
   assert.match(summary, /\[script sha256=[0-9a-f]{64} \(2000 bytes\)\]$/);

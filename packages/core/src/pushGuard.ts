@@ -30,13 +30,14 @@ export type GuardTarget = { table: string; sysId: string };
 
 /** Why the guard refused a record; nothing was sent for it. */
 export type GuardRefusal = {
-  kind: "conflict" | "scope" | "missing" | "unreadable";
+  kind: "conflict" | "scope" | "missing" | "unreadable" | "schema-change";
   message: string;
 };
 
 export type GuardOptions = {
   /** `push --force`: skip the conflict check. The scope check still runs. */
   force: boolean;
+  allowSchemaChange?: boolean;
 };
 
 export const guardKey = (table: string, sysId: string): string => `${table}/${sysId}`;

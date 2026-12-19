@@ -197,6 +197,12 @@ export const CLI_COMMANDS: CliCommandModule[] = [
         describe:
           "With --prune, allow more than 25 deletions or over 20% of the manifest, and --ci without --diff or a target",
       },
+      allowSchemaChange: {
+        type: "boolean",
+        alias: "allow-schema-change",
+        default: false,
+        describe: "Permit sys_dictionary updates to internal_type, reference or max_length after review",
+      },
       force: {
         type: "boolean",
         default: false,

@@ -24,6 +24,14 @@ For PATCH, a returned scope must match. Tables without a scope column can omit
 it. DELETE always requires a matching scope. A successful guarded PATCH saves
 the returned counter when available without replacing another host's baselines.
 
+### Dictionary updates
+
+For existing `sys_dictionary` records, review the `schema-change` rows in
+`push --dry-run` before using `push --allow-schema-change` on the selected
+files. This covers type, reference and maximum length, even when no baseline
+exists. Watch mode, deployment and `--force` cannot grant this approval.
+See [editing a data model](DATA_MODEL.md#editing-and-pushing).
+
 ### Deployment
 
 ```sh

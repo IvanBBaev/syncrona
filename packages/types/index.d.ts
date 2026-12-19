@@ -268,6 +268,8 @@ export namespace Sync {
      * target.
      */
     allowMassDelete?: boolean;
+    /** Permit reviewed changes to existing dictionary types, references and lengths. */
+    allowSchemaChange?: boolean;
     /**
      * Overwrite records the instance has saved since they were pulled (the
      * conflict check). The scope check still runs.

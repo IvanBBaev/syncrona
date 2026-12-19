@@ -55,7 +55,7 @@ const TOOL_KEYED_EXEC_TOOLS = new Set(["sync_fluent_build"]);
 
 // ER-55 (SEC2-03): the push flags that widen what a push may do; the approval
 // prompt names each one that is set.
-const PUSH_RISK_FLAGS = ["--prune", "--force", "--allow-mass-delete", "--allow-default-update-set"];
+const PUSH_RISK_FLAGS = ["--prune", "--force", "--allow-mass-delete", "--allow-default-update-set", "--allow-schema-change"];
 const PAYLOAD_KEYS = ["script", "code", "remoteScript"];
 
 const SUMMARY_KEYS = [
@@ -162,7 +162,7 @@ function pushRiskFlags(args: Record<string, unknown>): string[] {
     return [];
   }
   return PUSH_RISK_FLAGS.filter((flag) =>
-    lowered.some((token) => token === flag || token.startsWith(`${flag}=`))
+    lowered.some((token) => token.split("=")[0].replaceAll("-", "") === flag.replaceAll("-", "") && token.startsWith("--"))
   );
 }
 
