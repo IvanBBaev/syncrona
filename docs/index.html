@@ -60,7 +60,7 @@
             "name": "SyncroNow AI",
             "alternateName": "syncrona",
             "applicationCategory": "DeveloperApplication",
-            "operatingSystem": "Cross-platform (Node.js 22+; Windows via WSL)",
+            "operatingSystem": "Cross-platform (Node.js 22.18+; Windows via WSL2)",
             "description": "A CLI and MCP toolchain that tracks ServiceNow scoped-application source code in Git, with a local build pipeline (TypeScript / Babel / Webpack / Sass), bidirectional sync, multi-instance profiles and AI-assisted analysis.",
             "url": "https://ivanbbaev.github.io/syncrona/",
             "downloadUrl": "https://www.npmjs.com/package/syncrona",
@@ -411,8 +411,9 @@ var Example = (function () {
             <h2 class="sec-title">Quick start</h2>
           </div>
           <p class="sec-intro sm">
-            You need <strong>Node.js 22+</strong> and a ServiceNow instance you can reach — a free PDI works great. WSL is
-            required on Windows.
+            Use <strong>Node.js 22.18.0 or later</strong>, Git and a POSIX shell (WSL2 on Windows).
+            Choose a development instance where you can create scoped apps, Script Includes and update sets.
+            Keep credentials and <code>.env</code> out of Git.
           </p>
 
           <div class="tabs" role="tablist" aria-label="Install method">
@@ -424,82 +425,130 @@ var Example = (function () {
             <div class="step">
               <div class="step-num">1</div>
               <div class="step-body">
-                <div class="step-title">Install the CLI from npm</div>
+                <div class="step-title">Install the CLI</div>
                 <div class="code">
                   <button class="copy-btn" type="button">COPY</button>
-                  <pre><code>npm i -g syncrona
-# or as a project dev dependency:
-npm i -D syncrona</code></pre>
-                </div>
-              </div>
-            </div>
-            <div class="step">
-              <div class="step-num">2</div>
-              <div class="step-body">
-                <div class="step-title">Log in and initialize your project</div>
-                <div class="code">
-                  <button class="copy-btn" type="button">COPY</button>
-                  <pre><code>syncrona login
-syncrona init</code></pre>
-                </div>
-              </div>
-            </div>
-            <div class="step">
-              <div class="step-num">3</div>
-              <div class="step-body">
-                <div class="step-title">Start dev mode — every save builds &amp; pushes</div>
-                <div class="code">
-                  <button class="copy-btn" type="button">COPY</button>
-                  <pre><code>npx syncrona dev</code></pre>
+                  <pre><code>npm i -g syncrona</code></pre>
                 </div>
               </div>
             </div>
           </div>
-
           <div class="steps" id="steps-source" role="tabpanel" aria-labelledby="tab-source" hidden>
             <div class="step">
               <div class="step-num">1</div>
               <div class="step-body">
-                <div class="step-title">Clone, install and build</div>
+                <div class="step-title">Install the CLI</div>
                 <div class="code">
                   <button class="copy-btn" type="button">COPY</button>
                   <pre><code>git clone https://github.com/IvanBBaev/syncrona
 cd syncrona
 npm ci
-npm run build</code></pre>
-                </div>
-              </div>
-            </div>
-            <div class="step">
-              <div class="step-num">2</div>
-              <div class="step-body">
-                <div class="step-title">Expose the CLI on your PATH</div>
-                <div class="code">
-                  <button class="copy-btn" type="button">COPY</button>
-                  <pre><code>npm link --workspace syncrona
-syncrona login
-syncrona init</code></pre>
-                </div>
-              </div>
-            </div>
-            <div class="step">
-              <div class="step-num">3</div>
-              <div class="step-body">
-                <div class="step-title">Start dev mode — every save builds &amp; pushes</div>
-                <div class="code">
-                  <button class="copy-btn" type="button">COPY</button>
-                  <pre><code>npx syncrona dev</code></pre>
+npm run build
+npm link --workspace syncrona
+cd ..</code></pre>
                 </div>
               </div>
             </div>
           </div>
-
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">2</div>
+              <div class="step-body">
+                <div class="step-title">Log in with a development account and start in a new directory.</div>
+                <div class="code">
+                  <button class="copy-btn" type="button">COPY</button>
+                  <pre><code>syncrona login
+mkdir my-app &amp;&amp; cd my-app &amp;&amp; git init
+syncrona instances</code></pre>
+                </div>
+              </div>
+            </div>
+            <p>Check the active instance. For an existing app, run <code>syncrona init</code>, pick the scope,
+              review and commit the import, then edit a tracked file. Select that application in ServiceNow.
+              Preview with <code>syncrona push --update-set "First change" --dry-run</code>.
+              If the plan matches your edit, repeat without <code>--dry-run</code> and confirm.
+              The remaining steps are for an empty PDI.</p>
+            <div class="step">
+              <div class="step-num">3</div>
+              <div class="step-body">
+                <div class="step-title">Create a scoped app on your personal developer instance (PDI). The first command previews the request.</div>
+                <div class="code">
+                  <button class="copy-btn" type="button">COPY</button>
+                  <pre><code>syncrona init --new --name "Asset Tracker" --dry-run</code></pre>
+                </div>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num">4</div>
+              <div class="step-body">
+                <div class="step-title">Check the instance and generated scope. This command creates the app on the instance.</div>
+                <div class="code">
+                  <button class="copy-btn" type="button">COPY</button>
+                  <pre><code>syncrona init --new --name "Asset Tracker"</code></pre>
+                </div>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num">5</div>
+              <div class="step-body">
+                <div class="step-title">Add a Script Include locally in the default folder layout.</div>
+                <div class="code">
+                  <button class="copy-btn" type="button">COPY</button>
+                  <pre><code>mkdir -p src/sys_script_include/AssetGreeting
+printf '%s\n' 'function AssetGreeting() { return "Hello"; }' &gt; src/sys_script_include/AssetGreeting/script.js</code></pre>
+                </div>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num">6</div>
+              <div class="step-body">
+                <div class="step-title">Select the new application in ServiceNow for the same user. Its scope must match sync.manifest.json. Preview the record and the new update set.</div>
+                <div class="code">
+                  <button class="copy-btn" type="button">COPY</button>
+                  <pre><code>syncrona status
+syncrona push --create --update-set "First change" --dry-run</code></pre>
+                </div>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num">7</div>
+              <div class="step-body">
+                <div class="step-title">Check that the preview shows only the intended create action. Confirm the push to create a non-Default update set and write the record.</div>
+                <div class="code">
+                  <button class="copy-btn" type="button">COPY</button>
+                  <pre><code>syncrona push --create --update-set "First change"</code></pre>
+                </div>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num">8</div>
+              <div class="step-body">
+                <div class="step-title">Verify the Script Include and update set in ServiceNow. Review the staged files for secrets before committing.</div>
+                <div class="code">
+                  <button class="copy-btn" type="button">COPY</button>
+                  <pre><code>git add sync.config.js sync.manifest.json src/sys_script_include/AssetGreeting/script.js
+git diff --cached</code></pre>
+                </div>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num">9</div>
+              <div class="step-body">
+                <div class="step-title">Commit the reviewed files.</div>
+                <div class="code">
+                  <button class="copy-btn" type="button">COPY</button>
+                  <pre><code>git commit -m "Add AssetGreeting to Asset Tracker"</code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
           <div class="tip">
-            <span class="tip-label">TIP</span>
-            <p>
-              Once configured, commit to Git and ignore <code>node_modules</code> and <code>.env</code> — you really
-              don't want credentials in your repository.
-            </p>
+            <span class="tip-label">Getting unstuck</span>
+            <p>If there are no scoped apps, use <code>init --new</code> on an empty PDI.
+              For a scope mismatch, select the application in <code>sync.manifest.json</code> for your login.
+              For a Default or missing update set, choose an in-progress, non-Default set for that app
+              or create one with <code>--update-set</code>.
+              See the <a href="https://github.com/IvanBBaev/syncrona/blob/main/docs/CLI_REFERENCE.md">CLI reference</a>.</p>
           </div>
         </section>
 
@@ -627,9 +676,9 @@ syncrona init</code></pre>
               <div><div class="cmd-name">doctor</div><div class="cmd-alias">no alias</div></div>
               <div><div class="cmd-desc">Runs local config and ServiceNow connectivity diagnostics with actionable fixes.</div><code class="cmd-usage">syncrona doctor</code></div>
             </div>
-            <div class="cmd-row" data-search="check-env checks machine prerequisites — node 22+, platform/wsl, git — and prints fixes.">
+            <div class="cmd-row" data-search="check-env checks machine prerequisites — node 22.18+, platform/wsl, git — and prints fixes.">
               <div><div class="cmd-name">check-env</div><div class="cmd-alias">no alias</div></div>
-              <div><div class="cmd-desc">Checks machine prerequisites — Node 22+, platform/WSL, Git — and prints fixes.</div><code class="cmd-usage">syncrona check-env</code></div>
+              <div><div class="cmd-desc">Checks machine prerequisites — Node 22.18+, platform/WSL, Git — and prints fixes.</div><code class="cmd-usage">syncrona check-env</code></div>
             </div>
             <div class="cmd-row" data-search="plugins shows configured plugin rules and reports package availability.">
               <div><div class="cmd-name">plugins</div><div class="cmd-alias">no alias</div></div>

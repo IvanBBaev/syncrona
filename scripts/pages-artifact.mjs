@@ -32,6 +32,7 @@ export const PUBLIC = [
   "sitemap.xml",
   "assets/",
   "ARCHITECTURE.md",
+  "CLI_REFERENCE.md",
   "COMPARISON.md",
   "COMPATIBILITY.md",
   "DATA_MODEL.md",

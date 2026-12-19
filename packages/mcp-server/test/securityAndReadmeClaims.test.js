@@ -23,6 +23,8 @@ const repoRoot = path.resolve(__dirname, '..', '..', '..');
 const security = fs.readFileSync(path.join(repoRoot, 'SECURITY.md'), 'utf8');
 const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
 
+const reference = fs.readFileSync(path.join(repoRoot, 'docs/CLI_REFERENCE.md'), 'utf8');
+
 const { MCP_TOOLS } = require('../dist/toolSchemas.js');
 const { isMutatingTool } = require('../dist/publicApi.js');
 
@@ -73,18 +75,18 @@ test('README does not document a `pull` command — no such CLI command exists',
   );
   assert.equal(/command\(\s*["']pull["']/.test(commands), false, 'no `pull` command is registered');
   assert.equal(
-    /`pull`/.test(readme),
+    /`pull`/.test(readme + reference),
     false,
     'README must not reference a `pull` command that the CLI does not register',
   );
 });
 
-test('README states that switching `flat` does not convert an existing workspace', () => {
-  const flatSection = readme.slice(
-    readme.indexOf('#### Flat layout (experimental)'),
-    readme.indexOf('### There are WAY too many files in here!'),
+test('CLI reference states that switching `flat` does not convert an existing workspace', () => {
+  const flatSection = reference.slice(
+    reference.indexOf('#### Flat layout (experimental)'),
+    reference.indexOf('### There are WAY too many files in here!'),
   );
-  assert.ok(flatSection.length > 0, 'expected the flat-layout section in README');
+  assert.ok(flatSection.length > 0, 'expected the flat-layout section in CLI reference');
   assert.equal(
     /re-lays files\s+on the next `refresh`/.test(flatSection),
     false,
@@ -92,6 +94,27 @@ test('README states that switching `flat` does not convert an existing workspace
   );
   assert.ok(
     /does not convert what is already on disk/.test(flatSection),
-    'README must warn that an existing workspace keeps its old layout',
+    'CLI reference must warn that an existing workspace keeps its old layout',
   );
+});
+
+test('README and Pages share the first push steps and preview before writing', () => {
+  const page = fs.readFileSync(path.join(repoRoot, 'docs/index.html'), 'utf8');
+  const start = page.indexOf('id="steps-npm"');
+  const section = page.slice(start, page.indexOf('</section>', start));
+  const snippets = [...section.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)]
+    .map(match => match[1].replaceAll('&amp;', '&').replaceAll('&gt;', '>'))
+    .filter(code => !code.startsWith('git clone '));
+  const markdown = [...readme.matchAll(/```bash\n([\s\S]*?)\n```/g)].map(match => match[1]);
+  assert.deepEqual(snippets, markdown);
+  for (const command of ['syncrona init --new --name "Asset Tracker"', 'syncrona push --create --update-set "First change"']) {
+    const index = markdown.indexOf(command);
+    assert.ok(index > 0 && markdown[index - 1].endsWith(command + ' --dry-run'), command);
+  }
+  for (const text of [readme, section]) {
+    assert.match(text, /scope mismatch/i);
+    assert.match(text, /Default or missing update set/i);
+    assert.match(text, /no scoped apps/i);
+    assert.match(text, /docs\/CLI_REFERENCE\.md/);
+  }
 });
