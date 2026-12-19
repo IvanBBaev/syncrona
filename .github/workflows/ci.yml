@@ -129,7 +129,7 @@ jobs:
       - name: Dev-dependency advisory report (low + moderate, non-blocking)
         if: always()
         continue-on-error: true
-        run: npm audit --audit-level=low
+        run: npm audit --audit-level=low --json | node scripts/dev-audit.mjs
 
       - name: Coverage gates (core jest thresholds 95/88/95/95, mcp lines>=90% branches>=80%)
         run: npm run test:coverage:gates

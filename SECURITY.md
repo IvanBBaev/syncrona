@@ -285,7 +285,7 @@ thresholds, because they are exposed to different things.
 | --- | --- | --- | --- |
 | Production (shipped) | `npm audit --omit=dev` | `moderate` | yes |
 | Full (production + dev) | `npm audit` | `high` | yes |
-| Full, sub-threshold report | `npm audit --audit-level=low` | `low` | no — informational |
+| Full, sub-threshold report | `scripts/dev-audit.mjs` | `low` | no — informational |
 
 **Why production is gated more tightly than dev.** Production dependencies run on
 your machine, in the same process as your ServiceNow credentials, against your
@@ -306,7 +306,22 @@ Verify either number yourself from a clean checkout:
 npm ci
 npm audit --omit=dev --audit-level=moderate   # production gate
 npm audit --audit-level=high                  # dev + production gate
+npm audit --audit-level=low --json | node scripts/dev-audit.mjs
 ```
+
+**Temporary dev acknowledgements.** The informational step prints the full
+npm report. Neither blocking command reads the [allowlist](scripts/dev-audit-allowlist.json).
+It starts empty because the earlier minimatch, glob and deepmerge findings
+were resolved. Prefer upgrading. When a fix is unavailable, record one entry
+per advisory with the exact package `name`, GitHub advisory `id` (GHSA),
+a nonempty `reason` and an `expires` date (YYYY-MM-DD, exclusive at midnight UTC).
+Revisit entries when upgrading ESLint, Jest or Stryker.
+
+Only direct advisory objects in npm's `via` list can match. Both severities
+must be low or moderate and every affected lockfile node must be dev-only.
+Indirect package references remain visible. Unexpected, expired or stale
+entries return 1, and invalid input returns 2. CI keeps this step non-blocking.
+Remove stale entries and review expired ones before renewing them.
 
 **Known residuals.** Until 2026-10-10 three scoped `overrides` in the root
 `package.json` lifted dependencies that `@stryker-mutator/*@8.7.1` pinned below
