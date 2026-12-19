@@ -8,7 +8,8 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { isEffectiveDryRun, isMutatingTool, isReadOnlyMutatingCall } from "./safetyPolicy";
-import { checkAuditLogIntegrity, hasAuditKey } from "./audit";
+import { policyChanged, policySession, startPolicySession } from "./policyPin";
+import { checkAuditLogIntegrity, hasAuditKey, writeAuditEvent } from "./audit";
 import { logger } from "./logger";
 import { loadMetricEvents } from "./metricsStore";
 import { validateToolArguments } from "./inputValidation";
@@ -174,6 +175,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     outcome: Record<string, unknown>,
     durationMs?: number
   ) => auditMutatingTool(innerToolName, innerArgs, outcome, durationMs, correlationId);
+  if (policySession()?.denies(toolName)) {
+    const err = policyChanged();
+    recordToolMetric(toolName, true, startedAt, correlationId);
+    return formatStructuredToolError(err.message, {
+      code: err.code,
+      details: { toolName, correlationId },
+    });
+  }
   const guardrailConfig = loadGuardrailConfig();
   const policyCheck = evaluateToolPolicy(guardrailConfig, toolName, args, dryRun);
   if (!policyCheck.allowed) {
@@ -269,6 +278,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
 
   try {
+    // Recheck after the asynchronous scope and human approval steps.
+    if (policySession()?.denies(toolName)) throw policyChanged();
     // REV-197: skip the preflight gate only for a dry run the TOOL ACTUALLY HONOURS.
     // Keying the skip on the requested flag is safe only while MUTATING_TOOLS stays a
     // subset of DRY_RUN_AWARE_TOOLS — the first mutating tool added without a
@@ -280,6 +291,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       !isReadOnlyMutatingCall(toolName, args)
     ) {
       await enforcePreflightForTool(toolName, timeoutMs);
+      if (policySession()?.denies(toolName)) throw policyChanged();
     }
 
     // The handler modules live in the TOOL_HANDLER_MODULES registry
@@ -394,6 +406,7 @@ async function runScopeBootstrap(): Promise<void> {
   }
   bootstrapInFlight = true;
   try {
+    if (policySession()?.denies("sync_refresh")) throw policyChanged();
     await autoPullAllScopesAndData(undefined, loadGuardrailConfig());
     // CONC-2 (REV-93): the bootstrap may have downloaded new scope files that the
     // tool-triggered invalidation allowlist never sees. Invalidate so the next
@@ -409,6 +422,14 @@ async function runScopeBootstrap(): Promise<void> {
 }
 
 async function main() {
+  startPolicySession((change) => {
+    const recorded = writeAuditEvent(AUDIT_DIR, AUDIT_FILE, {
+      timestamp: new Date().toISOString(),
+      event: "POLICY_CHANGED",
+      ...change,
+    });
+    if (!recorded.ok) logger.error("policy.change_audit_failed", { file: change.file });
+  });
   const persistedMetrics = loadMetricEvents(AUDIT_DIR, METRICS_FILE, 500);
   if (persistedMetrics.length > 0) {
     replaceToolMetrics(persistedMetrics);

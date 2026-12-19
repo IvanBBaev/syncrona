@@ -367,7 +367,16 @@ become the default in 2.0.
 
 ## Guardrails config
 
-Create `sync.mcp.guardrails.json` in project root:
+The server pins the contents of the guardrails file and the project's
+`sync.config.js` at startup. Creating, editing or removing either during the
+session can block tools with `POLICY_CHANGED`. Review the changes and restart
+the server to accept them. Restoring a file after detection does not reset
+the session.
+
+Set `SYNCRONA_MCP_GUARDRAILS_FILE` in the server environment to an absolute
+path to a readable policy file outside the workspace. The server requires
+that file when configured. Otherwise create `sync.mcp.guardrails.json` in the
+project root:
 
 ```json
 {

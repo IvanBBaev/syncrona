@@ -28,6 +28,7 @@
 // agent a path that does not exist. Neither raises, so a second copy of the rule
 // that drifts would not be caught by anything but a user.
 
+import { policySession } from "./policyPin";
 import { existsSync } from "fs";
 import path from "path";
 
@@ -57,6 +58,7 @@ export function defaultWorkspaceLayout(): WorkspaceLayout {
  * the caller already handles.
  */
 export function readWorkspaceLayout(projectDir: string): WorkspaceLayout {
+  policySession(projectDir)?.assertWorkspaceUnchanged();
   const configPath = path.join(projectDir, "sync.config.js");
   if (!existsSync(configPath)) {
     return defaultWorkspaceLayout();
@@ -64,10 +66,7 @@ export function readWorkspaceLayout(projectDir: string): WorkspaceLayout {
 
   try {
     // sync.config.js is user-authored CJS; require is the only loader for it here.
-    // The server is long-lived and callers read the layout per request, so the
-    // module cache must not pin the first-seen config: a user who flips `flat`
-    // mid-session would otherwise get paths for the old layout, which both
-    // readers turn into silent misses.
+    // Standalone callers can change layouts. Server calls check the digest first.
     delete require.cache[require.resolve(configPath)];
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const loaded = require(configPath);

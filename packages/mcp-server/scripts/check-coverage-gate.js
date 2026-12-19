@@ -249,7 +249,7 @@ const MODULE_FLOORS = [
   // branches landed (uncovered 223-224). The ER-01 pair (98.94 / 98.95) was declared
   // without its fractions, so it is not evidence the annotation contract can check;
   // if the flicker reappears, re-declare it from a fresh pair of lcov readings.
-  { pattern: 'dist/safetyPolicy.js', line: 97, branch: 96 }, // measured 99.81 / 99.05
+  { pattern: 'dist/safetyPolicy.js', line: 97, branch: 96 }, // measured 99.81 / 99.06
   { pattern: 'dist/policyConfig.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
   { pattern: 'dist/createTablePolicy.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
   { pattern: 'dist/endpointPolicy.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
@@ -278,7 +278,7 @@ const MODULE_FLOORS = [
   // test moved the pair up: CI on the same commit then printed 92.20 on three jobs
   // and 92.24 on one, again with an identical uncovered-line list. The lower run is
   // 201/218 under lcov (twice, locally), so the higher run is 202/219.
-  { pattern: 'dist/audit.js', line: 94, branch: 88 }, // measured 97.40 / 94.02 (also 97.40 / 94.42, 97.40 / 94.44: V8 range granularity, 220/234 vs 220/233 vs 221/234 branches, same 899/923 lines across full suite runs)
+  { pattern: 'dist/audit.js', line: 94, branch: 88 }, // measured 97.40 / 94.07 (also 97.40 / 94.47: V8 range granularity with identical uncovered lines across full runs with and without LCOV)
   // Preflight, dry-run and the mutating-tool wrappers.
   // DX17 moved this file's sync.config.js parsing out to `workspaceLayout.js` (the
   // flat/record-folder layout seam), so `getSourceDirectory` is now a one-line
@@ -300,7 +300,7 @@ const MODULE_FLOORS = [
   // ER-06: the preflight gained the `allowedScopes` check, so the source changed and
   // the ER-01 pair no longer describes the measured tree. Single lcov reading:
   // 172/195 branches, 675/694 lines.
-  { pattern: 'dist/toolService.js', line: 90, branch: 87 }, // measured 97.26 / 88.21
+  { pattern: 'dist/toolService.js', line: 90, branch: 87 }, // measured 97.26 / 88.32
   { pattern: 'dist/toolDispatch.js', line: 96, branch: 95 }, // measured 100.00 / 100.00
   // DX17: +1 covered line (the developer context now resolves the workspace layout
   // instead of just the source directory), which is the whole of 90.22 -> 90.27.

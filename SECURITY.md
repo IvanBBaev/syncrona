@@ -212,6 +212,29 @@ analysed*, never a command to obey.
   supports MCP elicitation so a person approves each call (see below); and
   review the `.syncrona-mcp/` audit log to see exactly what the assistant did.
 
+### MCP policy changes and restarts
+
+At startup the MCP server pins the SHA-256 digests of the active guardrails
+file and `sync.config.js`. Either default file may be absent. Creating it later
+counts as a change. To keep guardrails outside the workspace, set
+`SYNCRONA_MCP_GUARDRAILS_FILE` in the server process environment to an absolute
+path that the server can read but cannot write. This replaces
+`sync.mcp.guardrails.json`. An explicit missing, relative or unreadable path
+prevents startup.
+
+If either file changes, disappears or becomes unreadable, the server refuses
+writes and execution with `POLICY_CHANGED`, including CLI-backed status checks.
+It records the first observed change per file in the audit log with the old
+and new digests or absence and readability markers. Read-only calls still use
+the startup guardrails. Calls that need to load changed workspace JavaScript
+are refused. Review both files and restart the MCP server to accept the current
+contents. Restoring a file after a detected change does not clear the refusal.
+
+The checks run at call boundaries and after approval and preflight. They
+cannot stop a command already running or detect changes restored between
+checks. They cover these two files only. Keep the workspace, imported modules
+and server launch configuration under trusted control.
+
 ### Human approval and instance code execution
 
 `confirmDestructive=true` is a model-set argument, so it is **advisory**: a

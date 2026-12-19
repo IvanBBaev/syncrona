@@ -12,6 +12,7 @@ import {
   type ToolMetricEvent,
 } from "./analysis";
 import { isEffectiveDryRun, isMutatingTool } from "./safetyPolicy";
+import { policySession } from "./policyPin";
 import { logger } from "./logger";
 import { sanitizeForAudit, writeAuditEvent } from "./audit";
 import { appendMetricEvent } from "./metricsStore";
@@ -111,16 +112,13 @@ export function normalizeTimeout(timeoutMs: unknown): number {
 }
 
 export function loadGuardrailConfig(projectDir: string = PROJECT_DIR): GuardrailConfig {
-  const cfgPath = path.join(projectDir, "sync.mcp.guardrails.json");
-  if (!existsSync(cfgPath)) {
-    // An ABSENT config is a legitimate "no guardrails configured" state, so the
-    // permissive default applies. Hand out a deep clone (never the shared frozen
-    // instance) so a caller can never mutate the default's nested policy.
-    return cloneDefaultGuardrailConfig();
-  }
-
+  const pin = policySession(projectDir);
+  const cfgPath = pin ? GUARDRAIL_CONFIG_FILE : path.join(projectDir, "sync.mcp.guardrails.json");
   try {
-    const raw = readFileSync(cfgPath, "utf-8");
+    const raw = pin
+      ? pin.guardrailText()
+      : existsSync(cfgPath) ? readFileSync(cfgPath, "utf-8") : undefined;
+    if (raw === undefined) return cloneDefaultGuardrailConfig();
     return parseGuardrailConfig(JSON.parse(raw));
   } catch (error) {
     // SEC-3 (REV-84): a PRESENT-but-unreadable guardrail file must FAIL CLOSED.
