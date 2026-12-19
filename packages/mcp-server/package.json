@@ -44,7 +44,7 @@
     "@syncrona/jira": "^1.2.0",
     "@syncrona/redaction": "^1.2.0",
     "@syncrona/sn-transport": "^1.2.0",
-    "undici": "^6.29.1",
+    "undici": "^6.29.2",
     "zod": "^4.4.3"
   },
   "devDependencies": {
