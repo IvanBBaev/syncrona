@@ -26,7 +26,7 @@
     "lint:core": "npx eslint \"packages/core/src/**/*.ts\" --max-warnings=0",
     "lint:mcp": "npx eslint \"packages/mcp-server/src/**/*.ts\" --max-warnings=0",
     "lint:packages": "npx eslint \"packages/*/src/**/*.ts\" --max-warnings=0",
-    "lint:boundaries": "npx depcruise packages --include-only \"^packages/([^/]+/src|types/)\" --config .dependency-cruiser.cjs --no-progress",
+    "lint:boundaries": "npx depcruise packages --config .dependency-cruiser.cjs --no-progress",
     "lint:boundaries:selftest": "node scripts/depcruise-selftest.mjs",
     "lint:text": "node scripts/check-source-text.mjs",
     "lint:pages": "node scripts/pages-artifact.mjs --check",

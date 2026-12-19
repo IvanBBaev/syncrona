@@ -18,12 +18,8 @@
  *  - the `core` and `mcp-server` consumers never import each other directly;
  *  - the 8 build-plugin packages are leaves that may only import `types`.
  *
- * IMPORTANT — scope coupling with `lint:boundaries` in the root package.json:
- * the `--include-only` glob there MUST keep `packages/types` in scope, because
- * `types` ships a root-level `index.d.ts` and has NO `src/` directory. If the
- * glob is narrowed back to `^packages/[^/]+/src`, `packages/types/index.d.ts`
- * drops out of the module set and every `types`-scoped rule below silently
- * matches zero modules and can never fire. Keep the two in lockstep.
+ * ER-61: keep the module filter in options below. A CLI-only override can
+ * hide every resolved sibling edge while the fixture still passes.
  *
  * Self-test against silent zero-match rot: run `npm run lint:boundaries:selftest`
  * (a fixture that intentionally violates each rule below); a config change that
@@ -120,6 +116,9 @@ module.exports = {
     },
   ],
   options: {
+    // Include the root declaration package (no src/) and the entry points
+    // resolved through workspace links. Keep other generated files out.
+    includeOnly: "^packages/([^/]+/src/|types/|[^/]+/dist/index\\.[^/]+$)",
     // Record cross-package edges (which resolve to a sibling's compiled `dist`)
     // but never descend into node_modules or compiled output. REV-139: the note
     // that used to sit here claimed `doNotFollow` DROPS runtime cross-package

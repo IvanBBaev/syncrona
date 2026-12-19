@@ -14,7 +14,7 @@
  *  1. Reachability (dead-rule): cruise the workspace exactly as `lint:boundaries`
  *     does and assert every boundary rule's `from` scope reaches at least one
  *     real module. Catches a `from` glob that matches nothing (or an
- *     `--include-only` glob that drops a targeted package).
+ *     `includeOnly` filter that drops a targeted package).
  *
  *  2. Positive fire-check (REV-103): reachability alone proves a rule's `from`
  *     scope is non-empty, not that the rule can actually be VIOLATED — a `to`
@@ -35,6 +35,7 @@
  * Fixtures are generated at runtime in an OS temp dir (never persisted in the
  * repo) so they can never be picked up by tsc, eslint, jest or `npm pack`.
  */
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -47,8 +48,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
 const configPath = path.join(repoRoot, ".dependency-cruiser.cjs");
 
-// The same include-only scope used by `lint:boundaries`.
-const INCLUDE_ONLY = "^packages/([^/]+/src|types/)";
+const gateArgs = ["depcruise", "packages", "--config", ".dependency-cruiser.cjs", "--no-progress"];
 
 const require = createRequire(import.meta.url);
 
@@ -84,21 +84,18 @@ export function findNonErrorRules(rules) {
  * exactly the module set the real lint gate produces.
  */
 export function cruiseWorkspaceSources() {
+  // A CLI filter would override the options used for the fixture. The only
+  // extra arguments in the workspace check select machine-readable output.
+  assert.equal(
+    require("../package.json").scripts["lint:boundaries"],
+    ["npx", ...gateArgs].join(" "),
+    "Keep lint:boundaries and the self-test aligned. Set shared options in .dependency-cruiser.cjs.",
+  );
   let raw;
   try {
     raw = execFileSync(
       "npx",
-      [
-        "depcruise",
-        "packages",
-        "--include-only",
-        INCLUDE_ONLY,
-        "--config",
-        configPath,
-        "--no-progress",
-        "--output-type",
-        "json",
-      ],
+      [...gateArgs, "--output-type", "json"],
       { cwd: repoRoot, encoding: "utf-8", maxBuffer: 32 * 1024 * 1024 },
     );
   } catch (err) {
@@ -110,6 +107,9 @@ export function cruiseWorkspaceSources() {
     }
   }
   const result = JSON.parse(raw);
+  for (const [key, expected] of Object.entries(loadCruiseOptions())) {
+    assert.deepEqual(result.summary.optionsUsed[key], expected, `Boundary option differs from fixture: ${key}`);
+  }
   return result.modules.map((m) => m.source);
 }
 
@@ -276,7 +276,7 @@ export async function runSelftest({ console: log = console } = {}) {
     errors.push(
       "The following boundary rule(s) match ZERO modules and can never fire " +
         `(dead rule / silent no-op): ${deadRules.join(", ")}. Fix the rule's ` +
-        "`from` path, or widen the `lint:boundaries` `--include-only` glob so " +
+        "`from` path, or widen the `lint:boundaries` `includeOnly` filter so " +
         "the targeted package is in scope.",
     );
   }

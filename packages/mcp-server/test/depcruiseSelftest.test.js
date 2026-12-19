@@ -64,3 +64,24 @@ test('findDeadRules ignores rules without a `from.path` (e.g. no-circular)', () 
   );
   assert.deepEqual(dead, []);
 });
+
+test('the shared boundary filter includes sibling entry points without traversing compiled internals', () => {
+  const { includeOnly } = selftest.loadCruiseOptions();
+  const scope = new RegExp(includeOnly);
+  for (const file of ['packages/types/index.d.ts', 'packages/core/src/index.ts',
+    'packages/mirror/dist/index.js', 'packages/mcp-server/dist/index.d.ts']) {
+    assert.match(file, scope);
+  }
+  assert.doesNotMatch('packages/mirror/dist/internal.js', scope);
+  assert.doesNotMatch('packages/mirror/dist/index.js/nested.js', scope);
+});
+
+test('the old source-only filter hides resolved cross-package violations', async () => {
+  const rules = selftest.loadForbiddenRules();
+  const unfired = await selftest.findUnfiredRules(rules, {
+    options: { ...selftest.loadCruiseOptions(), includeOnly: '^packages/([^/]+/src|types/)' },
+  });
+  assert.ok(unfired.includes('consumers-are-siblings'));
+  assert.ok(unfired.includes('plugins-are-leaves'));
+  assert.ok(!unfired.includes('no-circular'));
+});
