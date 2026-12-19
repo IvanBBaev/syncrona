@@ -527,20 +527,20 @@ listed in the plan.
 | ID | Item | Sources | Status | Est h |
 |---|---|---|---|---|
 | ER-60 | Start-up SHA-256 digest pin of `sync.mcp.guardrails.json` and `sync.config.js`; mutating and exec tools refuse when either file changed since start; optional out-of-workspace guardrails path | SEC2-02 | 📋 | 2 |
-| ER-61 | Boundary gate sees cross-package edges: one `includeOnly` shared by `lint:boundaries` and `scripts/depcruise-selftest.mjs`, widened to the sibling `dist/index.*` entry points; the self-test asserts identical options | ARCH2-01 | 📋 | 2 |
+| ER-61 | Boundary gate sees cross-package edges: one `includeOnly` shared by `lint:boundaries` and `scripts/depcruise-selftest.mjs`, widened to the sibling `dist/index.*` entry points; the self-test asserts identical options | ARCH2-01 | Implemented (unreleased) | 2 |
 | ER-62 | `exports` (and `types` for mcp-server) in all 17 manifests matching today's entry points; list the 2.0 narrowing of the `mirror` and `sn-transport` indexes | ARCH2-05 | 📋 | 3 |
-| ER-63 | Compile-check `types/index.d.ts` against the runtime: a type-level test that assigns `createFluentEngine` to `SN.FluentModule` and the manifest builder's output to `SN.AppManifest` | ARCH2-10 | 📋 | 2 |
+| ER-63 | Compile-check `types/index.d.ts` against the runtime: a type-level test that assigns `createFluentEngine` to `SN.FluentModule` and the manifest builder's output to `SN.AppManifest` | ARCH2-10 | Implemented (unreleased) | 2 |
 | ER-64 | Refuse `global` as a project scope with an explicit message in `init`, `refresh` and `push` | SNP-02; D19 | 📋 | 1 |
 | ER-65 | `sys_package`-bound mode for global applications (discovery by `sys_package`, not `sys_scope`) | SNP-02; D19 | 📋 | 8 |
 | ER-66 | `--allow-schema-change` guard: `sys_dictionary` type, length and reference changes are refused unless the flag is set | SNP-04 | 📋 | 2 |
 | ER-67 | Stryker mutate lists cover `humanApproval.ts`, `policyConfig.ts`, `Watcher.ts`, `pushCommand.ts` and the full prune range of `pushPipeline.ts`; one measured weekly run before `--fail-under` | QA2-03 | 📋 | 1 |
-| ER-68 | One real loopback mTLS handshake test: openssl CA and client certificate, `https.createServer({ requestCert: true, rejectUnauthorized: true })`, `sn-transport` driven with the cert/key/passphrase options | QA2 §3 mocked-only paths, R-08 | 📋 | 1.5 |
+| ER-68 | One real loopback mTLS handshake test: openssl CA and client certificate, `https.createServer({ requestCert: true, rejectUnauthorized: true })`, `sn-transport` driven with the cert/key/passphrase options | QA2 §3 mocked-only paths, R-08 | Implemented (unreleased) | 1.5 |
 | ER-69 | Funnel instrumentation: `scripts/funnel-snapshot.mjs` reads `last-month` for all four packages, referrers and paths, manual KPI fields and a bot-floor line; one KPI sheet in `ROADMAP.md` with GTM pointing at it; validation-kit fixes (de-led questions, consent paragraph, interview-log template, pilot step 1 = `init`) | PDX-01, PDX-02, PDX-06 | 📋 | 4 |
 | ER-70 | `deploy` goes through the push guard: scope check, update-set guard, collaboration lock, read-before-write, `--ci` target line; explicit WARN, or `--ci` refusal, when conflict detection is inactive | SEC2-05, SEC2-06 | 📋 | 2.5 |
 | ER-71 | Lockfile gate: a script wired into `npm run check` fails when any non-link `package-lock.json` entry lacks `integrity` or when an optional platform-binding set (`@napi-rs/keyring`, 12 targets) is incomplete; runs against the lockfile ER-52 regenerates | DEP-03, DEP-04 | 📋 | 1.5 |
-| ER-72 | Dev-advisory allowlist with expiry dates (the `minimatch`, `glob`, `deepmerge` ids) on the informational audit step, documented in `SECURITY.md`; revisited when eslint, jest and stryker ship fixed majors | DEP-02 | 📋 | 1 |
-| ER-73 | `@syncrona/mcp-server` tarball: no `.map` files (`sourceMap: false` or `inlineSources: true`), `types` and `exports` fields; `publishConfig.access: public` in `@syncrona/types`; ER-62 covers the other manifests | DEP-08 | 📋 | 1 |
-| ER-74 | A local `debounce` replaces `lodash` in `Watcher.ts` (one package and 4.9 MB less in the install closure) | DEP-10 | 📋 | 0.5 |
+| ER-72 | The informational audit checks expiry dates and exact dev-only advisory IDs. The list is empty after dependency updates. See `SECURITY.md` | DEP-02 | Implemented (unreleased) | 1 |
+| ER-73 | `@syncrona/mcp-server` tarball: no `.map` files (`sourceMap: false` or `inlineSources: true`), `types` and `exports` fields; `publishConfig.access: public` in `@syncrona/types`; ER-62 covers the other manifests | DEP-08 | Implemented (unreleased) | 1 |
+| ER-74 | A local trailing timer replaces `lodash` in `Watcher.ts` (one package and 4.9 MB less in the install closure) | DEP-10 | Implemented (unreleased) | 0.5 |
 
 **Release assignment.** ER-64, ER-67, ER-69, ER-70 and ER-71 join v1.3.0 (10 h; the
 release-progress block tracks them). ER-60, ER-61, ER-63, ER-66, ER-68 and ER-72…ER-74 go to
