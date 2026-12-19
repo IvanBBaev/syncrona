@@ -26,6 +26,15 @@ const rule: Sync.PluginRule = { match: /\.ts$/, plugins: [] };
 See the repository README and `docs/PLUGIN_DEVELOPMENT.md` for how these types
 are used when writing plugins.
 
+## Checking runtime contracts
+
+The core pretest hook compiles a no-emit fixture against core source
+and the generated Fluent declarations. It checks both public Fluent factories against
+`SN.FluentModule` and the manifest builder result against `SN.AppManifest`.
+Run `npm run build:deps` from the repository root to regenerate the declarations.
+To repeat just the contract check, run `npm --workspace syncrona run test:contracts`.
+The fixture never starts the SDK or connects to an instance.
+
 ## License
 
 <!-- License drift (BA8 follow-up): this section used to read "MIT", a leftover
