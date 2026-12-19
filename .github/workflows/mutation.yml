@@ -69,36 +69,36 @@ jobs:
             targets: packages/mcp-server/src/safetyPolicy.ts,packages/mcp-server/src/inputValidation.ts,packages/mcp-server/src/createTablePolicy.ts,packages/mcp-server/src/endpointPolicy.ts
             workers: 4
             fail-under: 90
-          # Measure the four added surfaces separately. Set floors only after
-          # reviewing their first full weekly report. Keep existing floors intact.
+          # Full measurement on main, run 50486943118. See CONTRIBUTING.md
+          # for the timeout policy and initial headroom.
           - package: watcher
             incremental-file: packages/core/reports/stryker-incremental.json
             report: packages/core/reports/mutation/core.json
             workspace: core
             targets: src/Watcher.ts
             workers: 3
-            fail-under: 0
+            fail-under: 70
           - package: push
             incremental-file: packages/core/reports/stryker-incremental.json
             report: packages/core/reports/mutation/core.json
             workspace: core
             targets: src/pushCommand.ts
             workers: 3
-            fail-under: 0
+            fail-under: 65
           - package: approval
             incremental-file: reports/stryker-incremental.json
             report: reports/mutation/mcp-server.json
             workspace: mcp-server
             targets: packages/mcp-server/src/humanApproval.ts
             workers: 3
-            fail-under: 0
+            fail-under: 80
           - package: policy
             incremental-file: reports/stryker-incremental.json
             report: reports/mutation/mcp-server.json
             workspace: mcp-server
             targets: packages/mcp-server/src/policyConfig.ts
             workers: 3
-            fail-under: 0
+            fail-under: 85
     name: mutation (${{ matrix.package }})
     runs-on: ubuntu-latest
     timeout-minutes: 180

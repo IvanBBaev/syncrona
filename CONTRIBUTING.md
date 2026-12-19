@@ -95,8 +95,21 @@ Each job checks that its report contains exactly the requested modules
 and at least one scored mutant per module. Runtime errors and unknown
 statuses invalidate the result. Inspect the JSON artifact for the complete
 list of survivors. The lower end of the score band counts timeouts as
-survivors. Review the first full weekly measurement for each new target
-before assigning its threshold. Raise existing thresholds as tests improve.
+survivors. Raise existing thresholds as tests improve.
+
+The [full run on main](https://github.com/IvanBBaev/syncrona/actions/runs/50486943118)
+used manual dispatch with the weekly `--force` settings on 19 December 2026.
+For each new job, subtract five percentage points from the measured lower
+bound and round down to a multiple of five to allow for runner variation.
+
+| Target | Killed / scored | Timeouts | Lower bound | Initial minimum |
+| --- | ---: | ---: | ---: | ---: |
+| Watcher | 180 / 240 | 26 | 75.00% | 70% |
+| Push command | 812 / 1114 | 73 | 72.89% | 65% |
+| Human approval | 263 / 302 | 0 | 87.09% | 80% |
+| Policy configuration | 598 / 653 | 0 | 91.58% | 85% |
+
+Prune retains its 60% minimum and the original MCP policies retain 90%.
 
 Run it by hand (or per package, e.g. `npm --workspace syncrona run test:mutation`)
 when you change logic whose tests you want to trust. Two things to know before you do:

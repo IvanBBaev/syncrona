@@ -38,3 +38,13 @@ test('manual and weekly runs force all targets and only pull requests cancel sta
   assert.ok(workflow.includes("'packages/mcp-server/test/**'"));
   assert.ok(workflow.includes('restore-keys: ${{ steps.baseline.outputs.prefix }}'));
 });
+
+test('all six mutation jobs keep at least their measured minimums', () => {
+  const workflow = fs.readFileSync(path.resolve(__dirname, '../../../.github/workflows/mutation.yml'), 'utf8');
+  const minimums = { core: 60, 'mcp-server': 90, watcher: 70, push: 65, approval: 80, policy: 85 };
+  const jobs = workflow.split(/^ +- package: /m).slice(1);
+  const floors = new Map(jobs.map(job => [job.split('\n')[0], Number(job.match(/^ +fail-under: (\d+)$/m)?.[1])]));
+  for (const [name, minimum] of Object.entries(minimums)) {
+    assert.ok(floors.get(name) >= minimum, name + ' needs a minimum of ' + minimum);
+  }
+});
