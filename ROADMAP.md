@@ -42,11 +42,11 @@ human-facing summary of them.
 | | |
 |---|---|
 | Release target | `v1.3.0` — "Brownfield & safe-by-default" (current version `1.2.0`, published 2026-10-20) |
-| Progress | **91.9 %** — 172.8 h of 188 h earned |
-| Remaining | **15.2 h** Opus 5.5 (1.7 h workable now, 13.5 h blocked) |
+| Progress | **92.0 %** — 173 h of 188 h earned |
+| Remaining | **15 h** Opus 5.5 (1.5 h deferred on ER-21, 13.5 h blocked, 0 h authorized now) |
 | Blocked by | owner: personal PDIs on two release families (ER-28), 5 interviews and 1 pilot (ER-35), deferred repository protection changes (ER-53), the go to tag and publish (REL) |
 | Calibration | ER estimates from the 2026-10-29 expert review; ER-01…ER-08 and ER-12…ER-16 landed 2026-10-29…10-30 roughly on estimate (one item per session, 1–10 h each) |
-| Updated | 2026-12-19 at `3658b9cb` |
+| Updated | 2026-12-19 at `6307236a` |
 
 | ID | Item | Source | Status | Est h |
 |---|---|---|---|---|
@@ -70,7 +70,7 @@ human-facing summary of them.
 | ER-18 | One positioning message; README first screen | ROADMAP ER table, P1 | `done` | 5 |
 | ER-19 | Split release jobs, npm OIDC trusted publishing, runbook, rulesets (owner applies the npm/GitHub settings) | ROADMAP ER table, P1 | `done` | 7.5 |
 | ER-20 | Node 24 support and CI legs | ROADMAP ER table, P1 | `done` | 4 |
-| ER-21 | Dependabot cooldown pinned. Group PRs and automatic merging pending | ROADMAP ER table, P1 | `partial:25` | 2 |
+| ER-21 | Dependabot cooldown pinned. Group PRs and automatic merging deferred by owner | ROADMAP ER table, P1 | `partial:25` | 2 |
 | ER-24 | Consent before `init` edits MCP client configs; MCP quickstart | ROADMAP ER table, P1 | `done` | 7 |
 | ER-25 | Credential hardening | ROADMAP ER table, P1 | `done` | 6.5 |
 | ER-28 | Live re-verification on personal PDIs across two release families | ROADMAP ER table, P1; D6 | `blocked-owner` | 10 |
@@ -85,7 +85,7 @@ human-facing summary of them.
 | ER-55 | MCP scope binding and fail-closed approval: `allowedScopes` on every write, background-script scope, production implies required approval, classify `query`/`logout`/`use`/`config`/`mirror` | Holistic analysis 2026-11-01, MCP-01…04 | `done` | 8 |
 | ER-56 | Docs truth: drift gate for unsourced test/coverage/advisory numbers; fix the thirteen stale passages; push diagram; `release.yml` header; mcp README | Holistic analysis 2026-11-01, OPS-10 | `done` | 4 |
 | ER-64 | Refuse `global` as a project scope with an explicit message in `init`, `refresh` and `push` | Holistic analysis 2026-11-07, SNP-02 | `done` | 1 |
-| ER-67 | Stryker mutate lists cover `humanApproval.ts`, `policyConfig.ts`, `Watcher.ts`, `pushCommand.ts` and the full prune range. Weekly measurement and new score floors pending | Holistic analysis 2026-11-07, QA2-03 | `partial:80` | 1 |
+| ER-67 | Stryker mutate lists cover `humanApproval.ts`, `policyConfig.ts`, `Watcher.ts`, `pushCommand.ts` and the full prune range. All six score floors enforced | Holistic analysis 2026-11-07, QA2-03 | `done` | 1 |
 | ER-69 | Funnel instrumentation: last-month downloads for all four packages, referrers and paths, manual KPI fields, one KPI sheet, validation-kit fixes | Holistic analysis 2026-11-07, PDX-01/02/06 | `done` | 4 |
 | ER-70 | `deploy` goes through the push guard (scope, update set, lock, read-before-write); explicit WARN or `--ci` refusal when conflict detection is inactive | Holistic analysis 2026-11-07, SEC2-05/06 | `done` | 2.5 |
 | ER-71 | Lockfile gate in `npm run check`: fails when a non-link `package-lock.json` entry lacks `integrity` or an optional platform-binding set is incomplete | Holistic analysis 2026-11-07, DEP-03/04 | `done` | 1.5 |
@@ -113,6 +113,7 @@ human-facing summary of them.
 - 2026-12-18 `69443178` — 75.0 %, 47 h left (+1.3 pp, −2.5 h since last). ER-70 completed in `01a86cb1`. Deploy checks the lock, update set and remote records, prints its CI target and warns on incomparable baselines. See [write safety and migration](docs/WRITE_SAFETY.md).
 - 2026-12-18 `9b9647fe` — 87.7 %, 23.2 h left (+12.7 pp. ER-25, ER-37, ER-56, ER-64, ER-69 and ER-71 done. ER-67 awaits the weekly mutation baseline. ER-28 remains simulator-only and ER-53 retains direct pushes.)
 - 2026-12-19 `3658b9cb` — 91.9 %, 15.2 h left (+4.2 pp. ER-31 and ER-32 done. ER-21 includes the cooldown. Group PRs and automatic merging remain outstanding.)
+- 2026-12-19 `6307236a` — 92.0 %, 15 h left (+0.1 pp, −0.2 h). ER-67 completed with a [full measurement on main](https://github.com/IvanBBaev/syncrona/actions/runs/50486943118) manually triggered using the weekly `--force` settings. The remaining ER-21 work requires a change in scope.
 <!-- release-progress:end -->
 
 - **Current version:** `1.2.0` — tagged `v1.2.0` on 2026-10-20 and published on npm
