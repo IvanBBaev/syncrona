@@ -3,9 +3,6 @@
 import { watch } from "chokidar";
 import type { FSWatcher } from "chokidar";
 import { logFilePush } from "./logMessages.js";
-// lodash is CommonJS; under ESM its named exports are not statically detectable
-// by Node, so import the default and destructure the method we need.
-import lodash from "lodash";
 import { getFileContextFromPath } from "./FileUtils.js";
 import { Sync } from "@syncrona/types";
 import { groupAppFiles, pushFiles } from "./appUtils.js";
@@ -17,7 +14,8 @@ import {
   strayCompositeSidecarMessage,
   strayCompositeSidecarTable,
 } from "./dataModelComposite.js";
-const { debounce } = lodash;
+
+let debounceTimer: NodeJS.Timeout | undefined;
 const DEBOUNCE_MS = 300;
 // Self-driving retry backoff for a failed batch. A failed push requeues its
 // files — whether the drain THREW or pushFiles RESOLVED per-record failures
@@ -306,9 +304,14 @@ const drainQueue = async (): Promise<void> => {
   }
 };
 
-const processQueue = debounce(() => {
-  void drainQueue();
-}, DEBOUNCE_MS);
+// Wait for a quiet interval after the last edit in a burst.
+function processQueue(): void {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    debounceTimer = undefined;
+    void drainQueue();
+  }, DEBOUNCE_MS);
+}
 
 export function startWatching(directory: string, options: { gate?: DevPushGate } = {}) {
   gate = options.gate;
@@ -388,6 +391,8 @@ function watcherError(error: unknown): void {
 }
 
 export async function stopWatching(): Promise<void> {
+  clearTimeout(debounceTimer);
+  debounceTimer = undefined;
   // Cancel any pending self-driving retry and reset the backoff so a restarted
   // watcher does not inherit a stale timer or backoff step.
   if (retryTimer) {

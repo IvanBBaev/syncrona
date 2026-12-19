@@ -122,6 +122,28 @@ describe("Watcher queue behavior", () => {
     stopWatching();
   });
 
+  it("drains once 300 ms after the last change and cancels pending edits on stop", async () => {
+    const { startWatching, stopWatching } = await import("../Watcher.js");
+    const file = "/tmp/rec.script.js";
+    mockGetFileContextFromPath.mockReturnValue(ctx(file, "sys_script", "rec", "script"));
+    mockGroupAppFiles.mockReturnValue([{ table: "sys_script", sysId: "rec", fields: {} }]);
+    mockPushFiles.mockResolvedValue([{ success: true, message: "ok" }]);
+    startWatching("/tmp");
+    changeHandler(file);
+    await jest.advanceTimersByTimeAsync(250);
+    changeHandler(file);
+    await jest.advanceTimersByTimeAsync(299);
+    expect(mockPushFiles).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(mockPushFiles).toHaveBeenCalledTimes(1);
+
+    changeHandler(file);
+    await stopWatching();
+    expect(jest.getTimerCount()).toBe(0);
+    await jest.advanceTimersByTimeAsync(600);
+    expect(mockPushFiles).toHaveBeenCalledTimes(1);
+  });
+
   it("logs push results using buildable-to-context mapping after grouping", async () => {
     const rec1Script = ctx("/tmp/rec1.script.js", "sys_script", "rec_1", "script");
     const rec1Condition = ctx("/tmp/rec1.condition.js", "sys_script", "rec_1", "condition");

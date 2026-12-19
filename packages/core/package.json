@@ -19,7 +19,6 @@
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
-    "@types/lodash": "^4.14.199",
     "@types/node": "^26.1.0",
     "fast-check": "^3.23.0",
     "jest": "^30.4.2",
@@ -40,7 +39,6 @@
     "chokidar": "^5.0.0",
     "dotenv": "^17.4.2",
     "inquirer": "^14.0.2",
-    "lodash": "^4.17.21",
     "winston": "^3.19.0",
     "yargs": "^18.0.0"
   },
