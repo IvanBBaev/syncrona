@@ -491,88 +491,106 @@ test('getDispatcher throws loudly on an unreadable client cert path', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Mutual TLS handshake smoke test
+// ER-68 — verified mutual TLS over loopback
 // ---------------------------------------------------------------------------
 
-test('mutual TLS: the client presents its certificate; a request without it is rejected', async (t) => {
-  clearDispatcherCache();
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'snmtls-hs-'));
-  const certPath = path.join(dir, 'cert.pem');
-  const keyPath = path.join(dir, 'key.pem');
-
-  try {
-    execFileSync(
-      'openssl',
-      [
-        'req', '-x509', '-newkey', 'rsa:2048', '-nodes',
-        '-keyout', keyPath, '-out', certPath, '-days', '1',
-        '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1',
-      ],
-      { stdio: 'ignore' }
-    );
-  } catch (err) {
-    t.skip(`openssl unavailable: ${err.message}`);
-    fs.rmSync(dir, { recursive: true, force: true });
-    return;
+// Use an extension file so LibreSSL and OpenSSL can both issue the fixtures.
+// Encrypted private keys are created in a private temp directory. Passphrases
+// go to the child over stdin and never appear in its command line.
+function issueLoopbackCertificates(dir) {
+  function openssl(args, input) {
+    execFileSync('openssl', args, { cwd: dir, input, stdio: ['pipe', 'ignore', 'pipe'] });
   }
+  fs.writeFileSync(path.join(dir, 'extensions.cnf'), [
+    '[req]', 'distinguished_name=dn', '[dn]', 'CN=Common Name',
+    '[authority]', 'basicConstraints=critical,CA:TRUE', 'keyUsage=critical,keyCertSign,cRLSign',
+    '[server]', 'basicConstraints=CA:FALSE', 'extendedKeyUsage=serverAuth', 'subjectAltName=IP:127.0.0.1',
+    '[client]', 'basicConstraints=CA:FALSE', 'extendedKeyUsage=clientAuth', '',
+  ].join('\n'));
+  const password = crypto.randomBytes(24).toString('hex');
+  for (const name of ['trusted', 'other']) {
+    openssl(['req', '-config', 'extensions.cnf', '-x509', '-newkey', 'rsa:2048', '-nodes',
+      '-keyout', name + '.key', '-out', name + '.pem', '-days', '1',
+      '-subj', '/CN=' + name, '-extensions', 'authority']);
+  }
+  for (const [name, ca, serial] of [['server', 'trusted', '1'], ['client', 'trusted', '2'], ['foreign', 'other', '3']]) {
+    const server = name === 'server';
+    openssl(['req', '-config', 'extensions.cnf', '-new', '-newkey', 'rsa:2048',
+      ...(server ? ['-nodes'] : ['-passout', 'stdin']),
+      '-keyout', name + '.key', '-out', name + '.csr', '-subj', '/CN=' + name],
+    server ? undefined : password + '\n');
+    openssl(['x509', '-req', '-in', name + '.csr', '-out', name + '.pem', '-days', '1',
+      '-CA', ca + '.pem', '-CAkey', ca + '.key', '-set_serial', serial,
+      '-extfile', 'extensions.cnf', '-extensions', server ? 'server' : 'client']);
+  }
+  return password;
+}
 
-  const certPem = fs.readFileSync(certPath);
-  const keyPem = fs.readFileSync(keyPath);
-  let sawClientCert = false;
-  const server = https.createServer(
-    { key: keyPem, cert: certPem, ca: [certPem], requestCert: true, rejectUnauthorized: true },
-    (req, res) => {
-      const peer = req.socket.getPeerCertificate();
-      sawClientCert = !!(peer && peer.subject);
+test('mutual TLS verifies both peers and decrypts the client key through the MCP dispatcher', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'snmtls-hs-'));
+  const file = (name) => path.join(dir, name);
+  const saved = snapshotEnv();
+  const previousNoProxy = process.env.no_proxy;
+  const agents = new Set();
+  let server;
+  clearDispatcherCache();
+  try {
+    try {
+      execFileSync('openssl', ['version'], { stdio: 'ignore' });
+    } catch (error) {
+      if (error.code === 'ENOENT' && !process.env.CI) return t.skip('openssl unavailable');
+      throw error;
+    }
+    const password = issueLoopbackCertificates(dir);
+    assert.ok(fs.readFileSync(file('client.key'), 'utf8').includes('ENCRYPTED'));
+    const accepted = [];
+    server = https.createServer({
+      key: fs.readFileSync(file('server.key')),
+      cert: fs.readFileSync(file('server.pem')),
+      ca: fs.readFileSync(file('trusted.pem')),
+      requestCert: true,
+      rejectUnauthorized: true,
+    }, (req, res) => {
+      accepted.push([req.socket.authorized, req.socket.getPeerCertificate().subject?.CN]);
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify({ result: [] }));
+    });
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const instance = 'https://127.0.0.1:' + server.address().port;
+    process.env.no_proxy = '127.0.0.1';
+    process.env.SYNCRONA_CA_BUNDLE = file('trusted.pem');
+    process.env.SN_CLIENT_CERT = file('client.pem');
+    process.env.SN_CLIENT_KEY = file('client.key');
+    process.env.SN_CLIENT_KEY_PASSPHRASE = password;
+    const config = resolveServiceNowSecrets(dir, fixedProviders({ SN_INSTANCE: instance, SN_USER: '', SN_PASSWORD: '' }));
+    assert.equal(config.rejectUnauthorized, true);
+    assert.equal(config.tlsCustom, true);
+
+    async function request(overrides = {}) {
+      const current = { ...config, ...overrides };
+      agents.add(getDispatcher(current));
+      return snRequestWithConfig(current, 'GET', 'api/now/table/incident', undefined, 5000);
     }
-  );
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address();
-  const base = `https://127.0.0.1:${port}`;
-
-  let okDisp;
-  let noDisp;
-  try {
-    // WITH the client certificate: the handshake completes and the API returns 200.
-    // rejectUnauthorized:false on the client side skips verification of the
-    // self-signed server cert so the assertion isolates client-cert presentation.
-    const okConfig = {
-      instance: base,
-      user: '',
-      password: '',
-      authMethod: 'basic',
-      clientCertPath: certPath,
-      clientKeyPath: keyPath,
-      caBundlePath: certPath,
-      rejectUnauthorized: false,
-      tlsCustom: true,
-    };
-    const out = await snRequestWithConfig(okConfig, 'GET', 'api/now/table/incident', undefined, 5000);
-    assert.equal(out.status, 200);
-    assert.ok(sawClientCert, 'server observed the presented client certificate');
-    okDisp = getDispatcher(okConfig);
-
-    // WITHOUT a client certificate: the mTLS server aborts the handshake.
-    const noCertConfig = {
-      instance: base,
-      user: '',
-      password: '',
-      authMethod: 'basic',
-      caBundlePath: certPath,
-      rejectUnauthorized: false,
-      tlsCustom: true,
-    };
-    await assert.rejects(
-      snRequestWithConfig(noCertConfig, 'GET', 'api/now/table/incident', undefined, 5000),
-      'a request without the client certificate is rejected'
-    );
-    noDisp = getDispatcher(noCertConfig);
+    assert.equal((await request()).status, 200);
+    const noIdentity = { clientCertPath: undefined, clientKeyPath: undefined, clientKeyPassphrase: undefined };
+    await assert.rejects(request(noIdentity));
+    // The local server must still require client authentication even when
+    // the client opts out of checking the server certificate.
+    await assert.rejects(request({ ...noIdentity, rejectUnauthorized: false }));
+    await assert.rejects(request({ clientCertPath: file('foreign.pem'), clientKeyPath: file('foreign.key') }));
+    await assert.rejects(request({ caBundlePath: file('other.pem') }));
+    await assert.rejects(request({ clientKeyPassphrase: crypto.randomBytes(16).toString('hex') }));
+    assert.deepEqual(accepted, [[true, 'client']]);
   } finally {
-    if (okDisp && okDisp.close) okDisp.close();
-    if (noDisp && noDisp.close) noDisp.close();
-    await close(server);
+    restoreEnv(saved);
+    if (previousNoProxy === undefined) delete process.env.no_proxy;
+    else process.env.no_proxy = previousNoProxy;
+    clearDispatcherCache();
+    await Promise.all([...agents].map((agent) => agent.destroy()));
+    if (server?.listening) await close(server);
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
