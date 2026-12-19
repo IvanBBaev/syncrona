@@ -72,3 +72,24 @@ test('forbiddenReason still rejects source, tests, and secrets leaking into a ta
   assert.equal(mod.forbiddenReason('dist/index.js'), null, 'compiled output is allowed');
   assert.equal(mod.forbiddenReason('LICENSE'), null, 'LICENSE is allowed');
 });
+
+test('the MCP tarball includes its root declarations and excludes even stale nested maps', () => {
+  const check = (...extra) => mod.checkPackage({
+    name: '@syncrona/mcp-server',
+    files: ['LICENSE', 'dist/index.js', ...extra].map(path => ({ path })),
+  }).failures;
+  assert.deepEqual(check('dist/index.d.ts'), []);
+  assert.deepEqual(check(), ['missing MCP type declarations']);
+  assert.deepEqual(check('dist/index.d.ts', 'dist/lib/old.js.map'), ['MCP tarball contains source maps']);
+});
+
+test('the MCP export map preserves root, manifest and compiled module access', () => {
+  const name = '@syncrona/mcp-server';
+  const root = require.resolve(name);
+  assert.equal(root, require.resolve('../dist/index.js'));
+  assert.equal(require.resolve(name + '/package.json'), require.resolve('../package.json'));
+  for (const suffix of ['/dist', '/dist/index', '/dist/index.js']) {
+    assert.equal(require.resolve(name + suffix), root);
+  }
+  assert.equal(require.resolve(name + '/dist/publicApi'), require.resolve('../dist/publicApi.js'));
+});

@@ -3,6 +3,18 @@
   "version": "1.2.0",
   "description": "MCP server for SyncroNow AI — lets AI assistants read, analyse and safely change existing ServiceNow scoped apps, with production and out-of-scope writes refused.",
   "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json",
+    "./dist": "./dist/index.js",
+    "./dist/*.js": "./dist/*.js",
+    "./dist/*.d.ts": "./dist/*.d.ts",
+    "./dist/*": "./dist/*.js"
+  },
   "bin": {
     "syncrona-mcp-server": "dist/index.js"
   },
@@ -19,7 +31,7 @@
     "check-claude-docs-drift": "node scripts/check-claude-docs-drift.js",
     "check-status-drift": "node scripts/check-status-drift.js",
     "validate-release-checklist": "node scripts/validate-release-checklist.js",
-    "prepack": "tsc"
+    "prepack": "tsc --sourceMap false"
   },
   "author": "Ivan Baev",
   "license": "GPL-3.0-or-later",
@@ -42,7 +54,8 @@
     "typescript": "~6.0.3"
   },
   "files": [
-    "dist"
+    "dist/**/*.js",
+    "dist/**/*.d.ts"
   ],
   "publishConfig": {
     "access": "public"

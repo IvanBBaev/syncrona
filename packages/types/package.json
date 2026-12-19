@@ -15,6 +15,9 @@
     "index.d.ts"
   ],
   "types": "./index.d.ts",
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/IvanBBaev/syncrona.git",
