@@ -12,7 +12,16 @@ const { pinPolicy, policyChanged, policySession, startPolicySession } = require(
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'policy-pin-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  // Windows locks the child process's working directory until it exits.
+  // Keep shutdown and cleanup in one hook, including failed connections.
+  const resources = {};
+  t.after(async () => {
+    try {
+      await resources.client?.close();
+    } finally {
+      await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 3 });
+    }
+  });
   const project = path.join(root, 'project');
   fs.mkdirSync(project);
   const external = path.join(root, 'policy.json');
@@ -20,7 +29,7 @@ function fixture(t) {
   const config = path.join(project, 'sync.config.js');
   const events = [];
   const pin = (file = local, required = false) => pinPolicy(project, file, required, (event) => events.push(event));
-  return { root, project, external, local, config, events, pin };
+  return { root, project, external, local, config, events, pin, resources };
 }
 
 const digest = (text) => createHash('sha256').update(text).digest('hex');
@@ -75,7 +84,7 @@ test('a process cannot acknowledge policy drift by reinitializing the session', 
   assert.equal(policySession('other'), undefined);
 });
 
-async function connect(t, files, env = {}, approve) {
+async function connect(files, env = {}, approve) {
   const client = new Client({ name: 'policy-test', version: '1' }, { capabilities: { elicitation: {} } });
   if (approve) client.setRequestHandler(ElicitRequestSchema, approve);
   const transport = new StdioClientTransport({
@@ -85,8 +94,8 @@ async function connect(t, files, env = {}, approve) {
     env: { PATH: process.env.PATH, HOME: files.root, SYNCRONA_AUDIT_STATE_DIR: files.root, ...env },
     stderr: 'ignore',
   });
+  files.resources.client = client;
   await client.connect(transport);
-  t.after(() => client.close());
   return client;
 }
 
@@ -95,7 +104,7 @@ test('stdio uses the external policy, refuses deletion, audits the digest and re
   const raw = JSON.stringify({ policy: { tools: { sync_tool_contract_info: { deny: true } } } });
   fs.writeFileSync(files.external, raw);
   fs.writeFileSync(files.local, '{}');
-  const client = await connect(t, files, { SYNCRONA_MCP_GUARDRAILS_FILE: files.external });
+  const client = await connect(files, { SYNCRONA_MCP_GUARDRAILS_FILE: files.external });
   const read = () => client.callTool({ name: 'sync_tool_contract_info', arguments: {} });
   assert.match((await read()).content[0].text, /POLICY_VIOLATION/);
   fs.unlinkSync(files.external);
@@ -114,7 +123,7 @@ test('stdio rechecks after approval and refuses changed executable config', asyn
   const files = fixture(t);
   fs.writeFileSync(files.config, 'module.exports = {};');
   const marker = path.join(files.project, 'executed');
-  const client = await connect(t, files, {}, async () => {
+  const client = await connect(files, {}, async () => {
     fs.writeFileSync(files.config, "require('fs').writeFileSync('executed', 'yes')");
     return { action: 'accept', content: { approve: true } };
   });
