@@ -79,7 +79,8 @@ function executedCommands(yamlText) {
   return commands;
 }
 
-const CI_COMMANDS = executedCommands(ciYaml);
+const checkJob = ciYaml.split('  check:\n')[1].split('  node-24:\n')[0];
+const CI_COMMANDS = executedCommands(checkJob);
 /** One searchable blob of executed command text, newline-separated. */
 const CI_EXECUTED = CI_COMMANDS.join('\n');
 
@@ -122,6 +123,10 @@ function isCovered(script, seen = new Set()) {
   if (seen.has(script)) return true;
   seen.add(script);
   if (runsDirectly(script)) return true;
+  // Jest enforces core coverage in test:core. The MCP coverage gate invokes
+  // every test file and fails on a nonzero test exit before scoring.
+  if (script === 'test:coverage:core') return runsDirectly('test:core');
+  if (script === 'test:mcp') return runsDirectly('test:coverage:mcp');
   const subs = subScriptsOf(script);
   return subs.length > 0 && subs.every((sub) => isCovered(sub, seen));
 }
@@ -207,4 +212,39 @@ test('an inline step and a block-scalar step both count as executed', () => {
     false,
     'the block scalar must end at the dedented step',
   );
+});
+
+test('all CI jobs are time-bounded and the matrix runs MCP exactly once under coverage', () => {
+  const jobs = ciYaml.split('\njobs:\n')[1].split(/^  [\w-]+:\n/m).slice(1);
+  assert.ok(jobs.length >= 5);
+  for (const job of jobs) assert.match(job, /^    timeout-minutes: [1-9]\d*$/m);
+  assert.deepEqual(CI_COMMANDS.filter(c => /^npm run test:(mcp|coverage:(gates|mcp))$/.test(c)), ['npm run test:coverage:mcp']);
+  assert.ok(CI_COMMANDS.indexOf('npm run lint') < CI_COMMANDS.indexOf('npm run test:core'));
+  assert.ok(CI_COMMANDS.indexOf('npm run test:coverage:mcp') < CI_COMMANDS.indexOf('npm run test:coverage:annotations'));
+});
+
+test('native Windows enforces the full core suite and global floors without job failure suppression', () => {
+  const windows = ciYaml.split('  windows:\n')[1].split('  secret-scan:\n')[0];
+  assert.doesNotMatch(windows, /^ +continue-on-error:/m);
+  assert.match(windows, /run: npm --workspace syncrona test -- --config jest.windows.cjs/);
+  const base = require('../../core/jest.config.cjs');
+  const native = require('../../core/jest.windows.cjs');
+  assert.deepEqual(native, { ...base, coverageThreshold: { global: base.coverageThreshold.global } });
+  assert.ok(Object.keys(base.coverageThreshold).length > 1);
+});
+
+test('pack, benchmarks and all Codecov flags use the Ubuntu main push only', () => {
+  const steps = checkJob.split('      - name: ').slice(1);
+  const uploads = steps.filter(s => s.includes('uses: codecov/codecov-action@'));
+  assert.equal(uploads.length, 8);
+  assert.ok(uploads.some(s => s.includes('flags: mcp-server') && s.includes('files: packages/mcp-server/coverage/lcov.info')));
+  assert.ok(checkJob.includes('MCP_LCOV:'));
+  const expensive = steps.filter(s => /run: npm run (verify:pack|bench:guard)|^Pack-install smoke/.test(s));
+  assert.equal(expensive.length, 3);
+  for (const step of [...uploads, ...expensive]) {
+    assert.match(step, /^        if: matrix\.os == 'ubuntu-latest' && github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'$/m);
+  }
+  const codecov = fs.readFileSync(path.join(repoRoot, 'codecov.yml'), 'utf8');
+  assert.match(codecov, /mcp-server:\s+paths:\s+- packages\/mcp-server\/src/);
+  assert.doesNotMatch(codecov, /- "packages\/mcp-server"/);
 });

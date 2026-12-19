@@ -722,6 +722,14 @@ function listTestFiles() {
 }
 
 function runCoverage() {
+  // A second reporter observes the same tests. The gate and its annotations
+  // continue to consume the original compiled-code TAP measurements.
+  const reporters = [];
+  if (process.env.MCP_LCOV === '1') {
+    fs.mkdirSync('coverage', { recursive: true });
+    reporters.push('--test-reporter=tap', '--test-reporter-destination=stdout',
+      '--test-reporter=lcov', '--test-reporter-destination=coverage/dist.info');
+  }
   const result = spawnSync(
     process.execPath,
     [
@@ -729,6 +737,7 @@ function runCoverage() {
       './test/isolate-state.cjs',
       '--test',
       '--experimental-test-coverage',
+      ...reporters,
       '--test-coverage-include',
       COVERAGE_INCLUDE,
       ...COVERAGE_EXCLUDES.flatMap((glob) => ['--test-coverage-exclude', glob]),
@@ -789,6 +798,10 @@ function main() {
   // someone needs `npm run test:coverage:annotations` to tell them which recorded
   // numbers to correct.
   writeReportFile(run.output);
+  if (process.env.MCP_LCOV === '1') {
+    const { sourceLcov } = require('./source-lcov.js');
+    fs.writeFileSync('coverage/lcov.info', sourceLcov(fs.readFileSync('coverage/dist.info', 'utf8')));
+  }
 
   // Run this BEFORE the ratio checks: an untested module is absent from the
   // report rather than scored, so "all files" can read 100% while real code has

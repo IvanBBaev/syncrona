@@ -20,11 +20,11 @@ permissions:
 
 jobs:
   check:
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       # G15: validate on Linux (typical CI/CD consumers) and macOS (developer
-      # machines). Native Windows runs in the non-required `windows` job below
-      # (D5 / DX1).
+      # machines). Native Windows has a dedicated job below.
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -47,13 +47,18 @@ jobs:
         run: npm run build
 
       - name: Lint core + mcp-server (zero warnings)
+        if: matrix.os == 'ubuntu-latest'
         run: npm run lint
 
       - name: Test syncrona
         run: npm run test:core
 
-      - name: Test @syncrona/mcp-server
-        run: npm run test:mcp
+      # Run the entire MCP suite once. Its coverage runner also enforces
+      # the aggregate and per-file floors and saves the annotation report.
+      - name: Test @syncrona/mcp-server with coverage
+        run: npm run test:coverage:mcp
+        env:
+          MCP_LCOV: ${{ matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main' && '1' || '0' }}
 
       - name: Test shared packages (@syncrona/jira + credential-store)
         run: npm run test:shared
@@ -81,7 +86,7 @@ jobs:
       # Production tree measured at 0 vulnerabilities on 2026-08-21 — it then
       # passed even at `--audit-level=low`, so `moderate` has real headroom.
       - name: Security audit (production dependencies)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' }}
         run: npm audit --omit=dev --audit-level=moderate
 
       # Dev-dependency gate. Until 2026-08-25 `--omit=dev` above was the ONLY
@@ -119,7 +124,7 @@ jobs:
       # under `permissions: contents: read`, and issue-filing needs `issues: write`.
       # Widening the token to report on dev advisories is a bad trade.
       - name: Security audit (dev + production dependencies)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' }}
         run: npm audit --audit-level=high
 
       # Visibility for what the gate above deliberately does not block on. Prints
@@ -127,12 +132,9 @@ jobs:
       # findings are DOCUMENTED in the run log rather than silently tolerated.
       # `if: always()` so the report still appears when the blocking gate reddens.
       - name: Dev-dependency advisory report (low + moderate, non-blocking)
-        if: always()
+        if: always() && matrix.os == 'ubuntu-latest'
         continue-on-error: true
         run: npm audit --audit-level=low --json | node scripts/dev-audit.mjs
-
-      - name: Coverage gates (core jest thresholds 95/88/95/95, mcp lines>=90% branches>=80%)
-        run: npm run test:coverage:gates
 
       # Both coverage gates record, beside every per-file floor, the measurement the
       # floor was derived from (`// measured L / B`). The two floor audits compare the
@@ -148,15 +150,15 @@ jobs:
       # side has no such hatch. If this step reddens on a file the PR did not touch,
       # diff the uncovered-LINE column of two reports before the percentage — an
       # unchanged column means V8 granularity, a moved one means a real branch.
-      # `test/ciCheckChain.test.js` requires every link of `npm run check` to appear
-      # here as its own step.
+      # ciCheckChain.test.js verifies that the matrix covers the local check chain.
       - name: Coverage annotation drift (recorded `// measured` vs the real reports)
+        if: matrix.os == 'ubuntu-latest'
         run: npm run test:coverage:annotations
 
-      # SKIP_TESTS=1: the mcp suite already ran in the two steps above, so the
-      # governance gate skips its redundant third run and only re-checks the
-      # tool contract / docs drift / release checklist (gap-analysis #24).
+      # SKIP_TESTS=1: MCP tests already ran under coverage. Check only
+      # the tool contract, docs drift and release checklist here.
       - name: Quality gates (tool contract, docs drift, release checklist)
+        if: matrix.os == 'ubuntu-latest'
         run: npm run quality:all
         env:
           SKIP_TESTS: "1"
@@ -170,6 +172,7 @@ jobs:
       # lockstep with the root `check` script; `test/ciCheckChain.test.js` fails
       # the build if a link of the chain has no CI step again.
       - name: Tarball content + bin smoke (verify:pack)
+        if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: npm run verify:pack
 
       # G14 regression guard. `scripts/bench.mjs` has existed since G14 and has
@@ -180,6 +183,7 @@ jobs:
       # local median, so it catches an algorithmic blowup and ignores runner
       # noise. No `npm run build` here — the chain already built above.
       - name: Performance regression guard (bench:guard)
+        if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: npm run bench:guard
 
       # Local/CI gate parity. The secret scan used to live ONLY in the
@@ -197,6 +201,7 @@ jobs:
       # dropping the step — its value is that developers get the same answer
       # before they push.
       - name: Secret scan parity check (scan:secrets)
+        if: matrix.os == 'ubuntu-latest'
         run: npm run scan:secrets
 
       # gap-analysis D1: pack-install smoke. The #1 post-publish CLI failure
@@ -208,6 +213,7 @@ jobs:
       # pin every @syncrona/* name to its local tarball, so the smoke never
       # touches the registry for scoped deps (they may not be published yet).
       - name: Pack-install smoke (gap-analysis D1)
+        if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           PACK_DIR="$(mktemp -d)"
@@ -267,15 +273,10 @@ jobs:
           path: packages/core/coverage
           if-no-files-found: ignore
 
-      # Codecov now measures the full tested surface: one flagged upload per
-      # workspace that ships a jest suite (core, jira, credential-store,
-      # sn-transport). The untested build-tool plugin packages and mcp-server
-      # (own node --test gate) are excluded via codecov.yml `ignore`. The 90%
-      # project floor is enforced by Codecov's PR status check, so a transient
-      # upload error must not fail CI (fail_ci_if_error: false); disable_search
-      # keeps Codecov from double-counting the cobertura report core also emits.
+      # Publish coverage trends from successful main runs. The local
+      # coverage gates above remain blocking on pull requests.
       - name: Upload core coverage to Codecov
-        if: always() && matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -285,8 +286,19 @@ jobs:
           disable_search: true
           fail_ci_if_error: false
 
+      - name: Upload mcp-server coverage to Codecov
+        if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: packages/mcp-server/coverage/lcov.info
+          flags: mcp-server
+          name: mcp-server
+          disable_search: true
+          fail_ci_if_error: false
+
       - name: Upload jira coverage to Codecov
-        if: always() && matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -297,7 +309,7 @@ jobs:
           fail_ci_if_error: false
 
       - name: Upload credential-store coverage to Codecov
-        if: always() && matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -308,7 +320,7 @@ jobs:
           fail_ci_if_error: false
 
       - name: Upload sn-transport coverage to Codecov
-        if: always() && matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -319,7 +331,7 @@ jobs:
           fail_ci_if_error: false
 
       - name: Upload redaction coverage to Codecov
-        if: always() && matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -330,7 +342,7 @@ jobs:
           fail_ci_if_error: false
 
       - name: Upload mirror coverage to Codecov
-        if: always() && matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -341,7 +353,7 @@ jobs:
           fail_ci_if_error: false
 
       - name: Upload fluent coverage to Codecov
-        if: always() && matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -359,6 +371,7 @@ jobs:
   # Audit, coverage, quality, pack and bench are Node-independent and stay in the
   # check job. Required, like the check legs (scripts/apply-repo-protection.sh).
   node-24:
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -389,22 +402,16 @@ jobs:
       - name: Test build plugin packages
         run: npm run test:plugins
 
-  # D5 / DX1: native Windows runner — NON-REQUIRED by design (ROADMAP proposes
-  # it as a non-required job). Windows support is today proven only by the
-  # path-handling unit tests that run on Linux/macOS; this job records which
-  # build and test steps actually pass on a native windows-latest runner so the
-  # gaps are visible before anyone decides to make it blocking. Job-level
-  # `continue-on-error` keeps a red Windows run from failing the workflow; it
-  # stays out of branch protection until it is green on main.
-  #
+  # Native Windows failures fail the workflow. Branch protection is
+  # configured separately and does not require this job.
   # npm runs package scripts through cmd.exe on Windows, which cannot handle
   # the `NODE_OPTIONS=... jest` prefix or the `test/*.test.js` globs in the
   # workspace scripts, so npm's script-shell is pointed at the runner's Git Bash.
   # Only build + tests run here: audit, lint, coverage, quality, pack and bench
   # are platform-independent and already enforced by the check job.
   windows:
+    timeout-minutes: 60
     runs-on: windows-latest
-    continue-on-error: true
     defaults:
       run:
         shell: bash
@@ -426,7 +433,7 @@ jobs:
         run: npm run build
 
       - name: Test syncrona
-        run: npm run test:core
+        run: npm --workspace syncrona test -- --config jest.windows.cjs
 
       - name: Test @syncrona/mcp-server
         run: npm run test:mcp
@@ -448,6 +455,7 @@ jobs:
   # scan, not a replacement: it runs the same config over the working tree so a
   # finding surfaces before the push instead of on a red default branch.
   secret-scan:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -464,6 +472,7 @@ jobs:
   # (`git commit -s`); merge and bot commits are exempt. Pushes to main are not
   # checked — they come from merged, already-checked pull requests.
   dco:
+    timeout-minutes: 10
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:

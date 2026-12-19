@@ -1,13 +1,11 @@
 # Codecov configuration for the syncrona monorepo.
 #
 # Only the packages that ship real unit-test suites are measured:
-#   core, jira, credential-store, sn-transport, redaction, mirror, fluent.
+#   core, jira, credential-store, sn-transport, redaction, mirror, fluent, MCP.
 # The thin build-tool plugin packages (babel-*, webpack, sass, prettier,
 # eslint, typescript) have small suites run by `npm run test:plugins` that are
-# not uploaded here, and mcp-server carries its own
-# node --test coverage gate (>=90% lines, >=80% branches over its own dist/**;
-# see packages/mcp-server/scripts). Both groups are ignored below so they do not
-# distort the project number.
+# not uploaded here. MCP publishes source-mapped lines under its own flag.
+# Its blocking line and branch checks measure compiled code in CI.
 #
 # The project gate is a hard 90% floor (threshold 0% => no drop tolerated):
 # aligning with the "coverage must not fall below 90%" policy. Raise `target`
@@ -37,6 +35,7 @@ coverage:
           - redaction
           - mirror
           - fluent
+          - mcp-server
     patch:
       default:
         # New / changed lines in a PR must themselves be >=90% covered.
@@ -46,6 +45,10 @@ coverage:
 # Per-package flags give a coverage breakdown per workspace and let the
 # project status above aggregate only the tested surface.
 flags:
+  mcp-server:
+    paths:
+      - packages/mcp-server/src
+    carryforward: true
   core:
     paths:
       - packages/core/src
@@ -86,7 +89,6 @@ ignore:
   - "packages/typescript-plugin"
   - "packages/webpack-plugin"
   - "packages/types"
-  - "packages/mcp-server"
   - "**/dist/**"
   - "**/tests/**"
   - "**/*.test.ts"

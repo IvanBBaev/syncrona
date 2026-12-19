@@ -73,7 +73,20 @@ so a local run and a CI run agree:
   runs there produced a byte-identical summary, so an istanbul annotation that no
   longer matches is drift, not flicker.
 
-Every link of the chain also runs as its own CI step, and that is enforced:
+CI spans multiple jobs. Ubuntu builds and type-checks, lints, then runs the
+suites. Both blocking dependency audits still run after tests even on failure
+to preserve test evidence on dependency updates. macOS runs the build and
+suites. Both matrix legs run MCP tests once through `test:coverage:mcp`.
+The native Windows job runs all suites with the core global Jest thresholds.
+The individual core floors remain enforced on Linux and macOS.
+
+Ubuntu pushes to `main` also run tarball inspection, pack-install smoke,
+benchmark checks and Codecov uploads. The `mcp-server` flag reports TypeScript
+lines mapped from the same V8 run. The blocking MCP gate scores the original
+compiled lines and branches. Run `MCP_LCOV=1 npm run test:coverage:mcp`
+after `npm run build:deps` to reproduce the upload file locally.
+
+The workflow checks its coverage of the local command chain.
 `packages/mcp-server/test/ciCheckChain.test.js` re-derives the chain from the
 root `package.json` and fails the build if a link has no matching step in
 `.github/workflows/ci.yml`, so the local gate and the CI gate cannot drift apart.

@@ -36,7 +36,7 @@ test('ci.yml check job: every blocking audit runs after build and every test ste
     .map((r, i) => ({ r, i }))
     .filter(({ r }) => r.startsWith('npm audit') && !r.includes('--audit-level=low'));
   assert.equal(audits.length, 2, 'expected the production and the full-tree audit');
-  const lastTest = Math.max(...runs.map((r, i) => (/^npm run (build|lint|test:(core|mcp|shared|plugins))$/.test(r) ? i : -1)));
+  const lastTest = Math.max(...runs.map((r, i) => (/^npm run (build|lint|test:(core|coverage:mcp|shared|plugins))$/.test(r) ? i : -1)));
   for (const { r, i } of audits) {
     assert.ok(i > lastTest, `"${r}" runs before build/lint/tests`);
   }
@@ -48,7 +48,7 @@ test('ci.yml blocking audits still report when an earlier step failed', () => {
     const at = text.indexOf(`- name: ${name}`);
     assert.notEqual(at, -1, name);
     const step = text.slice(at, text.indexOf('run:', at));
-    assert.match(step, /if: \$\{\{ !cancelled\(\) \}\}/, `${name} lacks if: !cancelled()`);
+    assert.match(step, /if: \$\{\{ !cancelled\(\) && matrix\.os == 'ubuntu-latest' \}\}/, `${name} lacks if: !cancelled()`);
     assert.doesNotMatch(step, /continue-on-error/, `${name} must stay blocking`);
   }
 });

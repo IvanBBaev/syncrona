@@ -62,7 +62,7 @@ test('expiry is exclusive in UTC and stale entries remain actionable', () => {
 
 test('only the informational audit uses the classifier', () => {
   const workflow = fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8');
-  assert.match(workflow, /if: always\(\)\s+continue-on-error: true\s+run: npm audit --audit-level=low --json \| node scripts\/dev-audit\.mjs/);
+  assert.match(workflow, /if: always\(\) && matrix\.os == 'ubuntu-latest'\s+continue-on-error: true\s+run: npm audit --audit-level=low --json \| node scripts\/dev-audit\.mjs/);
   assert.match(workflow, /run: npm audit --omit=dev --audit-level=moderate$/m);
   assert.match(workflow, /run: npm audit --audit-level=high$/m);
 });
