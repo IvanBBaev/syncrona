@@ -322,6 +322,15 @@ copy `@modelcontextprotocol/sdk` brings in past GHSA-rmxm-3fg6-px4f, which
 affects every 1.x from 1.19.10; the SDK already accepts `^2.0.5`. Drop it once
 the SDK's own range starts at a patched version.
 
+The root overrides for `glob` (`^14.0.9`) and `minimatch` (`^11.0.19`)
+apply to development tooling in the current lockfile. Jest and
+`test-exclude` still request older glob majors. ESLint, Stryker and
+`test-exclude` also request older minimatch versions. These overrides cross
+major versions. Recheck them when upgrading those tools or adding a runtime
+dependency on either library. To retire them, regenerate the lockfile without
+the overrides, run `npm ci`, inspect `npm ls glob minimatch --all`, then run
+both audit commands, `npm run check` and the Stryker dry run.
+
 Advisories in a dependency we ship are handled through the reporting process at
 the top of this document, the same as a vulnerability in our own code.
 
