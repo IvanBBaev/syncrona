@@ -59,6 +59,10 @@ test('the real selection covers the dedicated policy suites', () => {
     'safetyPolicy.property.test.js',
     'inputValidation.property.test.js',
     'createTablePolicy.test.js',
+    'er01HumanApproval.test.js',
+    'er55ScopeBinding.test.js',
+    'er06SafeSurface.test.js',
+    'policy.cov.test.js',
   ]) {
     assert.ok(selected.includes(path.join('test', name)), `${name} is selected`);
   }
@@ -76,21 +80,20 @@ test('the mutation workflow runs on a pull request that changes any mutated file
   const paths = new Set(
     [...workflow.matchAll(/^ {6}- (packages\/\S+)$/gm)].map((match) => match[1]),
   );
-  // core runs a narrowed `--mutate` in CI; mcp-server runs its whole config.
-  const coreMutate = workflow.match(/--mutate "([^"]+)"/);
-  assert.ok(coreMutate, 'the core job narrows --mutate');
-  const coreConfig = JSON.parse(
-    fs.readFileSync(path.join(repoRoot, 'packages/core/stryker.conf.json'), 'utf8'),
+  const config = workspace => JSON.parse(
+    fs.readFileSync(path.join(repoRoot, 'packages', workspace, 'stryker.conf.json'), 'utf8'),
   ).mutate;
   const mutated = [];
-  for (const entry of coreMutate[1].split(',')) {
-    assert.ok(coreConfig.includes(entry), `${entry} is in the core Stryker config`);
-    mutated.push(`packages/core/${entry.replace(/:\d+-\d+$/, '')}`);
+  const mcp = [];
+  for (const [, workspace, targets] of workflow.matchAll(/^ +workspace: (core|mcp-server)\r?\n +targets: (\S+)/gm)) {
+    for (const entry of targets.split(',')) {
+      assert.ok(config(workspace).includes(entry), entry);
+      if (workspace === 'mcp-server') mcp.push(entry);
+      mutated.push(workspace === 'core' ? 'packages/core/' + entry.replace(/:\d+-\d+$/, '') : entry);
+    }
   }
-  mutated.push(
-    ...JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'stryker.conf.json'), 'utf8')).mutate,
-  );
-  assert.ok(mutated.length > 4, 'both mutate lists were read');
+  assert.deepEqual(mcp.sort(), config('mcp-server').sort());
+  assert.equal(new Set(mutated).size, mutated.length);
   for (const file of mutated) {
     assert.ok(paths.has(file), `${file} triggers the mutation workflow`);
   }

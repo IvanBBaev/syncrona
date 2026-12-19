@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { jest } from "@jest/globals";
+import { watch } from "chokidar";
+import { once } from "node:events";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -14,6 +16,20 @@ export {};
 // only at the pushFiles / FileUtils / snClient seam — exactly the seam a live dev
 // session would hit. A chokidar 3->4 regression (Dependabot bumps it weekly) that
 // broke event delivery or teardown would fail here instead of shipping green.
+
+// Observe the real scan boundary. A fixed delay can let the editor save
+// become part of the ignored initial scan on a busy runner.
+let ready: Promise<unknown>;
+jest.unstable_mockModule("chokidar", () => ({
+  watch: (...args: Parameters<typeof watch>) => {
+    const watcher = watch(...args);
+    ready = once(watcher, "ready");
+    return watcher;
+  },
+}));
+
+// Allow the 8 s delivery deadline plus startup and settling time.
+jest.setTimeout(15000);
 
 const mockPushFiles = jest.fn();
 const mockGroupAppFiles = jest.fn();
@@ -97,9 +113,13 @@ describe("Watcher real filesystem integration (#5)", () => {
     // we want to prove a genuine post-startup modification is delivered.
     fs.writeFileSync(target, "// initial\n");
 
+    // Separate the seed write from the editor save so the native event
+    // stream cannot coalesce them around the initial scan.
+    await new Promise((resolve) => setTimeout(resolve, 500));
     startWatching(dir);
-    // Give chokidar a beat to finish its initial scan before mutating.
+    await ready;
     await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(mockPushFiles).not.toHaveBeenCalled();
 
     fs.writeFileSync(target, "// modified\n");
 
@@ -124,7 +144,8 @@ describe("Watcher real filesystem integration (#5)", () => {
     await new Promise((resolve) => setTimeout(resolve, 500));
 
     startWatching(dir);
-    // Long enough for the initial scan, the awaitWriteFinish settle window
+    await ready;
+    // Long enough for the awaitWriteFinish settle window
     // and the push debounce: if the startup scan had been enqueued, it would
     // have drained into pushFiles by now.
     await new Promise((resolve) => setTimeout(resolve, 700));
@@ -142,7 +163,7 @@ describe("Watcher real filesystem integration (#5)", () => {
 
   it("stopWatching tears the watcher down and is safe to call twice", async () => {
     startWatching(dir);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await ready;
 
     await expect(stopWatching()).resolves.toBeUndefined();
     // Idempotent: a second stop (e.g. SIGINT after the loop already exited) must

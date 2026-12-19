@@ -80,15 +80,24 @@ root `package.json` and fails the build if a link has no matching step in
 
 `npm run test:mutation` is deliberately **not** a link — a mutation run is far
 too slow for a per-change gate. The **Mutation** workflow
-(`.github/workflows/mutation.yml`) runs it instead for `mcp-server` and for the `push --prune` range, watcher and push command of `core`
-(the whole `core` scope is about 4 hours and stays on demand): on a
-pull request that changes a mutated module, its tests or the Stryker config, in
-Stryker's incremental mode against the baseline cached from the last `main` run,
-and weekly as a full `--force` run that refreshes that baseline. Each job fails when
-the band floor (below) drops under its `fail-under` value in the workflow matrix;
-raise that value when the tests get better, never lower it to make a change pass.
-The watcher, push command, approval and policy jobs collect separate baseline reports.
-Review the first full weekly report for each before assigning its threshold.
+(`.github/workflows/mutation.yml`) runs six jobs. Core covers prune, the
+watcher and the push command. MCP covers four original policies together,
+then human approval and policy configuration separately.
+
+Pull requests can reuse incremental reports. The MCP command runner lacks
+per-test coverage, so its cache key includes the sources, tests, runner,
+configuration and lockfile. Weekly runs and manual dispatches both use
+`--force` to remeasure all targets. A manual run cannot cancel a weekly run.
+For a full measurement from the default branch, run
+`gh workflow run mutation.yml --ref main` and inspect the six job summaries.
+
+Each job checks that its report contains exactly the requested modules
+and at least one scored mutant per module. Runtime errors and unknown
+statuses invalidate the result. Inspect the JSON artifact for the complete
+list of survivors. The lower end of the score band counts timeouts as
+survivors. Review the first full weekly measurement for each new target
+before assigning its threshold. Raise existing thresholds as tests improve.
+
 Run it by hand (or per package, e.g. `npm --workspace syncrona run test:mutation`)
 when you change logic whose tests you want to trust. Two things to know before you do:
 

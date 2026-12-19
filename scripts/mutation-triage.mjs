@@ -11,10 +11,10 @@
 // the console took an embarrassingly long time; this script answers it in one line.
 //
 // USAGE
-//   node scripts/mutation-triage.mjs reports/mutation/<name>.json [--limit N] [--mutator X] [--fail-under P]
+//   node scripts/mutation-triage.mjs reports/mutation/<name>.json [--limit N] [--mutator X] [--fail-under P] [--expect-files src/a.ts,src/b.ts]
 //
 // Produce the report by adding "json" to `reporters` in the Stryker config (see
-// packages/mcp-server/stryker.conf.json). Read-only: it never runs Stryker.
+// packages/mcp-server/stryker.conf.json). It never runs Stryker. GitHub Actions also receives a numeric job summary.
 //
 // Mutation runs are deliberately outside `npm run check` (far too slow for a
 // per-change gate). The Mutation workflow (ER-14) runs them on pull requests that
@@ -33,8 +33,12 @@ import path from "node:path";
 // separately rather than merged into the survivor list.
 const NOT_KILLED = new Set(["Survived", "NoCoverage"]);
 
+function normalizedFile(file) {
+  return path.posix.normalize(file.replaceAll("\\", "/"));
+}
+
 function parseArgs(argv) {
-  const args = { reportPath: null, limit: 40, mutator: null, failUnder: null };
+  const args = { reportPath: null, limit: 40, mutator: null, failUnder: null, expectedFiles: null };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--limit") {
@@ -50,6 +54,13 @@ function parseArgs(argv) {
         throw new Error("--mutator needs a mutator name, e.g. --mutator StringLiteral");
       }
       i += 1;
+    } else if (arg === "--expect-files") {
+      const files = (argv[++i] ?? "").split(",").map((file) => file.trim());
+      if (args.expectedFiles || files.some((file) => !file || file.startsWith("--"))) {
+        throw new Error("--expect-files needs one comma-separated list of file paths");
+      }
+      args.expectedFiles = new Set(files.map(normalizedFile));
+      if (args.expectedFiles.size !== files.length) throw new Error("--expect-files contains duplicate paths");
     } else if (arg === "--fail-under") {
       const value = Number(argv[i + 1]);
       if (argv[i + 1] === undefined || !Number.isFinite(value) || value < 0 || value > 100) {
@@ -67,7 +78,7 @@ function parseArgs(argv) {
   }
   if (args.reportPath === null) {
     throw new Error(
-      "Usage: node scripts/mutation-triage.mjs <stryker-report.json> [--limit N] [--mutator X] [--fail-under P]"
+      "Usage: node scripts/mutation-triage.mjs <stryker-report.json> [--limit N] [--mutator X] [--fail-under P] [--expect-files src/a.ts,src/b.ts]"
     );
   }
   return args;
@@ -82,15 +93,21 @@ function oneLine(value, max = 60) {
 
 function collect(report) {
   const files = report && typeof report.files === "object" ? report.files : null;
-  if (!files) {
+  if (!files || Array.isArray(files)) {
     throw new Error(
       "Not a Stryker JSON report: expected a top-level `files` object. " +
         'Add "json" to `reporters` in the Stryker config and re-run.'
     );
   }
   const mutants = [];
-  const totals = { total: 0, killed: 0, timeout: 0, survived: 0, noCoverage: 0, ignored: 0, other: 0 };
-  for (const [filePath, entry] of Object.entries(files)) {
+  const totals = { total: 0, killed: 0, timeout: 0, survived: 0, noCoverage: 0, ignored: 0, compileError: 0, runtimeError: 0, unknown: 0 };
+  const filesSeen = new Set();
+  const scoredFiles = new Set();
+  for (const [rawPath, entry] of Object.entries(files)) {
+    const filePath = normalizedFile(rawPath);
+    if (filesSeen.has(filePath)) throw new Error("Duplicate report file: " + filePath);
+    filesSeen.add(filePath);
+    const before = scoredCount(totals);
     for (const mutant of entry.mutants ?? []) {
       totals.total += 1;
       switch (mutant.status) {
@@ -107,11 +124,16 @@ function collect(report) {
           totals.noCoverage += 1;
           break;
         case "Ignored":
-        case "CompileError":
           totals.ignored += 1;
           break;
+        case "CompileError":
+          totals.compileError += 1;
+          break;
+        case "RuntimeError":
+          totals.runtimeError += 1;
+          break;
         default:
-          totals.other += 1;
+          totals.unknown += 1;
       }
       if (NOT_KILLED.has(mutant.status)) {
         mutants.push({
@@ -124,21 +146,26 @@ function collect(report) {
         });
       }
     }
+    if (scoredCount(totals) > before) scoredFiles.add(filePath);
   }
-  return { mutants, totals };
+  return { mutants, totals, filesSeen, scoredFiles };
+}
+
+function scoredCount(totals) {
+  return totals.killed + totals.timeout + totals.survived + totals.noCoverage;
 }
 
 // Stryker's own formula: timeouts count as kills, and Ignored/CompileError mutants
 // are excluded from the denominator entirely. Recomputed here rather than read from
 // the report so the number printed is always consistent with the counts beside it.
 function mutationScore(totals) {
-  const denominator = totals.killed + totals.timeout + totals.survived + totals.noCoverage;
+  const denominator = scoredCount(totals);
   return denominator === 0 ? null : ((totals.killed + totals.timeout) / denominator) * 100;
 }
 
 // The bottom of the band: the same denominator, but a timeout counts as a survivor.
 function bandFloor(totals) {
-  const denominator = totals.killed + totals.timeout + totals.survived + totals.noCoverage;
+  const denominator = scoredCount(totals);
   return denominator === 0 ? null : (totals.killed / denominator) * 100;
 }
 
@@ -153,17 +180,23 @@ function main() {
     process.exit(2);
   }
 
-  const { mutants, totals } = collect(report);
+  const { mutants, totals, filesSeen, scoredFiles } = collect(report);
   const score = mutationScore(totals);
   const floor = bandFloor(totals);
 
   console.log(`Report: ${resolved}`);
-  console.log(
-    `Mutants: ${totals.total} total — ${totals.killed} killed, ${totals.timeout} timeout, ` +
-      `${totals.survived} survived, ${totals.noCoverage} no-coverage, ${totals.ignored} ignored`
-  );
-  console.log(`Mutation score: ${score === null ? "n/a" : `${score.toFixed(2)}%`}`);
-  console.log(`Band: ${floor === null ? "n/a" : `[${floor.toFixed(2)}%, ${score.toFixed(2)}%]`}`);
+  const counts = `Mutants: ${totals.total} total — ${totals.killed} killed, ${totals.timeout} timeout, ` +
+    `${totals.survived} survived, ${totals.noCoverage} no-coverage, ${totals.ignored} ignored, ` +
+    `${totals.compileError} compile errors, ${totals.runtimeError} runtime errors, ${totals.unknown} unknown`;
+  const scoreLine = `Mutation score: ${score === null ? "n/a" : `${score.toFixed(2)}%`}`;
+  const band = `Band: ${floor === null ? "n/a" : `[${floor.toFixed(2)}%, ${score.toFixed(2)}%]`}`;
+  console.log(counts);
+  console.log(scoreLine);
+  console.log(band);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    // Only numeric evidence belongs in the summary, never source or replacement strings.
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Mutation results\n\n- ${counts}\n- ${scoreLine}\n- ${band}\n\n`);
+  }
   if (totals.timeout > 0) {
     // Worth saying out loud every time: Stryker scores a timeout as a KILL, so a run
     // made slow by a loaded machine reports a HIGHER score than a run on an idle one.
@@ -183,6 +216,19 @@ function main() {
     printSurvivors(filtered, args.limit);
   }
 
+  if ((args.failUnder !== null || args.expectedFiles) && (totals.runtimeError || totals.unknown)) {
+    console.error(`FAIL: invalid mutation results (${totals.runtimeError} runtime errors, ${totals.unknown} unknown statuses).`);
+    process.exit(1);
+  }
+  if (args.expectedFiles) {
+    const unexpected = [...filesSeen].filter((file) => !args.expectedFiles.has(file));
+    const missing = [...args.expectedFiles].filter((file) => !scoredFiles.has(file));
+    if (unexpected.length || missing.length) {
+      if (unexpected.length) console.error("FAIL: unexpected files: " + unexpected.join(", "));
+      if (missing.length) console.error("FAIL: missing or unscored files: " + missing.join(", "));
+      process.exit(1);
+    }
+  }
   if (args.failUnder !== null) {
     if (floor === null) {
       console.error(`\nFAIL: the report holds no scored mutant, so it cannot meet --fail-under ${args.failUnder}.`);

@@ -17,15 +17,22 @@ function triage(statuses, ...args) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-triage-'));
   try {
     const report = path.join(dir, 'report.json');
-    const mutants = statuses.map((status, index) => ({
-      id: String(index),
-      status,
-      mutatorName: 'StringLiteral',
-      replacement: '""',
-      location: { start: { line: index + 1, column: 1 }, end: { line: index + 1, column: 2 } },
-    }));
-    fs.writeFileSync(report, JSON.stringify({ files: { 'src/a.ts': { mutants } } }));
-    return spawnSync(process.execPath, [SCRIPT, report, ...args], { encoding: 'utf8' });
+    const inputs = Array.isArray(statuses) ? { 'src/a.ts': statuses } : statuses;
+    const files = {};
+    let id = 0;
+    for (const [file, entries] of Object.entries(inputs)) {
+      files[file] = { mutants: entries.map((status) => ({
+        id: String(id++), status, mutatorName: 'StringLiteral', replacement: 'excluded-from-summary',
+      })) };
+    }
+    fs.writeFileSync(report, JSON.stringify({ files }));
+    const summary = path.join(dir, 'summary.md');
+    fs.writeFileSync(summary, 'Previous step\n');
+    const result = spawnSync(process.execPath, [SCRIPT, report, ...args], {
+      encoding: 'utf8',
+      env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
+    });
+    return { ...result, summary: fs.readFileSync(summary, 'utf8') };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -67,4 +74,57 @@ test('rejects a --fail-under that is not a percentage', () => {
   }
   const missing = triage(STATUSES, '--fail-under');
   assert.equal(missing.status, 2);
+});
+
+test('expects the exact file set, normalizes separators and scores NoCoverage as a survivor', () => {
+  const files = { 'src\\a.ts': ['Killed'], './src/b.ts': ['NoCoverage'] };
+  const result = triage(files, '--expect-files', 'src/b.ts,src/a.ts', '--fail-under', '50');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Band: \[50\.00%, 50\.00%\]/);
+  assert.match(result.stdout, /b\.ts:0:0 .*\[no coverage\]/);
+  assert.equal(triage(files, '--expect-files', 'src\\a.ts,src/b.ts').status, 0);
+});
+
+test('missing, extra and unscored targets cannot pass even with a zero floor', () => {
+  for (const entries of [[], ['Ignored', 'CompileError'], undefined]) {
+    const files = { 'src/a.ts': ['Killed'] };
+    if (entries) files['src/b.ts'] = entries;
+    const result = triage(files, '--expect-files', 'src/a.ts,src/b.ts', '--fail-under', '0');
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /missing or unscored files: src\/b\.ts/);
+  }
+  const extra = triage({ 'src/a.ts': ['Killed'], 'src/b.ts': ['Killed'] }, '--expect-files', 'src/a.ts');
+  assert.equal(extra.status, 1);
+  assert.match(extra.stderr, /unexpected files: src\/b\.ts/);
+});
+
+test('rejects malformed or duplicate expected file lists', () => {
+  for (const args of [[], [''], ['a.ts,'], ['a.ts,./a.ts'], ['--fail-under', '1'], ['a.ts', '--expect-files', 'b.ts']]) {
+    const result = triage(STATUSES, '--expect-files', ...args);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /--expect-files/);
+  }
+});
+
+test('mixed reports with runtime errors or unknown statuses fail gates and remain inspectable', () => {
+  for (const status of ['RuntimeError', 'Unexpected']) {
+    const statuses = ['Killed', status];
+    assert.equal(triage(statuses).status, 0);
+    for (const options of [['--fail-under', '0'], ['--expect-files', 'src/a.ts']]) {
+      const result = triage(statuses, ...options);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /invalid mutation results/);
+      assert.match(result.summary, status === 'RuntimeError' ? /1 runtime errors/ : /1 unknown/);
+    }
+  }
+});
+
+test('appends numeric evidence to the job summary even on failure, with separate exclusions', () => {
+  const result = triage([...STATUSES, 'CompileError'], '--fail-under', '81');
+  assert.equal(result.status, 1);
+  assert.match(result.summary, /^Previous step\n### Mutation results/);
+  assert.match(result.summary, /12 total — 8 killed, 1 timeout, 1 survived, 0 no-coverage, 1 ignored, 1 compile errors/);
+  assert.match(result.summary, /Mutation score: 90\.00%/);
+  assert.match(result.summary, /Band: \[80\.00%, 90\.00%\]/);
+  assert.doesNotMatch(result.summary, /excluded-from-summary/);
 });
