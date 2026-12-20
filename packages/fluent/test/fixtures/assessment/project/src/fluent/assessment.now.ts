@@ -77,7 +77,7 @@ Assessment({
                     dependentPlugin: 'CMDB',
                     script: 'answer = "x";',
                     condQuestion: 'ifScriptEmpty',
-                    dependsOn: Now.ID['m_choice'],
+                    dependsOn: '72cb1eee44ae4b3da3eed67d8c7ca98c', // m_choice in generated/keys.ts
                     allowAdditionalInformation: true,
                     additionalInformationLabel: 'More',
                     hideLabel: true,

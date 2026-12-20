@@ -1,0 +1,49 @@
+name: Fluent SDK compatibility
+
+# Informational. No pull request, release or write access.
+on:
+  schedule:
+    - cron: '37 4 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fluent-canary-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: Build and verify the native compiler against committed fixtures
+        run: |
+          npm ci
+          npm run build:deps
+          npm --workspace @syncrona/fluent test -- --runInBand
+      - name: Compare with the newest compatible SDK in a clean prefix
+        run: |
+          range=$(node -p 'require("./packages/fluent/dist/engine.js").SUPPORTED_SDK_RANGE')
+          prefix=$(mktemp -d "$RUNNER_TEMP/fluent-sdk.XXXXXXXX")
+          npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund "@servicenow/sdk@$range"
+          sdk="$prefix/node_modules/@servicenow/sdk"
+          version=$(node -p 'require(process.argv[1]).version' "$sdk/package.json")
+          echo "Comparing Fluent fixtures against SDK $version ($range)" >> "$GITHUB_STEP_SUMMARY"
+          result=0
+          node packages/fluent/scripts/regen-goldens.mjs --check --sdk "$version" --sdk-dir "$sdk" || result=$?
+          case "$result" in
+            0) echo 'All checked fixtures match.' >> "$GITHUB_STEP_SUMMARY" ;;
+            1) echo 'Fixture differences detected. Review the comparison log.' >> "$GITHUB_STEP_SUMMARY" ;;
+            *) echo 'Comparison incomplete. Review the SDK build log.' >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+          exit "$result"

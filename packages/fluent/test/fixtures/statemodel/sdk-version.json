@@ -1,0 +1,4 @@
+{
+  "sdkVersion": "4.13.6",
+  "evidence": "../../compiler/stateModelGolden.test.ts"
+}
