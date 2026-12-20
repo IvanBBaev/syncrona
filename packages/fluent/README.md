@@ -15,10 +15,17 @@ npm install --save-dev @syncrona/fluent @servicenow/sdk
 If either package is missing, `syncrona fluent` exits 1 with a single
 install hint. No other command is affected.
 
-`syncrona fluent types --native` needs neither package: core generates the table
-types (`@types/syncrona/tables.d.ts`) from `sys_db_object`, `sys_dictionary` and
-`sys_choice` directly, and a plain `types` falls back to it when the SDK is not
-installed.
+The CLI ships a standalone build of this package's `generateNativeTypes`
+function. Running `syncrona fluent types --native` requires neither optional
+package. The CLI supplies its authenticated Table API client and writes
+`@types/syncrona/tables.d.ts` from `sys_db_object`, `sys_dictionary` and
+`sys_choice`. A plain `types` falls back to this generator when the SDK is
+unavailable.
+
+Library callers can import `generateNativeTypes(client, options)` from
+`@syncrona/fluent`. Supply a `NativeTypesClient` with `tableAPIGet` and select
+a scope or explicit tables. The result includes the declaration text,
+schema and table and field counts. The generator does not write files.
 
 ## What lives here
 

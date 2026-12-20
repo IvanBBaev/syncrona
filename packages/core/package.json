@@ -21,7 +21,7 @@
   "author": "Ivan Baev",
   "private": false,
   "scripts": {
-    "prepack": "tsc",
+    "prepack": "tsc -p tsconfig.native-types.json && tsc",
     "pretest": "npm run test:contracts",
     "test:contracts": "tsc -p tsconfig.contracts.json",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --ci --reporters=jest-junit --reporters=default --coverage --coverageReporters=lcov --coverageReporters=cobertura --coverageReporters=html --coverageReporters=json-summary",

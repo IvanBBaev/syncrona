@@ -17,6 +17,7 @@ module.exports = {
     '^.+\\.tsx?$': ['ts-jest', { useESM: true }],
   },
   moduleNameMapper: {
+    '^\\.\\./dist/native-types/fluentNativeTypes\\.js$': '<rootDir>/../fluent/src/fluentNativeTypes.ts',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
   // Force the OS keychain off by default so no test touches the real keychain
@@ -247,9 +248,8 @@ module.exports = {
     // Installs and reinstalls applications through the optional Fluent tier, and
     // mints the OAuth token the ServiceNow SDK uses for the whole session.
     './src/fluentCommand.ts': { lines: 95, branches: 93 }, // measured 98.86 / 98.71
-    // Writes the native `.d.ts` from instance metadata: a regression here ships a
-    // type file that silently mistypes columns or drops inherited ones.
-    './src/fluentNativeTypes.ts': { lines: 96, branches: 92 }, // measured 100.00 / 96.95
+    // The CLI client adapter preserves native type generation without optional peers.
+    './src/fluentNativeTypes.ts': { lines: 96, branches: 95 }, // measured 100.00 / 100.00
     // Rewrites third-party MCP client config files, writes the secrets file that
     // points the server at an instance, and spawns the server. It had no named
     // floor while it was the weakest file in the tree; that is what let it fail

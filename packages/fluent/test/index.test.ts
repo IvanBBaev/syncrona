@@ -41,6 +41,7 @@ describe("@syncrona/fluent public surface", () => {
         "splitDiagnostics",
         "FROZEN_KEYS_ERROR",
         "moduleResolutionPath",
+        "generateNativeTypes",
         "nativeBuild",
         "sbomContent",
         "FluentNativeError",
@@ -70,6 +71,7 @@ describe("@syncrona/fluent public surface", () => {
   });
 
   it("exposes the native compiler", () => {
+    expect(typeof fluent.generateNativeTypes).toBe("function");
     expect(typeof fluent.compileFluentProject).toBe("function");
     expect(typeof fluent.defaultTypeScriptLoader).toBe("function");
     expect(new fluent.FluentCompileError("x", { file: "f", line: 1, column: 1 })).toBeInstanceOf(Error);

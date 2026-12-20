@@ -46,3 +46,10 @@ export {
   FluentTypeScriptMissingError,
   type TypeScriptLoader,
 } from "./compiler/typescript";
+export {
+  generateNativeTypes,
+  type NativeTypesClient,
+  type NativeTypesOptions,
+  type NativeTypesResult,
+  type NativeSchema,
+} from "./fluentNativeTypes";
