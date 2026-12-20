@@ -278,7 +278,7 @@ const MODULE_FLOORS = [
   // test moved the pair up: CI on the same commit then printed 92.20 on three jobs
   // and 92.24 on one, again with an identical uncovered-line list. The lower run is
   // 201/218 under lcov (twice, locally), so the higher run is 202/219.
-  { pattern: 'dist/audit.js', line: 94, branch: 88 }, // measured 97.40 / 94.07 (also 97.40 / 94.47: V8 range granularity, 222/236 vs 222/235 branches, identical uncovered lines without and with LCOV)
+  { pattern: 'dist/audit.js', line: 94, branch: 88 }, // measured 97.40 / 94.07 (also 97.40 / 94.47, 97.40 / 94.49: V8 range granularity, 222/236 vs 222/235 vs 223/236 branches, identical uncovered lines)
   // Preflight, dry-run and the mutating-tool wrappers.
   // DX17 moved this file's sync.config.js parsing out to `workspaceLayout.js` (the
   // flat/record-folder layout seam), so `getSourceDirectory` is now a one-line
