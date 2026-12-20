@@ -3,6 +3,19 @@
   "version": "1.2.0",
   "description": "SyncroNow AI build plugin that bundles files with Webpack in the ServiceNow sync pipeline (honors webpack.config.js and sync.config.js).",
   "main": "./dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json",
+    "./README.md": "./README.md",
+    "./LICENSE": "./LICENSE",
+    "./dist": "./dist/index.js",
+    "./dist/*.js": "./dist/*.js",
+    "./dist/*.d.ts": "./dist/*.d.ts",
+    "./dist/*": "./dist/*.js"
+  },
   "scripts": {
     "prepack": "tsc",
     "pretest": "npm run prepack",

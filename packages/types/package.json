@@ -3,6 +3,16 @@
   "version": "1.2.0",
   "description": "Shared TypeScript type declarations for the SyncroNow AI toolchain — the Sync and SN namespaces consumed by the core CLI, MCP server, and build plugins.",
   "main": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.d.ts"
+    },
+    "./package.json": "./package.json",
+    "./README.md": "./README.md",
+    "./LICENSE": "./LICENSE",
+    "./index.d.ts": "./index.d.ts"
+  },
   "scripts": {
     "test": "echo \"No runtime tests for @syncrona/types\""
   },

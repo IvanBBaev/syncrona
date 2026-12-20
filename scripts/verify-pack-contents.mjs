@@ -112,13 +112,19 @@ function checkPackage(entry) {
     if (!files.has(main)) failures.push(`main "${main}" not in tarball`);
   }
 
-  // ER-73. The local MCP build uses source maps for debugging. Its tarball
-  // has no source tree, so exclude even stale maps from a prior local build.
+  // Every entry point in a published export map must remain in the tarball.
+  // The declarations-only workspace uses "index.d.ts" without a leading "./".
+  if (!pkg.types || !files.has(norm(pkg.types))) failures.push("missing type declarations");
+  const root = pkg.exports?.["."];
+  if (root?.types !== pkg.types || root?.default !== "./" + norm(pkg.main)) {
+    failures.push("root exports must match types and main");
+  }
+  if (pkg.exports?.["./package.json"] !== "./package.json") {
+    failures.push("package metadata must remain resolvable");
+  }
+
+  // Local MCP builds use source maps, which must stay out of the tarball.
   if (pkg.name === "@syncrona/mcp-server") {
-    if (!pkg.types || !files.has(norm(pkg.types))) failures.push("missing MCP type declarations");
-    if (pkg.exports?.["."]?.types !== pkg.types || pkg.exports?.["."]?.default !== pkg.main) {
-      failures.push("MCP root exports must match types and main");
-    }
     if ([...files].some((file) => file.endsWith(".map"))) failures.push("MCP tarball contains source maps");
   }
   if (pkg.name === "@syncrona/types" && pkg.publishConfig?.access !== "public") {

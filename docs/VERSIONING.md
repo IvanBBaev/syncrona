@@ -49,6 +49,27 @@ ServiceNow SDK parity commands (`query`, `cicd`, `fluent`, `push --create` /
 
 ## Stability promises by surface
 
+### Package entry points
+
+During 1.x the root export of each package follows its existing `main`
+and `types` fields. The declaration-only `@syncrona/types` package is for
+`import type`. Each package exposes `package.json`, `README.md` and `LICENSE`.
+Compiled packages retain `/dist` and deep paths such as
+`@syncrona/jira/dist/errors` and `@syncrona/jira/dist/errors.js`.
+Prefer the package root for new consumers.
+
+The 2.0 plan narrows these two root indexes after a consumer review:
+
+- `@syncrona/mirror` will explicitly list the supported command, status,
+  verification, configuration and contract APIs. Internal catalog, storage
+  and pipeline helpers will no longer be re-exported wholesale.
+- `@syncrona/sn-transport` will explicitly list supported request, retry,
+  authentication and transport policy APIs. Internal constants and helper
+  types will be reviewed for removal.
+
+No symbols are removed in 1.x. A migration guide must identify the exact
+affected imports before the 2.0 release.
+
 ### MCP tool contract
 
 The MCP server currently exposes **63 tools**

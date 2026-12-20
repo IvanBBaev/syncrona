@@ -3,6 +3,19 @@
   "version": "1.2.0",
   "description": "Optional Fluent tier for SyncroNow AI: drives the ServiceNow SDK (@servicenow/sdk) orchestrator behind `syncrona fluent` - init, build, transform, pack, install, status, types, dependencies, run, explain and move-to-app.",
   "main": "./dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json",
+    "./README.md": "./README.md",
+    "./LICENSE": "./LICENSE",
+    "./dist": "./dist/index.js",
+    "./dist/*.js": "./dist/*.js",
+    "./dist/*.d.ts": "./dist/*.d.ts",
+    "./dist/*": "./dist/*.js"
+  },
   "types": "./dist/index.d.ts",
   "scripts": {
     "prepack": "tsc",

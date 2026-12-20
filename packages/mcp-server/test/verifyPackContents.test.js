@@ -79,7 +79,7 @@ test('the MCP tarball includes its root declarations and excludes even stale nes
     files: ['LICENSE', 'dist/index.js', ...extra].map(path => ({ path })),
   }).failures;
   assert.deepEqual(check('dist/index.d.ts'), []);
-  assert.deepEqual(check(), ['missing MCP type declarations']);
+  assert.deepEqual(check(), ['missing type declarations']);
   assert.deepEqual(check('dist/index.d.ts', 'dist/lib/old.js.map'), ['MCP tarball contains source maps']);
 });
 
@@ -92,4 +92,12 @@ test('the MCP export map preserves root, manifest and compiled module access', (
     assert.equal(require.resolve(name + suffix), root);
   }
   assert.equal(require.resolve(name + '/dist/publicApi'), require.resolve('../dist/publicApi.js'));
+});
+
+test('the tarball gate checks declarations for ordinary and types-only workspaces', () => {
+  for (const [name, main] of [['@syncrona/jira', 'dist/index.js'], ['@syncrona/types', 'index.d.ts']]) {
+    const files = ['LICENSE', main].map(path => ({ path }));
+    const failures = mod.checkPackage({ name, files }).failures;
+    assert.deepEqual(failures, main.endsWith('.js') ? ['missing type declarations'] : []);
+  }
 });

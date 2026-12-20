@@ -10,6 +10,8 @@
       "default": "./dist/index.js"
     },
     "./package.json": "./package.json",
+    "./README.md": "./README.md",
+    "./LICENSE": "./LICENSE",
     "./dist": "./dist/index.js",
     "./dist/*.js": "./dist/*.js",
     "./dist/*.d.ts": "./dist/*.d.ts",

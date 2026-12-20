@@ -3,6 +3,19 @@
   "version": "1.2.0",
   "description": "Shared ServiceNow transport policy for SyncroNow AI (retry, query-escaping, TLS, rate-limit and OAuth policy) used by the core CLI client and the MCP server client.",
   "main": "./dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json",
+    "./README.md": "./README.md",
+    "./LICENSE": "./LICENSE",
+    "./dist": "./dist/index.js",
+    "./dist/*.js": "./dist/*.js",
+    "./dist/*.d.ts": "./dist/*.d.ts",
+    "./dist/*": "./dist/*.js"
+  },
   "types": "./dist/index.d.ts",
   "scripts": {
     "prepack": "tsc",
