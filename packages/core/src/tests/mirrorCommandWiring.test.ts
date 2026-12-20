@@ -187,6 +187,7 @@ afterAll(async () => {
 });
 
 describe("the default dependency object", () => {
+  // Allow a cold import of the real mirror engine on Windows CI.
   it("runs verify against the real engine and the real stdout writer", async () => {
     // Only the root is injected. Everything else is production: the lazy
     // `import("@syncrona/mirror")`, the engine's own `nodeWriterFs`, and
@@ -217,7 +218,7 @@ describe("the default dependency object", () => {
     // The trailing newline is the writer's, not the payload's: a JSON line piped
     // into `jq` has to end somewhere.
     expect(stdout.join("").endsWith("\n")).toBe(true);
-  });
+  }, 20000);
 
   it("hands the engine a real ISO-8601 clock and a real sweep id", async () => {
     // Both are injected into the command so a test can freeze them (§ the sibling

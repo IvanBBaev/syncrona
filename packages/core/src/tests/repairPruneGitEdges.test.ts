@@ -4,6 +4,7 @@
 // while git stores them precomposed, an exported GIT_DIR, long path lists, line
 // endings and clean filters, glob-like names, the dry-run preview, and what the
 // prompt and the final line tell the user.
+import { rm } from "node:fs/promises";
 import { jest } from "@jest/globals";
 
 jest.unstable_mockModule("../config.js", () => ({
@@ -123,7 +124,7 @@ beforeEach(() => {
   useManifests(LEFTOVERS);
 });
 
-afterEach(() => {
+afterEach(async () => {
   jest.restoreAllMocks();
   for (const [key, value] of Object.entries(savedEnv)) {
     if (value === undefined) {
@@ -138,7 +139,8 @@ afterEach(() => {
   } catch (_e) {
     // not created by this test
   }
-  rmSync(tmp, { recursive: true, force: true });
+  // Windows can briefly retain directory handles after Git exits.
+  await rm(tmp, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 });
 });
 
 describe("a git failure names git's own reason", () => {
@@ -395,6 +397,7 @@ describe("content is compared byte for byte, before any git conversion", () => {
     expect(logged(warnSpy)).toContain(KEPT_CONVERTED);
   });
 
+  // Let Git finish before teardown removes the worktree on Windows CI.
   test("an LF file identical to its blob under text=auto is still pruned", async () => {
     writeFileSync(path.join(tmp, ".gitattributes"), "* text=auto\n");
     const leftover = write("sys_script/Gone/script.js", "a\nb\n");
@@ -404,7 +407,7 @@ describe("content is compared byte for byte, before any git conversion", () => {
 
     expect(existsSync(leftover)).toBe(false);
     expect(infoSpy).toHaveBeenCalledWith("Pruned 1 orphan file(s).");
-  });
+  }, 30000);
 
   const posix = process.platform === "win32" ? test.skip : test;
 
