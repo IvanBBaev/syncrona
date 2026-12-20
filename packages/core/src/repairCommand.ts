@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { SN, Sync } from "@syncrona/types";
+import { assertProjectScope } from "./projectScope.js";
 import * as cp from "child_process";
 import { promises as fsp } from "fs";
 import * as ConfigManager from "./config.js";
@@ -827,6 +828,10 @@ export async function repairCommand(args: RepairCmdArgs): Promise<void> {
   }
 
   try {
+    // Repair can fetch by record ID and prune files without rebuilding the manifest.
+    const apply = args.apply === true && args.dryRun !== true;
+    if (apply) assertProjectScope(manifest.scope);
+
     // SDK-F2: a workspace holding both data-model layouts (or the one its
     // config does not use) has no single answer to "what is missing", and a
     // re-download would only add to the mix — so it is reported and nothing
@@ -898,9 +903,6 @@ export async function repairCommand(args: RepairCmdArgs): Promise<void> {
       );
     }
 
-    // --dry-run forces report-only even if --apply is passed; repair is
-    // report-only by default anyway (the safe stance for a destructive verb).
-    const apply = args.apply === true && args.dryRun !== true;
     const consistent = missingCount === 0 && orphans.length === 0;
     // An uncounted governed value may be a non-secret one the user deleted:
     // `--apply` must still fetch it, or "Nothing to repair" would hide the gap.

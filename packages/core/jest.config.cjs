@@ -217,7 +217,7 @@ module.exports = {
     // Merges and rewrites the data-model documents (SDK-F2).
     './src/dataModelComposite.ts': { lines: 96, branches: 89 }, // measured 99.58 / 93.75
     // Deletes local files under `repair --apply --prune`.
-    './src/repairCommand.ts': { lines: 95, branches: 91 }, // measured 97.66 / 95.20
+    './src/repairCommand.ts': { lines: 95, branches: 91 }, // measured 97.66 / 95.23
     // Transport: auth headers, retries and the request surface every command uses.
     './src/snClient.ts': { lines: 97, branches: 89 }, // measured 99.73 / 95.79
     // Credentials: the keychain/file store and the auth-method picker.

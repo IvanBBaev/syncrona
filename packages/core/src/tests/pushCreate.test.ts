@@ -440,6 +440,15 @@ describe("table policy", () => {
 });
 
 describe("resolveScopeId", () => {
+  it.each([undefined, "cached"])("rejects a global project before resolving scopeId %s", async (cached) => {
+    manifest.scope = " Global ";
+    if (cached) manifest.scopeId = cached;
+    const client = makeClient();
+    await expect(Pipeline.resolveScopeId(asClient(client), true)).rejects.toThrow(/Unsupported project scope/);
+    expect(client.getScopeId).not.toHaveBeenCalled();
+    expect(mockWriteManifestFile).not.toHaveBeenCalled();
+  });
+
   it("uses the manifest scopeId without a request", async () => {
     manifest.scopeId = "cached";
     const client = makeClient();

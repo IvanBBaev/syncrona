@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { SN, Sync } from "@syncrona/types";
+import { assertProjectScope } from "./projectScope.js";
 import {
   classifyCreateTable,
   describeDeniedCreateTable,
@@ -1248,6 +1249,8 @@ export const resolveScopeId = async (
   persist: boolean
 ): Promise<string> => {
   const manifest = readManifest();
+  // A cached scope ID cannot establish ownership of a global application.
+  assertProjectScope(manifest.scope);
   if (manifest.scopeId) return manifest.scopeId;
   const scopeId = await unwrapTableAPIFirstItem<SN.ScopeRecord>(
     client.getScopeId(manifest.scope),

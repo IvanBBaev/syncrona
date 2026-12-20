@@ -496,6 +496,25 @@ describeIfReady("CLI e2e: destructive paths (dist binary, fake HTTPS instance)",
       return { committed, uncommitted };
     };
 
+    it("allows only local inspection of a global manifest", async () => {
+      const dir = project(3);
+      const fake = await instance(3);
+      const { committed, uncommitted } = withOrphans(dir);
+      const file = path.join(dir, "sync.manifest.json");
+      const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+      fs.writeFileSync(file, JSON.stringify({ ...manifest, scope: " Global " }));
+      const args = ["repair", "--apply", "--prune", "--ci"];
+      const report = await runCli([...args, "--dry-run"], dir);
+      expect(report.code).toBe(0);
+      expect(report.output).toContain(path.join(TABLE, nameOf(2), "script.js"));
+      const result = await runCli(args, dir);
+      expect(result.code).toBe(1);
+      expect(result.output).toContain('Unsupported project scope "global"');
+      expect(existsSync(committed)).toBe(true);
+      expect(existsSync(uncommitted)).toBe(true);
+      expect(fake.journal).toEqual([]);
+    }, 90000);
+
     it("--dry-run names the orphans and deletes nothing", async () => {
       const dir = project(3);
       const fake = await instance(3);

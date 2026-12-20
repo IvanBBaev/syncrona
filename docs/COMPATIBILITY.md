@@ -92,7 +92,11 @@ approved platform process and restore data separately from a verified backup.
   a concurrent instance edit. Git review and remote counters remain necessary.
 - Table writes do not provide a transactional application deployment, prove
   capture or replace Studio source control, the app repository or SDK packaging.
-- The global namespace is unsupported as a project. A read ACL may hide a
-  record or field, and a table hierarchy alone cannot prove update tracking.
+- The global namespace is unsupported as a project. A cached scope ID does
+  not establish application ownership. For an existing global manifest,
+  `repair` can report local differences, but `repair --apply` refuses to
+  download missing files or prune local files.
+- A read ACL may hide a record or field, and a table hierarchy alone cannot
+  prove update tracking.
 - Local HTTPS simulation is not live certification. Validate a representative
   application on two approved release families before extending support.
