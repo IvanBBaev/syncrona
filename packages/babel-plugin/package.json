@@ -30,7 +30,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@babel/core": "^8.0.0",
+    "@babel/core": "^8.1.9",
     "@babel/types": "^8.0.0",
     "@syncrona/types": "^1.2.0"
   },
